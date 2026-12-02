@@ -28,6 +28,30 @@ class _FailingEngine implements VideoEngine {
   }
 }
 
+
+class _FallbackEngine implements VideoEngine {
+  final List<String> queries = [];
+
+  @override
+  String get name => 'Fallback';
+
+  @override
+  Future<List<VideoResult>> search(String query, {int limit = 12}) async {
+    queries.add(query);
+    if (query == 'space astronomy') {
+      return [
+        VideoResult(
+          id: 'space-1',
+          title: 'Space video',
+          source: name,
+          videoUrl: 'https://example.org/space.mp4',
+        ),
+      ];
+    }
+    return [];
+  }
+}
+
 void main() {
   test('one failing provider does not discard successful provider results', () async {
     final service = VideoDiscoveryService(
@@ -39,6 +63,16 @@ void main() {
     expect(report.videos, hasLength(1));
     expect(report.videos.single.id, 'sample-1');
     expect(report.engineErrors.keys, contains('Unavailable'));
+  });
+
+  test('Arabic science category retries with English search terms', () async {
+    final engine = _FallbackEngine();
+    final service = VideoDiscoveryService(engines: [engine]);
+
+    final report = await service.searchAll('العلوم والفضاء');
+
+    expect(engine.queries, ['العلوم والفضاء', 'space astronomy']);
+    expect(report.videos, hasLength(1));
   });
 
   test('blank queries do not call provider APIs', () async {
