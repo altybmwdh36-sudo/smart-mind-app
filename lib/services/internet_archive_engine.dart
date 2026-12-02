@@ -60,6 +60,7 @@ class InternetArchiveEngine implements VideoEngine {
         title: cleanText(doc['title']).isEmpty ? id : cleanText(doc['title']),
         source: name,
         videoUrl: videoUri.toString(),
+        sourcePageUrl: 'https://archive.org/details/$id',
         thumbnailUrl: 'https://archive.org/services/img/$id',
         description: cleanText(doc['description']),
       );
