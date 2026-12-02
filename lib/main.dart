@@ -61,13 +61,14 @@ class _HomePageState extends State<HomePage> {
   Map<String, String> engineErrors = {};
   final VideoSearchCache searchCache = VideoSearchCache();
 
+  final String youtubeProxyUrl =
+      const String.fromEnvironment('SMART_MIND_YOUTUBE_PROXY_URL').trim();
+
   late final VideoDiscoveryService discovery = VideoDiscoveryService(engines: [
     WikimediaEngine(),
     InternetArchiveEngine(),
     NasaVideoEngine(),
-    YouTubeEngine(
-      proxyUrl: const String.fromEnvironment('SMART_MIND_YOUTUBE_PROXY_URL'),
-    ),
+    if (youtubeProxyUrl.isNotEmpty) YouTubeEngine(proxyUrl: youtubeProxyUrl),
   ]);
 
   Future<void> runSearch(String query) async {
@@ -208,6 +209,14 @@ class _HomePageState extends State<HomePage> {
             onTap: () => openVideo(video),
           ),
         )),
+        if (youtubeProxyUrl.isEmpty)
+          const Padding(
+            padding: EdgeInsets.only(top: 6),
+            child: Text(
+              'YouTube: لم يُفعّل بعد؛ يحتاج إعداد الخادم الآمن.',
+              style: TextStyle(color: Colors.black54, fontSize: 12),
+            ),
+          ),
         if (engineErrors.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 6),
