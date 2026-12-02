@@ -27,7 +27,8 @@ class NasaVideoEngine implements VideoEngine {
     final results = <VideoResult>[];
     for (final raw in items) {
       final item = raw as Map<String, dynamic>;
-      final data = (item['data'] as List?)?.firstOrNull as Map<String, dynamic>?;
+      final dataItems = item['data'] as List? ?? [];
+      final data = dataItems.isEmpty ? null : dataItems.first as Map<String, dynamic>;
       final links = (item['links'] as List?) ?? [];
       final id = cleanText(data?['nasa_id']);
       if (id.isEmpty) continue;
