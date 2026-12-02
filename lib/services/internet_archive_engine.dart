@@ -6,6 +6,10 @@ import 'video_engine.dart';
 class InternetArchiveEngine implements VideoEngine {
   InternetArchiveEngine({http.Client? client}) : _client = client ?? http.Client();
   final http.Client _client;
+  static const _headers = {
+    'Accept': 'application/json',
+    'User-Agent': 'SmartMindApp/1.0 (Android; video discovery)',
+  };
 
   @override
   String get name => 'Internet Archive';
@@ -21,24 +25,34 @@ class InternetArchiveEngine implements VideoEngine {
       'page': '1',
       'output': 'json',
     });
-    final response = await _client.get(uri).timeout(const Duration(seconds: 20));
+    final response = await _client.get(uri, headers: _headers)
+        .timeout(const Duration(seconds: 25));
     if (response.statusCode != 200) {
-      throw Exception('Internet Archive HTTP ${response.statusCode}');
+      throw Exception('Internet Archive search HTTP ${response.statusCode}');
     }
     final root = jsonDecode(response.body) as Map<String, dynamic>;
     final docs = ((root['response'] as Map?)?['docs'] as List?) ?? [];
-    final resolved = await Future.wait(docs.map(_resolveDocument));
-    return resolved.whereType<VideoResult>().toList(growable: false);
+    final itemErrors = <String>[];
+    final resolved = await Future.wait(docs.map((doc) => _resolveDocument(doc, itemErrors)));
+    final results = resolved.whereType<VideoResult>().toList(growable: false);
+    if (results.isEmpty && itemErrors.isNotEmpty) {
+      throw Exception('Internet Archive metadata errors: ${itemErrors.take(3).join('; ')}');
+    }
+    return results;
   }
 
-  Future<VideoResult?> _resolveDocument(Object? raw) async {
+  Future<VideoResult?> _resolveDocument(Object? raw, List<String> errors) async {
     try {
       final doc = raw as Map<String, dynamic>;
       final id = cleanText(doc['identifier']);
       if (id.isEmpty) return null;
       final metadataUri = Uri.https('archive.org', '/metadata/$id');
-      final response = await _client.get(metadataUri).timeout(const Duration(seconds: 20));
-      if (response.statusCode != 200) return null;
+      final response = await _client.get(metadataUri, headers: _headers)
+          .timeout(const Duration(seconds: 25));
+      if (response.statusCode != 200) {
+        errors.add('$id metadata HTTP ${response.statusCode}');
+        return null;
+      }
       final metadata = jsonDecode(response.body) as Map<String, dynamic>;
       final files = metadata['files'] as List? ?? [];
       Map<String, dynamic>? chosen;
@@ -64,7 +78,11 @@ class InternetArchiveEngine implements VideoEngine {
         thumbnailUrl: 'https://archive.org/services/img/$id',
         description: cleanText(doc['description']),
       );
-    } catch (_) {
+    } on Exception catch (error) {
+      errors.add(error.toString());
+      return null;
+    } catch (error) {
+      errors.add('Invalid metadata response: $error');
       return null;
     }
   }
