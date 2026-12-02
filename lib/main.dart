@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'models/video_result.dart';
+import 'pages/video_player_page.dart';
+import 'services/video_search_cache.dart';
 import 'services/internet_archive_engine.dart';
 import 'services/nasa_video_engine.dart';
 import 'services/video_discovery_service.dart';
@@ -58,6 +59,7 @@ class _HomePageState extends State<HomePage> {
   bool isSearching = false;
   List<VideoResult> searchResults = [];
   Map<String, String> engineErrors = {};
+  final VideoSearchCache searchCache = VideoSearchCache();
 
   late final VideoDiscoveryService discovery = VideoDiscoveryService(engines: [
     WikimediaEngine(),
@@ -74,29 +76,32 @@ class _HomePageState extends State<HomePage> {
     FocusScope.of(context).unfocus();
     setState(() {
       isSearching = true;
-      searchResults = [];
       engineErrors = {};
     });
-    final report = await discovery.searchAll(term);
-    if (!mounted) return;
-    setState(() {
-      searchResults = report.videos;
-      engineErrors = report.engineErrors;
-      isSearching = false;
-    });
+    final cached = await searchCache.read(term);
+    if (mounted && cached.isNotEmpty) setState(() => searchResults = cached);
+    try {
+      final report = await discovery.searchAll(term);
+      await searchCache.save(term, report.videos);
+      if (!mounted) return;
+      setState(() {
+        searchResults = report.videos;
+        engineErrors = report.engineErrors;
+        isSearching = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        engineErrors = {'الاتصال': 'تعذر إكمال البحث'};
+        isSearching = false;
+      });
+    }
   }
 
   Future<void> openVideo(VideoResult video) async {
-    final uri = Uri.tryParse(video.videoUrl);
-    if (uri == null || !uri.hasScheme) {
-      showNotice('رابط الفيديو غير صالح');
-      return;
-    }
-    try {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    } catch (_) {
-      if (mounted) showNotice('تعذر فتح الفيديو من المصدر');
-    }
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => VideoPlayerPage(video: video),
+    ));
   }
 
   final categories = const [
