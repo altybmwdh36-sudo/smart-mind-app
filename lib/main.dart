@@ -1,5 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'models/video_result.dart';
+import 'services/internet_archive_engine.dart';
+import 'services/nasa_video_engine.dart';
+import 'services/video_discovery_service.dart';
+import 'services/wikimedia_engine.dart';
+import 'services/youtube_engine.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -48,6 +55,49 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   int selectedTab = 0;
   final searchController = TextEditingController();
+  bool isSearching = false;
+  List<VideoResult> searchResults = [];
+  Map<String, String> engineErrors = {};
+
+  late final VideoDiscoveryService discovery = VideoDiscoveryService(engines: [
+    WikimediaEngine(),
+    InternetArchiveEngine(),
+    NasaVideoEngine(),
+    YouTubeEngine(
+      proxyUrl: const String.fromEnvironment('SMART_MIND_YOUTUBE_PROXY_URL'),
+    ),
+  ]);
+
+  Future<void> runSearch(String query) async {
+    final term = query.trim();
+    if (term.isEmpty) return;
+    FocusScope.of(context).unfocus();
+    setState(() {
+      isSearching = true;
+      searchResults = [];
+      engineErrors = {};
+    });
+    final report = await discovery.searchAll(term);
+    if (!mounted) return;
+    setState(() {
+      searchResults = report.videos;
+      engineErrors = report.engineErrors;
+      isSearching = false;
+    });
+  }
+
+  Future<void> openVideo(VideoResult video) async {
+    final uri = Uri.tryParse(video.videoUrl);
+    if (uri == null || !uri.hasScheme) {
+      showNotice('رابط الفيديو غير صالح');
+      return;
+    }
+    try {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      if (mounted) showNotice('تعذر فتح الفيديو من المصدر');
+    }
+  }
 
   final categories = const [
     ('التعليم والدروس', Icons.school_rounded),
@@ -121,6 +171,52 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+
+  Widget _searchResultsSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _sectionTitle('نتائج البحث', '${searchResults.length} فيديو من المصادر المتاحة'),
+        const SizedBox(height: 10),
+        ...searchResults.map((video) => Card(
+          color: Colors.white,
+          elevation: 0,
+          margin: const EdgeInsets.only(bottom: 9),
+          child: ListTile(
+            leading: video.thumbnailUrl == null
+                ? const CircleAvatar(child: Icon(Icons.play_arrow_rounded))
+                : ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: Image.network(
+                      video.thumbnailUrl!,
+                      width: 64,
+                      height: 52,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => const SizedBox(
+                        width: 64, child: Icon(Icons.play_circle_outline),
+                      ),
+                    ),
+                  ),
+            title: Text(video.title, maxLines: 2, overflow: TextOverflow.ellipsis),
+            subtitle: Text(video.source, maxLines: 1),
+            trailing: const Icon(Icons.open_in_new_rounded, color: teal),
+            onTap: () => openVideo(video),
+          ),
+        )),
+        if (engineErrors.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              'بعض المصادر لم تستجب: ${engineErrors.keys.join('، ')}',
+              style: const TextStyle(color: Colors.deepOrange, fontSize: 12),
+            ),
+          ),
+        if (searchResults.isEmpty && !isSearching)
+          const Text('لم تُرجع المصادر فيديوهات لهذا البحث.'),
+      ],
+    );
+  }
+
   Widget _homeContent() {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),
@@ -154,7 +250,7 @@ class _HomePageState extends State<HomePage> {
         TextField(
           controller: searchController,
           textInputAction: TextInputAction.search,
-          onSubmitted: (_) => showNotice('البحث'),
+          onSubmitted: runSearch,
           decoration: InputDecoration(
             hintText: 'ابحث عن موضوع أو فيديو...',
             prefixIcon: const Icon(Icons.search_rounded),
@@ -163,6 +259,16 @@ class _HomePageState extends State<HomePage> {
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
           ),
         ),
+        if (isSearching) ...[
+          const SizedBox(height: 12),
+          const LinearProgressIndicator(),
+          const SizedBox(height: 8),
+          const Text('يجري البحث في مصادر الفيديو المستقلة...'),
+        ],
+        if (searchResults.isNotEmpty || engineErrors.isNotEmpty) ...[
+          const SizedBox(height: 20),
+          _searchResultsSection(),
+        ],
         const SizedBox(height: 24),
         _sectionTitle('استكشف المجالات', 'كل ما ينمّي المعرفة والمهارة'),
         const SizedBox(height: 12),
@@ -177,7 +283,7 @@ class _HomePageState extends State<HomePage> {
             final item = categories[index];
             return InkWell(
               borderRadius: BorderRadius.circular(14),
-              onTap: () => showNotice(item.$1),
+              onTap: () { searchController.text = item.$1; runSearch(item.$1); },
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
