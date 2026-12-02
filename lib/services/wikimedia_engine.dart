@@ -27,12 +27,16 @@ class WikimediaEngine implements VideoEngine {
     });
     final response = await _client.get(uri, headers: {
       'Accept': 'application/json',
-      'User-Agent': 'SmartMindApp/1.0 (video discovery)',
-    }).timeout(const Duration(seconds: 20));
+      'User-Agent': 'SmartMindApp/1.0 (Android; video discovery)',
+    }).timeout(const Duration(seconds: 25));
     if (response.statusCode != 200) {
       throw Exception('Wikimedia HTTP ${response.statusCode}');
     }
     final root = jsonDecode(response.body) as Map<String, dynamic>;
+    if (root['error'] is Map) {
+      final error = root['error'] as Map;
+      throw Exception('Wikimedia API ${cleanText(error['code'])}: ${cleanText(error['info'])}');
+    }
     final pages = ((root['query']?['pages'] as Map<String, dynamic>?)?.values.toList()) ?? <dynamic>[];
     final results = <VideoResult>[];
     for (final raw in pages) {
