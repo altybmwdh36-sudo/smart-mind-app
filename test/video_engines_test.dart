@@ -10,7 +10,9 @@ import 'package:smart_mind_app/services/youtube_engine.dart';
 
 void main() {
   test('Wikimedia maps a video file and its thumbnail', () async {
-    final client = MockClient((request) async => http.Response(
+    final client = MockClient((request) async {
+      expect(request.headers['User-Agent'], contains('SmartMindApp/1.0'));
+      return http.Response(
           jsonEncode({
             'query': {
               'pages': {
@@ -31,7 +33,8 @@ void main() {
             }
           }),
           200,
-        ));
+        );
+    });
     final results = await WikimediaEngine(client: client).search('learning');
     expect(results, hasLength(1));
     expect(results.single.videoUrl, contains('learning.mp4'));
@@ -41,6 +44,7 @@ void main() {
   test('Internet Archive resolves a playable MP4 file', () async {
     final client = MockClient((request) async {
       if (request.url.path == '/advancedsearch.php') {
+        expect(request.headers['User-Agent'], contains('SmartMindApp/1.0'));
         return http.Response(jsonEncode({
           'response': {
             'docs': [
