@@ -6,6 +6,10 @@ import 'video_engine.dart';
 class NasaVideoEngine implements VideoEngine {
   NasaVideoEngine({http.Client? client}) : _client = client ?? http.Client();
   final http.Client _client;
+  static const _headers = {
+    'Accept': 'application/json',
+    'User-Agent': 'SmartMindApp/1.0 (Android; video discovery)',
+  };
 
   @override
   String get name => 'NASA Image and Video Library';
@@ -19,16 +23,22 @@ class NasaVideoEngine implements VideoEngine {
       'media_type': 'video',
       'page_size': limit.clamp(1, 30).toString(),
     });
-    final response = await _client.get(uri).timeout(const Duration(seconds: 20));
-    if (response.statusCode != 200) throw Exception('NASA HTTP ${response.statusCode}');
+    final response = await _client.get(uri, headers: _headers)
+        .timeout(const Duration(seconds: 25));
+    if (response.statusCode != 200) throw Exception('NASA search HTTP ${response.statusCode}');
     final root = jsonDecode(response.body) as Map<String, dynamic>;
     final collection = root['collection'] as Map<String, dynamic>? ?? {};
     final items = collection['items'] as List? ?? [];
-    final resolved = await Future.wait(items.map(_resolveItem));
-    return resolved.whereType<VideoResult>().toList(growable: false);
+    final itemErrors = <String>[];
+    final resolved = await Future.wait(items.map((item) => _resolveItem(item, itemErrors)));
+    final results = resolved.whereType<VideoResult>().toList(growable: false);
+    if (results.isEmpty && itemErrors.isNotEmpty) {
+      throw Exception('NASA manifest errors: ${itemErrors.take(3).join('; ')}');
+    }
+    return results;
   }
 
-  Future<VideoResult?> _resolveItem(Object? raw) async {
+  Future<VideoResult?> _resolveItem(Object? raw, List<String> errors) async {
     try {
       final item = raw as Map<String, dynamic>;
       final dataItems = item['data'] as List? ?? [];
@@ -36,11 +46,13 @@ class NasaVideoEngine implements VideoEngine {
       final data = dataItems.first as Map<String, dynamic>;
       final id = cleanText(data['nasa_id']);
       if (id.isEmpty) return null;
-
-      // NASA documents /asset/{nasa_id} as the media manifest endpoint.
       final assetUri = Uri.https('images-api.nasa.gov', '/asset/$id');
-      final response = await _client.get(assetUri).timeout(const Duration(seconds: 20));
-      if (response.statusCode != 200) return null;
+      final response = await _client.get(assetUri, headers: _headers)
+          .timeout(const Duration(seconds: 25));
+      if (response.statusCode != 200) {
+        errors.add('$id manifest HTTP ${response.statusCode}');
+        return null;
+      }
       final assetRoot = jsonDecode(response.body) as Map<String, dynamic>;
       final assetCollection = assetRoot['collection'] as Map<String, dynamic>? ?? {};
       final assetItems = assetCollection['items'] as List? ?? [];
@@ -51,7 +63,6 @@ class NasaVideoEngine implements VideoEngine {
             orElse: () => '',
           );
       if (video.isEmpty) return null;
-
       String? thumbnail;
       final links = item['links'] as List? ?? [];
       for (final link in links) {
@@ -71,7 +82,11 @@ class NasaVideoEngine implements VideoEngine {
         thumbnailUrl: thumbnail,
         description: cleanText(data['description']),
       );
-    } catch (_) {
+    } on Exception catch (error) {
+      errors.add(error.toString());
+      return null;
+    } catch (error) {
+      errors.add('Invalid NASA manifest: $error');
       return null;
     }
   }
