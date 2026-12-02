@@ -2,7 +2,7 @@ name: Build SMART MIND Android APK
 
 on:
   push:
-    branches: [main, feature/independent-video-engines]
+    branches: [main, feature/independent-video-engines, feature/in-app-video-playback]
   pull_request:
     branches: [main]
   workflow_dispatch:
