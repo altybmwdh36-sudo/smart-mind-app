@@ -221,12 +221,12 @@ class _HomePageState extends State<HomePage> {
           Padding(
             padding: const EdgeInsets.only(top: 6),
             child: Text(
-              'بعض المصادر لم تستجب: ${engineErrors.keys.join('، ')}',
+              'تعذّر الوصول إلى بعض المصادر:\n${engineErrors.entries.map((entry) => '${entry.key}: ${entry.value}').join('\n')}',
               style: const TextStyle(color: Colors.deepOrange, fontSize: 12),
             ),
           ),
-        if (searchResults.isEmpty && !isSearching)
-          const Text('لم تُرجع المصادر فيديوهات لهذا البحث.'),
+        if (searchResults.isEmpty && !isSearching && engineErrors.isEmpty)
+          const Text('لم يُعثر على فيديوهات مطابقة لهذا البحث. جرّب كلمات أخرى.'),
       ],
     );
   }
