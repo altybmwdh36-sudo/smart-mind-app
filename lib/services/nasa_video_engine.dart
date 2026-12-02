@@ -67,6 +67,7 @@ class NasaVideoEngine implements VideoEngine {
         title: cleanText(data['title']).isEmpty ? id : cleanText(data['title']),
         source: name,
         videoUrl: video,
+        sourcePageUrl: 'https://images.nasa.gov/details/$id',
         thumbnailUrl: thumbnail,
         description: cleanText(data['description']),
       );
