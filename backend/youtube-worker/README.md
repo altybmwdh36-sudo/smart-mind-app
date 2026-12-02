@@ -29,3 +29,5 @@ The app sends `GET /search?q=...&limit=...`. The Worker enforces strict SafeSear
 - The Worker returns sanitized fields only; the API key is never returned.
 - This is a discovery/watch-link integration, not in-app YouTube playback.
 - Add Cloudflare rate limiting before public production launch.
+
+The Flutter CI pipeline runs static analysis, unit tests, and a release APK build for this integration branch.
