@@ -24,21 +24,6 @@ jobs:
       - name: Generate Android platform files
         run: flutter create --platforms=android --project-name=smart_mind_app --org=com.smartmind .
 
-      - name: Enable internet access for release APK
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          path = Path("android/app/src/main/AndroidManifest.xml")
-          manifest = path.read_text()
-          permission = '<uses-permission android:name="android.permission.INTERNET"/>'
-          if permission not in manifest:
-              manifest = manifest.replace("<application", f"    {permission}\n    <application", 1)
-              path.write_text(manifest)
-          if permission not in path.read_text():
-              raise SystemExit("INTERNET permission was not added")
-          print("Android INTERNET permission is present.")
-          PY
-
       - name: Install dependencies
         run: flutter pub get
 
