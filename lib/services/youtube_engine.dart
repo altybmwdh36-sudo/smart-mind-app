@@ -46,7 +46,7 @@ class YouTubeEngine implements VideoEngine {
         id: cleanText(item['id']),
         title: cleanText(item['title']),
         source: name,
-        videoUrl: cleanText(item['videoUrl']),
+        videoUrl: 'https://www.youtube.com/watch?v=${Uri.encodeComponent(cleanText(item['id']))}',
         thumbnailUrl: cleanText(item['thumbnailUrl']).isEmpty ? null : cleanText(item['thumbnailUrl']),
         description: cleanText(item['description']),
       );
