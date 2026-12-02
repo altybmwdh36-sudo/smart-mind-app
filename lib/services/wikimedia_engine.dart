@@ -33,11 +33,12 @@ class WikimediaEngine implements VideoEngine {
       throw Exception('Wikimedia HTTP ${response.statusCode}');
     }
     final root = jsonDecode(response.body) as Map<String, dynamic>;
-    final pages = (root['query']?['pages'] as Map<String, dynamic>?)?.values ?? [];
+    final pages = ((root['query']?['pages'] as Map<String, dynamic>?)?.values.toList()) ?? <dynamic>[];
     final results = <VideoResult>[];
     for (final raw in pages) {
       final page = raw as Map<String, dynamic>;
-      final info = (page['imageinfo'] as List?)?.firstOrNull as Map<String, dynamic>?;
+      final imageInfo = page['imageinfo'] as List? ?? [];
+      final info = imageInfo.isEmpty ? null : imageInfo.first as Map<String, dynamic>;
       final original = cleanText(info?['url']);
       if (original.isEmpty || !RegExp(r'\.(mp4|webm|ogv)(\?|$)', caseSensitive: false).hasMatch(original)) continue;
       final meta = info?['extmetadata'] as Map<String, dynamic>? ?? {};
