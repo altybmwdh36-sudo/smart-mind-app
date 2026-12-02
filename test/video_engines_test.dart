@@ -81,10 +81,15 @@ void main() {
           }
         }), 200);
       }
-      if (request.url.path == '/video/NASA-123') {
-        return http.Response(jsonEncode([
-          'https://images-assets.nasa.gov/video/NASA-123.mp4'
-        ]), 200);
+      if (request.url.path == '/asset/NASA-123') {
+        return http.Response(jsonEncode({
+          'collection': {
+            'items': [
+              {'href': 'https://images-assets.nasa.gov/video/NASA-123/NASA-123.mp4'},
+              {'href': 'https://images-assets.nasa.gov/video/NASA-123/metadata.json'}
+            ]
+          }
+        }), 200);
       }
       return http.Response('not found', 404);
     });
