@@ -22,42 +22,49 @@ class InternetArchiveEngine implements VideoEngine {
       'output': 'json',
     });
     final response = await _client.get(uri).timeout(const Duration(seconds: 20));
-    if (response.statusCode != 200) throw Exception('Internet Archive HTTP ${response.statusCode}');
+    if (response.statusCode != 200) {
+      throw Exception('Internet Archive HTTP ${response.statusCode}');
+    }
     final root = jsonDecode(response.body) as Map<String, dynamic>;
     final docs = ((root['response'] as Map?)?['docs'] as List?) ?? [];
-    final results = <VideoResult>[];
-    for (final raw in docs) {
+    final resolved = await Future.wait(docs.map(_resolveDocument));
+    return resolved.whereType<VideoResult>().toList(growable: false);
+  }
+
+  Future<VideoResult?> _resolveDocument(Object? raw) async {
+    try {
       final doc = raw as Map<String, dynamic>;
       final id = cleanText(doc['identifier']);
-      if (id.isEmpty) continue;
+      if (id.isEmpty) return null;
       final metadataUri = Uri.https('archive.org', '/metadata/$id');
-      final metadataResponse = await _client.get(metadataUri).timeout(const Duration(seconds: 20));
-      if (metadataResponse.statusCode != 200) continue;
-      final metadata = jsonDecode(metadataResponse.body) as Map<String, dynamic>;
-      final files = (metadata['files'] as List?) ?? [];
+      final response = await _client.get(metadataUri).timeout(const Duration(seconds: 20));
+      if (response.statusCode != 200) return null;
+      final metadata = jsonDecode(response.body) as Map<String, dynamic>;
+      final files = metadata['files'] as List? ?? [];
       Map<String, dynamic>? chosen;
       for (final item in files) {
         final file = item as Map<String, dynamic>;
-        final name = cleanText(file['name']);
+        final filename = cleanText(file['name']);
         final format = cleanText(file['format']).toLowerCase();
-        if (name.toLowerCase().endsWith('.mp4') &&
+        if (filename.toLowerCase().endsWith('.mp4') &&
             (format.contains('mpeg4') || format.contains('mp4') || format.isEmpty)) {
           chosen = file;
           break;
         }
       }
-      if (chosen == null) continue;
+      if (chosen == null) return null;
       final filename = cleanText(chosen['name']);
       final videoUri = Uri.https('archive.org', '/download/$id/$filename');
-      results.add(VideoResult(
+      return VideoResult(
         id: id,
         title: cleanText(doc['title']).isEmpty ? id : cleanText(doc['title']),
         source: name,
         videoUrl: videoUri.toString(),
         thumbnailUrl: 'https://archive.org/services/img/$id',
         description: cleanText(doc['description']),
-      ));
+      );
+    } catch (_) {
+      return null;
     }
-    return results;
   }
 }
