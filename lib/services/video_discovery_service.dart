@@ -12,6 +12,9 @@ class VideoDiscoveryService {
   final List<VideoEngine> _engines;
 
   Future<VideoDiscoveryReport> searchAll(String query, {int limitPerEngine = 8}) async {
+    if (query.trim().isEmpty) {
+      return const VideoDiscoveryReport(videos: [], engineErrors: {});
+    }
     final videos = <VideoResult>[];
     final errors = <String, String>{};
     await Future.wait(_engines.map((engine) async {
