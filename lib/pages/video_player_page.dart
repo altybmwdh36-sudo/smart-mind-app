@@ -26,7 +26,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     if (_isYoutube) {
       final uri = Uri.tryParse(widget.video.videoUrl);
       final id = uri?.queryParameters['v'] ??
-          (uri?.host == 'youtu.be' ? uri?.pathSegments.firstOrNull : null);
+          (uri?.host == 'youtu.be' && (uri?.pathSegments.isNotEmpty ?? false) ? uri!.pathSegments.first : null);
       if (id == null || id.isEmpty) {
         _error = 'تعذر تحديد معرّف فيديو YouTube.';
       } else {
