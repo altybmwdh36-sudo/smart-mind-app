@@ -35,12 +35,15 @@ class NasaVideoEngine implements VideoEngine {
       final assetUri = Uri.https('images-api.nasa.gov', '/asset/$id');
       final assetResponse = await _client.get(assetUri).timeout(const Duration(seconds: 20));
       if (assetResponse.statusCode != 200) continue;
-      final assets = jsonDecode(assetResponse.body);
-      if (assets is! List) continue;
-      final video = assets.cast<Object?>().map(cleanText).firstWhere(
-        (url) => RegExp(r'\.(mp4|m4v)(\?|$)', caseSensitive: false).hasMatch(url),
-        orElse: () => '',
-      );
+      final assetRoot = jsonDecode(assetResponse.body) as Map<String, dynamic>;
+      final assetCollection = assetRoot['collection'] as Map<String, dynamic>? ?? {};
+      final assetItems = assetCollection['items'] as List? ?? [];
+      final video = assetItems
+          .map((asset) => cleanText((asset as Map?)?['href']))
+          .firstWhere(
+            (url) => RegExp(r'\.(mp4|m4v)(\?|$)', caseSensitive: false).hasMatch(url),
+            orElse: () => '',
+          );
       if (video.isEmpty) continue;
       String? thumbnail;
       for (final link in links) {
