@@ -48,6 +48,8 @@ class WikimediaEngine implements VideoEngine {
         title: title,
         source: name,
         videoUrl: original,
+        sourcePageUrl: 'https://commons.wikimedia.org/wiki/${Uri.encodeComponent(cleanText(page['title']))}',
+        license: cleanText(meta['LicenseShortName']?['value']).isEmpty ? null : cleanText(meta['LicenseShortName']?['value']),
         thumbnailUrl: cleanText(info?['thumburl']).isEmpty ? null : cleanText(info?['thumburl']),
         description: cleanText(meta['ImageDescription']?['value']),
       ));
