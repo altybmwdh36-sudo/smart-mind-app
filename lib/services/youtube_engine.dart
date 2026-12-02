@@ -36,8 +36,11 @@ class YouTubeEngine implements VideoEngine {
     });
     final response = await _client.get(uri, headers: {'Accept': 'application/json'})
         .timeout(const Duration(seconds: 20));
-    if (response.statusCode != 200) throw Exception('YouTube proxy HTTP ${response.statusCode}');
     final root = jsonDecode(response.body);
+    if (response.statusCode != 200) {
+      final message = root is Map ? cleanText(root['error']) : '';
+      throw Exception(message.isEmpty ? 'YouTube proxy HTTP ${response.statusCode}' : message);
+    }
     final items = root is List ? root : (root as Map<String, dynamic>)['items'];
     if (items is! List) throw const FormatException('صيغة استجابة خادم YouTube غير صحيحة.');
     return items.map((raw) {
