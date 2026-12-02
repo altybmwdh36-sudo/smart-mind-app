@@ -32,7 +32,7 @@ class NasaVideoEngine implements VideoEngine {
       final links = (item['links'] as List?) ?? [];
       final id = cleanText(data?['nasa_id']);
       if (id.isEmpty) continue;
-      final assetUri = Uri.https('images-assets.nasa.gov', '/video/$id');
+      final assetUri = Uri.https('images-api.nasa.gov', '/asset/$id');
       final assetResponse = await _client.get(assetUri).timeout(const Duration(seconds: 20));
       if (assetResponse.statusCode != 200) continue;
       final assets = jsonDecode(assetResponse.body);
