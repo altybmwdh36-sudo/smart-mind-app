@@ -33,8 +33,14 @@ class VideoService {
   final VideoDiscoveryService _discovery;
 
   Future<List<SmartVideo>> search(String query) async {
-    final term = query.trim().isEmpty ? 'NASA science education' : query.trim();
+    final term = query.trim().isEmpty ? 'video' : query.trim();
     final report = await _discovery.searchAll(term, limitPerEngine: 8);
+    if (report.videos.isEmpty && report.engineErrors.isNotEmpty) {
+      final failedSources = report.engineErrors.entries
+          .map((entry) => '${entry.key}: ${entry.value}')
+          .join(' | ');
+      throw Exception('تعذّر الاتصال بمصادر الفيديو. تفاصيل الفشل: $failedSources');
+    }
     return List.unmodifiable(report.videos.map(_toSmartVideo));
   }
 
