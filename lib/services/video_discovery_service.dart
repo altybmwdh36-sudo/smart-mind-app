@@ -60,7 +60,8 @@ class VideoDiscoveryService {
 
     await Future.wait(_engines.map((engine) async {
       Object? lastError;
-      for (final candidate in queries) {
+      final engineQueries = engine.name == 'YouTube' ? [queries.first] : queries;
+      for (final candidate in engineQueries) {
         try {
           final found = await engine.search(candidate, limit: limitPerEngine);
           if (found.isNotEmpty) {

@@ -1,0 +1,29 @@
+name: Deploy SMART MIND YouTube Search
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Deploy YouTube search function
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+        run: |
+          test -n "$SUPABASE_ACCESS_TOKEN" || (echo "Missing SUPABASE_ACCESS_TOKEN GitHub secret" && exit 1)
+          test -n "$YOUTUBE_API_KEY" || (echo "Missing YOUTUBE_API_KEY GitHub secret" && exit 1)
+          supabase secrets set YOUTUBE_API_KEY="$YOUTUBE_API_KEY" --project-ref qvubvzkhwvfmjsyqbqjw
+          supabase functions deploy youtube-search --project-ref qvubvzkhwvfmjsyqbqjw

@@ -5,6 +5,7 @@ import 'internet_archive_engine.dart';
 import 'nasa_video_engine.dart';
 import 'video_discovery_service.dart';
 import 'wikimedia_engine.dart';
+import 'youtube_video_engine.dart';
 
 class SmartVideo {
   const SmartVideo({
@@ -14,23 +15,26 @@ class SmartVideo {
     required this.videoUrl,
     required this.sourceUrl,
     required this.sourceName,
+    this.youtubeVideoId,
   });
   final String id, title, description, videoUrl, sourceUrl, sourceName;
+  final String? youtubeVideoId;
 }
 
 class VideoService {
-  VideoService({http.Client? client})
-      : _client = client,
-        _discovery = VideoDiscoveryService(
-          engines: [
-            WikimediaEngine(client: client),
-            InternetArchiveEngine(client: client),
-            NasaVideoEngine(client: client),
-          ],
-        );
+  VideoService({http.Client? client}) : _client = client ?? http.Client() {
+    _discovery = VideoDiscoveryService(
+      engines: [
+        if (YoutubeVideoEngine.isConfigured) YoutubeVideoEngine(client: _client),
+        WikimediaEngine(client: _client),
+        InternetArchiveEngine(client: _client),
+        NasaVideoEngine(client: _client),
+      ],
+    );
+  }
 
-  final http.Client? _client;
-  final VideoDiscoveryService _discovery;
+  final http.Client _client;
+  late final VideoDiscoveryService _discovery;
 
   Future<List<SmartVideo>> search(String query) async {
     final term = query.trim().isEmpty ? 'video' : query.trim();
@@ -48,6 +52,7 @@ class VideoService {
         id: video.source == 'NASA Image and Video Library'
             ? 'nasa:${video.id}'
             : '${video.source}:${video.id}',
+        youtubeVideoId: video.source == 'YouTube' ? video.id : null,
         title: video.title,
         description: video.description,
         videoUrl: video.videoUrl,
@@ -56,6 +61,6 @@ class VideoService {
       );
 
   void dispose() {
-    _client?.close();
+    _client.close();
   }
 }

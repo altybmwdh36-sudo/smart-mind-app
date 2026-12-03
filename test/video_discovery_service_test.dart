@@ -26,6 +26,13 @@ class _FakeEngine implements VideoEngine {
   }
 }
 
+class _FakeYoutubeEngine extends _FakeEngine {
+  _FakeYoutubeEngine() : super('science');
+
+  @override
+  String get name => 'YouTube';
+}
+
 void main() {
   test('builds broader search candidates after the full phrase', () {
     final service = VideoDiscoveryService(engines: []);
@@ -46,4 +53,20 @@ void main() {
     expect(report.engineErrors, isEmpty);
   });
 
-  test('uses a general topic mix when the search is empty', () {\n    final service = VideoDiscoveryService(engines: []);\n    expect(service.queryCandidates(''), ['video', 'documentary', 'education', 'science', 'culture', 'sports']);\n  });\n}
+  test('uses only the exact phrase for YouTube to conserve API quota', () async {
+    final engine = _FakeYoutubeEngine();
+    final service = VideoDiscoveryService(engines: [engine]);
+
+    await service.searchAll('science education motivation');
+
+    expect(engine.calls, ['science education motivation']);
+  });
+
+  test('uses a general topic mix when the search is empty', () {
+    final service = VideoDiscoveryService(engines: []);
+    expect(
+      service.queryCandidates(''),
+      ['video', 'documentary', 'education', 'science', 'culture', 'sports'],
+    );
+  });
+}

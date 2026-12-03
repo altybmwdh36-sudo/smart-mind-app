@@ -48,7 +48,7 @@ class _HomePageState extends State<HomePage> {
         _videos = results;
         _loading = false;
         if (results.isEmpty) {
-          _error = 'لم تعثر محركات الفيديو المتاحة (NASA وInternet Archive وWikimedia Commons) على فيديو قابل للتشغيل لهذا البحث. جرّب صياغة أخرى أو كلمات إنجليزية.';
+          _error = 'لم تعثر محركات الفيديو المتاحة (YouTube وNASA وInternet Archive وWikimedia Commons) على فيديو قابل للتشغيل لهذا البحث. جرّب صياغة أخرى أو كلمات إنجليزية.';
         }
       });
     } catch (error) {
