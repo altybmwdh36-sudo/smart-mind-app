@@ -47,7 +47,7 @@ void main() {
     final videos = await service.search('space');
 
     expect(videos, hasLength(1));
-    expect(videos.single.id, 'GOOD-1');
+    expect(videos.single.id, 'nasa:GOOD-1');
     expect(videos.single.title, 'Space video');
     expect(videos.single.videoUrl, 'https://images-assets.nasa.gov/video/good/movie.mp4');
     service.dispose();
