@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
+import 'package:youtube_player_flutter/youtube_player_flutter.dart';
 import '../services/video_service.dart';
 
 class VideoPlayerPage extends StatefulWidget {
@@ -17,7 +18,8 @@ class VideoPlayerPage extends StatefulWidget {
 }
 
 class _VideoPlayerPageState extends State<VideoPlayerPage> {
-  late VideoPlayerController _controller;
+  VideoPlayerController? _controller;
+  YoutubePlayerController? _youtubeController;
   late int _index;
   String? _error;
   bool _loading = true;
@@ -34,6 +36,19 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
 
   Future<void> _initializeVideo() async {
     final token = ++_loadToken;
+    if (_video.youtubeVideoId != null) {
+      _controller = null;
+      _youtubeController?.close();
+      _youtubeController = YoutubePlayerController.fromVideoId(
+        videoId: _video.youtubeVideoId!,
+        autoPlay: true,
+      );
+      if (mounted) setState(() => _loading = false);
+      return;
+    }
+
+    _youtubeController?.close();
+    _youtubeController = null;
     final controller = VideoPlayerController.networkUrl(
       Uri.parse(_video.videoUrl),
     );
@@ -67,14 +82,16 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     if (nextIndex < 0 || nextIndex >= widget.videos.length) return;
     final oldController = _controller;
     setState(() => _index = nextIndex);
-    await oldController.dispose();
+    await oldController?.dispose();
+    oldYoutubeController?.close();
     if (mounted) await _initializeVideo();
   }
 
   @override
   void dispose() {
     _loadToken++;
-    _controller.dispose();
+    _controller?.dispose();
+    _youtubeController?.close();
     super.dispose();
   }
 
@@ -85,10 +102,15 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
       padding: const EdgeInsets.all(16),
       children: [
         AspectRatio(
-          aspectRatio: _controller.value.isInitialized
-              ? _controller.value.aspectRatio
+          aspectRatio: _controller?.value.isInitialized == true
+              ? _controller!.value.aspectRatio
               : 16 / 9,
-          child: Container(
+          child: _youtubeController != null
+              ? YoutubePlayer(
+                  controller: _youtubeController!,
+                  aspectRatio: 16 / 9,
+                )
+              : Container(
             color: Colors.black,
             alignment: Alignment.center,
             child: _error != null
@@ -102,7 +124,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                   )
                 : _loading
                     ? const CircularProgressIndicator(color: Colors.white)
-                    : VideoPlayer(_controller),
+                    : VideoPlayer(_controller!),
           ),
         ),
         const SizedBox(height: 14),
@@ -133,12 +155,12 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
             ),
           ],
         ),
-        if (_controller.value.isInitialized && !_loading)
+        if (_controller?.value.isInitialized == true && !_loading)
           FilledButton.icon(
             onPressed: () => setState(() {
-              _controller.value.isPlaying
-                  ? _controller.pause()
-                  : _controller.play();
+              _controller!.value.isPlaying
+                  ? _controller!.pause()
+                  : _controller!.play();
             }),
             icon: Icon(
               _controller.value.isPlaying ? Icons.pause : Icons.play_arrow,
