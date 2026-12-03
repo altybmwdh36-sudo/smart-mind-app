@@ -61,7 +61,7 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _search(String query) async {
     final requestId = ++_searchRequestId;
-    final term = query.trim().isEmpty ? 'NASA science education' : query.trim();
+    final term = query.trim().isEmpty ? 'science education motivation' : query.trim();
     setState(() { _loading = true; _error = null; });
     try {
       final results = await _videoService.search(term);
@@ -130,7 +130,7 @@ class _HomePageState extends State<HomePage> {
       if (_trends.isNotEmpty)
         Wrap(spacing: 8, runSpacing: 8, children: _trends.map((trend) => ActionChip(
           avatar: const Icon(Icons.local_fire_department, color: gold, size: 18),
-          label: Text(trend.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+          label: Text('${trend.title} · ${trend.region}', maxLines: 1, overflow: TextOverflow.ellipsis),
           onPressed: () => _openTrend(trend),
         )).toList()),
     ]);
