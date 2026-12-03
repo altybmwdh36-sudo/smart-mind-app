@@ -53,7 +53,7 @@ void main() {
     service.dispose();
   });
 
-  test('empty search uses the default NASA query', () async {
+  test('empty search uses general discovery queries', () async {
     final requestedQueries = <String>[];
     final client = MockClient((request) async {
       requestedQueries.add(request.url.queryParameters['q'] ?? '');
