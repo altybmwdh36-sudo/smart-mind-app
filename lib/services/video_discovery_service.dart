@@ -42,7 +42,7 @@ class VideoDiscoveryService {
     final term = query.trim();
     if (term.isEmpty) return const [];
 
-    final words = term.split(RegExp(r'\\s+')).where((word) => word.isNotEmpty).toList();
+    final words = term.split(RegExp(r'\s+')).where((word) => word.isNotEmpty).toList();
     final candidates = <String>[
       term,
       if (words.length > 2) words.take(2).join(' '),
