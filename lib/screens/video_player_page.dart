@@ -3,53 +3,160 @@ import 'package:video_player/video_player.dart';
 import '../services/video_service.dart';
 
 class VideoPlayerPage extends StatefulWidget {
-  const VideoPlayerPage({super.key, required this.video});
-  final SmartVideo video;
+  const VideoPlayerPage({
+    super.key,
+    required this.videos,
+    required this.initialIndex,
+  });
+
+  final List<SmartVideo> videos;
+  final int initialIndex;
+
   @override
   State<VideoPlayerPage> createState() => _VideoPlayerPageState();
 }
 
 class _VideoPlayerPageState extends State<VideoPlayerPage> {
-  late final VideoPlayerController _controller;
+  late VideoPlayerController _controller;
+  late int _index;
   String? _error;
+  bool _loading = true;
+  int _loadToken = 0;
+
+  SmartVideo get _video => widget.videos[_index];
+
   @override
   void initState() {
     super.initState();
-    _controller = VideoPlayerController.networkUrl(Uri.parse(widget.video.videoUrl))
-      ..initialize().then((_) { if (mounted) setState(() {}); }).catchError((Object error) {
-        if (mounted) setState(() => _error = 'تعذّر تشغيل هذا الفيديو. تحقق من الاتصال أو جرّب فيديو آخر.');
-      });
+    _index = widget.initialIndex.clamp(0, widget.videos.length - 1);
+    _initializeVideo();
   }
+
+  Future<void> _initializeVideo() async {
+    final token = ++_loadToken;
+    if (mounted) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
+    final controller = VideoPlayerController.networkUrl(
+      Uri.parse(_video.videoUrl),
+    );
+    _controller = controller;
+    try {
+      await controller.initialize();
+      if (!mounted || token != _loadToken) {
+        await controller.dispose();
+        return;
+      }
+      await controller.setLooping(false);
+      await controller.play();
+      setState(() => _loading = false);
+    } catch (_) {
+      if (mounted && token == _loadToken) {
+        setState(() {
+          _loading = false;
+          _error = 'تعذّر تشغيل هذا الفيديو. يمكنك الانتقال إلى الفيديو التالي.';
+        });
+      }
+    }
+  }
+
+  Future<void> _changeVideo(int nextIndex) async {
+    if (nextIndex < 0 || nextIndex >= widget.videos.length) return;
+    final oldController = _controller;
+    setState(() {
+      _index = nextIndex;
+      _loading = true;
+      _error = null;
+    });
+    await oldController.dispose();
+    if (mounted) await _initializeVideo();
+  }
+
   @override
-  void dispose() { _controller.dispose(); super.dispose(); }
+  void dispose() {
+    _loadToken++;
+    _controller.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('مشاهدة الفيديو')),
-    body: ListView(padding: const EdgeInsets.all(16), children: [
-      AspectRatio(
-        aspectRatio: _controller.value.isInitialized ? _controller.value.aspectRatio : 16 / 9,
-        child: Container(color: Colors.black, alignment: Alignment.center,
-          child: _error != null
-            ? Padding(padding: const EdgeInsets.all(20), child: Text(_error!, style: const TextStyle(color: Colors.white), textAlign: TextAlign.center))
-            : _controller.value.isInitialized
-              ? VideoPlayer(_controller)
-              : const CircularProgressIndicator(color: Colors.white),
+    appBar: AppBar(title: const Text('اكتشف وشاهد')),
+    body: ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        AspectRatio(
+          aspectRatio: _controller.value.isInitialized
+              ? _controller.value.aspectRatio
+              : 16 / 9,
+          child: Container(
+            color: Colors.black,
+            alignment: Alignment.center,
+            child: _error != null
+                ? Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Text(
+                      _error!,
+                      style: const TextStyle(color: Colors.white),
+                      textAlign: TextAlign.center,
+                    ),
+                  )
+                : _loading
+                    ? const CircularProgressIndicator(color: Colors.white)
+                    : VideoPlayer(_controller),
+          ),
         ),
-      ),
-      const SizedBox(height: 16),
-      Text(widget.video.title, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
-      const SizedBox(height: 8),
-      Text(widget.video.description),
-      const SizedBox(height: 12),
-      if (_controller.value.isInitialized)
-        FilledButton.icon(
-          onPressed: () => setState(() { _controller.value.isPlaying ? _controller.pause() : _controller.play(); }),
-          icon: Icon(_controller.value.isPlaying ? Icons.pause : Icons.play_arrow),
-          label: Text(_controller.value.isPlaying ? 'إيقاف مؤقت' : 'تشغيل'),
+        const SizedBox(height: 14),
+        Text(
+          _video.title,
+          style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
         ),
-      const SizedBox(height: 12),
-      const Text('المصدر: NASA Image and Video Library. يجب مراجعة المحتوى قبل اعتماده للأطفال.', style: TextStyle(fontSize: 12, color: Colors.black54)),
-    ]),
+        const SizedBox(height: 6),
+        Text('${_video.sourceName} • مصدر الفيديو'),
+        const SizedBox(height: 10),
+        Text(_video.description),
+        const SizedBox(height: 16),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            IconButton.filledTonal(
+              tooltip: 'الفيديو السابق',
+              onPressed: _index > 0 ? () => _changeVideo(_index - 1) : null,
+              icon: const Icon(Icons.arrow_forward_rounded),
+            ),
+            Text('${_index + 1} من ${widget.videos.length}'),
+            IconButton.filledTonal(
+              tooltip: 'الفيديو التالي',
+              onPressed: _index < widget.videos.length - 1
+                  ? () => _changeVideo(_index + 1)
+                  : null,
+              icon: const Icon(Icons.arrow_back_rounded),
+            ),
+          ],
+        ),
+        if (_controller.value.isInitialized && !_loading)
+          FilledButton.icon(
+            onPressed: () => setState(() {
+              _controller.value.isPlaying
+                  ? _controller.pause()
+                  : _controller.play();
+            }),
+            icon: Icon(
+              _controller.value.isPlaying ? Icons.pause : Icons.play_arrow,
+            ),
+            label: Text(
+              _controller.value.isPlaying ? 'إيقاف مؤقت' : 'تشغيل',
+            ),
+          ),
+        const SizedBox(height: 12),
+        const Text(
+          'المحتوى من مصدر عام ويجب التحقق من ملاءمته قبل اعتماده للنشر.',
+          style: TextStyle(fontSize: 12, color: Colors.black54),
+        ),
+      ],
+    ),
   );
 }
