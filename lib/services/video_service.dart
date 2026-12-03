@@ -1,3 +1,5 @@
+import 'package:http/http.dart' as http;
+
 import '../models/video_result.dart';
 import 'internet_archive_engine.dart';
 import 'nasa_video_engine.dart';
@@ -17,9 +19,18 @@ class SmartVideo {
 }
 
 class VideoService {
-  late final VideoDiscoveryService _discovery = VideoDiscoveryService(
-    engines: [WikimediaEngine(), InternetArchiveEngine(), NasaVideoEngine()],
-  );
+  VideoService({http.Client? client})
+      : _client = client,
+        _discovery = VideoDiscoveryService(
+          engines: [
+            WikimediaEngine(client: client),
+            InternetArchiveEngine(client: client),
+            NasaVideoEngine(client: client),
+          ],
+        );
+
+  final http.Client? _client;
+  final VideoDiscoveryService _discovery;
 
   Future<List<SmartVideo>> search(String query) async {
     final term = query.trim().isEmpty ? 'NASA science education' : query.trim();
@@ -28,13 +39,17 @@ class VideoService {
   }
 
   SmartVideo _toSmartVideo(VideoResult video) => SmartVideo(
-    id: '${video.source}:${video.id}',
-    title: video.title,
-    description: video.description,
-    videoUrl: video.videoUrl,
-    sourceUrl: video.sourcePageUrl ?? video.videoUrl,
-    sourceName: video.source,
-  );
+        id: video.source == 'NASA Image and Video Library'
+            ? 'nasa:${video.id}'
+            : '${video.source}:${video.id}',
+        title: video.title,
+        description: video.description,
+        videoUrl: video.videoUrl,
+        sourceUrl: video.sourcePageUrl ?? video.videoUrl,
+        sourceName: video.source,
+      );
 
-  void dispose() {}
+  void dispose() {
+    _client?.close();
+  }
 }
