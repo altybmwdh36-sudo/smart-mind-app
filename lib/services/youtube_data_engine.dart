@@ -23,7 +23,21 @@ class YouTubeDataEngine implements VideoEngine {
     });
     final response = await _client.get(uri).timeout(const Duration(seconds: 20));
     if (response.statusCode != 200) {
-      throw Exception('YouTube API HTTP \${response.statusCode}');
+      var reason = '';
+      try {
+        final body = jsonDecode(response.body) as Map<String, dynamic>;
+        final error = body['error'] as Map<String, dynamic>?;
+        reason = (error?['message'] ?? '').toString();
+        final errors = error?['errors'] as List?;
+        if (errors != null && errors.isNotEmpty) {
+          final first = errors.first as Map?;
+          final apiReason = (first?['reason'] ?? '').toString();
+          if (apiReason.isNotEmpty) reason = '$reason ($apiReason)';
+        }
+      } catch (_) {
+        reason = response.body.length > 240 ? response.body.substring(0, 240) : response.body;
+      }
+      throw Exception('YouTube API HTTP ${response.statusCode}${reason.isEmpty ? '' : ': $reason'}');
     }
     final root = jsonDecode(response.body) as Map<String, dynamic>;
     final items = root['items'] as List? ?? [];
