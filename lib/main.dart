@@ -38,7 +38,6 @@ class _HomePageState extends State<HomePage> {
   void dispose() { _searchController.dispose(); _videoService.dispose(); super.dispose(); }
 
   Future<void> _search(String query) async {
-    FocusScope.of(context).unfocus();
     setState(() { _loading = true; _error = null; });
     try {
       final results = await _videoService.search(query);
