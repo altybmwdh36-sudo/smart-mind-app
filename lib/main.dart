@@ -50,7 +50,7 @@ class _HomePageState extends State<HomePage> {
     setState(() {
       _trends = results;
       _trendsLoading = false;
-      if (results.isEmpty) _trendsError = 'لا تتوفر حالياً ترندات تعليمية من المصادر العالمية والعربية. حاول التحديث لاحقاً.';
+      if (results.isEmpty) _trendsError = 'لا تتوفر حالياً ترندات إسلامية عربية مطابقة. حاول التحديث لاحقاً.';
     });
   }
 
@@ -139,10 +139,10 @@ class _HomePageState extends State<HomePage> {
       Row(children: [
         const Icon(Icons.trending_up, color: teal),
         const SizedBox(width: 8),
-        const Expanded(child: Text('الترندات اليومية حول العالم', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: navy))),
+        const Expanded(child: Text('الترندات الإسلامية والعربية اليومية', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: navy))),
         IconButton(onPressed: _loadTrends, tooltip: 'تحديث الترندات', icon: const Icon(Icons.refresh)),
       ]),
-      const Text('موضوعات رائجة من مناطق عربية وعالمية، مع إبراز ما يرتبط بالتعلم والعلوم والابتكار.', style: TextStyle(fontSize: 12, color: Colors.black54)),
+      const Text('موضوعات رائجة من الدول العربية، تقتصر على القرآن والسنة والسيرة والعبادات والمناسبات الإسلامية.', style: TextStyle(fontSize: 12, color: Colors.black54)),
       const SizedBox(height: 10),
       if (_trendsLoading) const LinearProgressIndicator(),
       if (_trendsError != null && !_trendsLoading)
