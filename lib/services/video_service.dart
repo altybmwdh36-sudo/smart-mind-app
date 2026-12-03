@@ -41,7 +41,13 @@ class VideoService {
           break;
         }
       }
-      playable ??= assetItems.whereType<Map>().map((a) => a['href']?.toString() ?? '').where((u) => u.toLowerCase().endsWith('.mp4')).firstOrNull;
+      if (playable == null) {
+        for (final asset in assetItems) {
+          if (asset is! Map) continue;
+          final href = asset['href']?.toString() ?? '';
+          if (href.toLowerCase().endsWith('.mp4')) { playable = href; break; }
+        }
+      }
       if (playable == null) continue;
       videos.add(SmartVideo(
         id: id,
