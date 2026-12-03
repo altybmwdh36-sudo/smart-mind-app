@@ -46,11 +46,4 @@ void main() {
     expect(report.engineErrors, isEmpty);
   });
 
-  test('adds the Arabic category fallback after broadening', () {
-    final service = VideoDiscoveryService(engines: []);
-    expect(
-      service.queryCandidates('العلوم والفضاء'),
-      ['العلوم والفضاء', 'العلوم', 'space astronomy science education'],
-    );
-  });
-}
+  test('uses a general topic mix when the search is empty', () {\n    final service = VideoDiscoveryService(engines: []);\n    expect(service.queryCandidates(''), ['video', 'documentary', 'education', 'science', 'culture', 'sports']);\n  });\n}
