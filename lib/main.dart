@@ -111,7 +111,7 @@ class _HomePageState extends State<HomePage> {
       ..._videos.map((v) => Card(margin: const EdgeInsets.only(bottom: 10), child: ListTile(
         leading: const CircleAvatar(backgroundColor: Color(0xFFE5F2F0), child: Icon(Icons.play_arrow, color: teal)),
         title: Text(v.title, maxLines: 2, overflow: TextOverflow.ellipsis),
-        subtitle: const Text('NASA • فيديو علمي'), trailing: const Icon(Icons.chevron_left),
+        subtitle: Text('${v.sourceName} • فيديو من مصدر عام'), trailing: const Icon(Icons.chevron_left),
         onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => VideoPlayerPage(video: v))),
       ))),
     ]);
