@@ -30,6 +30,7 @@ class _HomePageState extends State<HomePage> {
   bool _loading = false;
   String? _error;
   int _tab = 0;
+  int _searchRequestId = 0;
   final _categories = const [('العلوم والفضاء', Icons.rocket_launch_rounded), ('التعليم والدروس', Icons.school_rounded), ('الرياضيات', Icons.calculate_rounded), ('الاختراعات', Icons.lightbulb_rounded)];
 
   @override
@@ -38,14 +39,25 @@ class _HomePageState extends State<HomePage> {
   void dispose() { _searchController.dispose(); _videoService.dispose(); super.dispose(); }
 
   Future<void> _search(String query) async {
+    final requestId = ++_searchRequestId;
+    final term = query.trim().isEmpty ? 'NASA science education' : query.trim();
     setState(() { _loading = true; _error = null; });
     try {
-      final results = await _videoService.search(query);
-      if (!mounted) return;
-      setState(() { _videos = results; _loading = false; if (results.isEmpty) _error = 'لم يعثر المصدر على فيديوهات قابلة للتشغيل لهذا البحث.'; });
+      final results = await _videoService.search(term);
+      if (!mounted || requestId != _searchRequestId) return;
+      setState(() {
+        _videos = results;
+        _loading = false;
+        if (results.isEmpty) {
+          _error = 'لم يعثر مصدر NASA على فيديو قابل للتشغيل لهذا البحث. جرّب كلمات مثل الفضاء أو الكواكب أو محطة الفضاء.';
+        }
+      });
     } catch (_) {
-      if (!mounted) return;
-      setState(() { _loading = false; _error = 'تعذّر جلب الفيديوهات. تحقق من الإنترنت ثم أعد المحاولة.'; });
+      if (!mounted || requestId != _searchRequestId) return;
+      setState(() {
+        _loading = false;
+        _error = 'تعذّر الاتصال بمكتبة فيديو NASA. تحقق من الإنترنت ثم أعد المحاولة.';
+      });
     }
   }
 
