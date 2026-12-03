@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'screens/video_player_page.dart';
 import 'services/video_service.dart';
-import 'services/trend_service.dart';
 
 void main() { WidgetsFlutterBinding.ensureInitialized(); runApp(const SmartMindApp()); }
 const navy = Color(0xFF102A43), teal = Color(0xFF0F766E), gold = Color(0xFFD6A84F), page = Color(0xFFF4F7FA);
@@ -27,10 +26,6 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   final _searchController = TextEditingController();
   final _videoService = VideoService();
-  final _trendService = TrendService();
-  List<TrendTopic> _trends = [];
-  bool _trendsLoading = false;
-  String? _trendsError;
   List<SmartVideo> _videos = [];
   bool _loading = false;
   String? _error;
@@ -51,56 +46,9 @@ class _HomePageState extends State<HomePage> {
   ];
 
   @override
-  void initState() { super.initState(); _search('student motivation learning study success'); _loadTrends(); }
+  void initState() { super.initState(); _search(''); }
   @override
-  void dispose() { _searchController.dispose(); _videoService.dispose(); _trendService.dispose(); super.dispose(); }
-
-  Future<void> _loadTrends() async {
-    setState(() { _trendsLoading = true; _trendsError = null; });
-    final results = await _trendService.fetchDailyTrends();
-    if (!mounted) return;
-    setState(() {
-      _trends = results;
-      _trendsLoading = false;
-      if (results.isEmpty) _trendsError = 'لا تتوفر حالياً ترندات إسلامية عربية مطابقة. حاول التحديث لاحقاً.';
-    });
-  }
-
-  void _openTrend(TrendTopic trend) {
-    _searchController.text = trend.title;
-    _search(trend.title);
-  }
-
-  String _expandedSearchTerm(String query) {
-    switch (query) {
-      case 'التحفيز الدراسي':
-      case 'التحفيز والنجاح':
-        return 'student motivation inspiring education love of learning study goals academic achievement';
-      case 'التفوق والنجاح':
-        return 'student academic excellence learning success achievement inspiring stories';
-      case 'تنظيم الوقت':
-        return 'student time management study skills productivity';
-      case 'التعليم والدروس':
-        return 'school lessons educational tutorials students';
-      case 'الرياضيات':
-        return 'mathematics lessons tutorials for students';
-      case 'الاختراعات':
-      case 'الاختراعات والتقنية':
-        return 'science inventions engineering technology for students';
-      case 'الدين والأخلاق':
-        return 'Islamic education values ethics kindness character lessons';
-      case 'القرآن والسيرة':
-        return 'Quran stories prophets seerah Islamic history educational';
-      case 'الرياضة والصحة':
-        return 'educational sports science healthy habits teamwork';
-      case 'الثقافة والمجتمع':
-        return 'social education culture community cooperation life skills';
-      case 'العلوم والفضاء':
-        return 'science space astronomy educational videos';
-      default:
-        return query;
-    }
-  }
+  void dispose() { _searchController.dispose(); _videoService.dispose(); super.dispose(); }
 
   Future<void> _search(String query) async {
     final requestId = ++_searchRequestId;
@@ -139,11 +87,11 @@ class _HomePageState extends State<HomePage> {
     ]),
   ));
 
-  Widget _home() => RefreshIndicator(onRefresh: () => _search(_searchController.text.isEmpty ? 'NASA science education' : _searchController.text), child: ListView(padding: const EdgeInsets.all(16), children: [
+  Widget _home() => RefreshIndicator(onRefresh: () => _search(_searchController.text), child: ListView(padding: const EdgeInsets.all(16), children: [
     Container(padding: const EdgeInsets.all(20), decoration: BoxDecoration(gradient: const LinearGradient(colors: [navy, Color(0xFF164E63)]), borderRadius: BorderRadius.circular(22)), child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text('شاهد، تعلّم، فكّر، وأبدع', style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.bold)),
       SizedBox(height: 8), Text('نبني العقل.. ونرتقي بالإنسان', style: TextStyle(color: Color(0xFFE8D5A5))),
-      SizedBox(height: 14), Text('محتوى تعليمي وديني وعلمي ورياضي واجتماعي متنوع، مع أولوية خاصة لفيديوهات تحفيز الطلاب على العلم والتعلّم والتفوّق والنجاح.', style: TextStyle(color: Colors.white70)),
+      SizedBox(height: 14), Text('اكتشف وشاهد فيديوهات متنوعة من مصادر عامة عبر الإنترنت، دون التقيد بمجال أو تصنيف محدد.', style: TextStyle(color: Colors.white70)),
     ])),
     const SizedBox(height: 18), _searchBox(), const SizedBox(height: 20),
     const Text('استكشف المجالات', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: navy)),
@@ -181,7 +129,7 @@ class _HomePageState extends State<HomePage> {
   }
 
   Widget _searchBox() => TextField(controller: _searchController, textInputAction: TextInputAction.search, onSubmitted: _search, decoration: InputDecoration(
-    hintText: 'ابحث عن فيديو تعليمي أو تحفيزي أو ديني أو علمي...', prefixIcon: const Icon(Icons.search),
+    hintText: 'ابحث عن أي موضوع أو نوع من الفيديوهات...', prefixIcon: const Icon(Icons.search),
     suffixIcon: IconButton(onPressed: () => _search(_searchController.text), icon: const Icon(Icons.arrow_forward)),
     filled: true, fillColor: Colors.white, border: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: BorderSide.none),
   ));
