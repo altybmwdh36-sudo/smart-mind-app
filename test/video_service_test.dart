@@ -61,8 +61,8 @@ void main() {
     });
     final service = VideoService(client: client);
     expect(await service.search('  '), isEmpty);
-    expect(requestedQueries.first, 'NASA science education');
-    expect(requestedQueries, contains('NASA'));
+    expect(requestedQueries.first, 'video');
+    expect(requestedQueries, contains('video'));
     service.dispose();
   });
 }
