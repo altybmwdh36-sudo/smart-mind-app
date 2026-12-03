@@ -72,11 +72,11 @@ class _HomePageState extends State<HomePage> {
           _error = 'لم تُرجع مصادر الفيديو نتائج. يشمل البحث YouTube وNASA وInternet Archive وWikimedia Commons. إذا تكرر ذلك، فقد تكون مشكلة مفتاح YouTube API أو صلاحياته أو حصة الاستخدام؛ جرّب إعادة المحاولة.';
         }
       });
-    } catch (_) {
+    } catch (error) {
       if (!mounted || requestId != _searchRequestId) return;
       setState(() {
         _loading = false;
-        _error = 'تعذّر إكمال البحث في مصادر الفيديو. تحقق من اتصال الإنترنت ثم أعد المحاولة.';
+        _error = error.toString();
       });
     }
   }
