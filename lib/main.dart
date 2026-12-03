@@ -97,7 +97,7 @@ class _HomePageState extends State<HomePage> {
       if (!mounted || requestId != _searchRequestId) return;
       setState(() {
         _loading = false;
-        _error = 'تعذّر إكمال البحث في مصادر الفيديو. تحقق من اتصال الإنترنت ثم أعد المحاولة.';
+        _error = error.toString().replaceFirst('Exception: ', '');
       });
     }
   }
