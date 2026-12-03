@@ -25,7 +25,7 @@ class VideoService {
   VideoService({http.Client? client}) : _client = client ?? http.Client() {
     _discovery = VideoDiscoveryService(
       engines: [
-        YoutubeVideoEngine(client: _client),
+        if (YoutubeVideoEngine.isConfigured) YoutubeVideoEngine(client: _client),
         WikimediaEngine(client: _client),
         InternetArchiveEngine(client: _client),
         NasaVideoEngine(client: _client),
