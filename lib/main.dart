@@ -36,10 +36,22 @@ class _HomePageState extends State<HomePage> {
   String? _error;
   int _tab = 0;
   int _searchRequestId = 0;
-  final _categories = const [('العلوم والفضاء', Icons.rocket_launch_rounded), ('التعليم والدروس', Icons.school_rounded), ('الرياضيات', Icons.calculate_rounded), ('الاختراعات', Icons.lightbulb_rounded), ('التحفيز والنجاح', Icons.emoji_events_rounded), ('تنظيم الوقت', Icons.schedule_rounded)];
+  final _categories = const [
+    ('التحفيز الدراسي', Icons.emoji_events_rounded),
+    ('التعليم والدروس', Icons.school_rounded),
+    ('التفوق والنجاح', Icons.workspace_premium_rounded),
+    ('تنظيم الوقت', Icons.schedule_rounded),
+    ('العلوم والفضاء', Icons.rocket_launch_rounded),
+    ('الرياضيات', Icons.calculate_rounded),
+    ('الاختراعات والتقنية', Icons.lightbulb_rounded),
+    ('الدين والأخلاق', Icons.mosque_rounded),
+    ('القرآن والسيرة', Icons.menu_book_rounded),
+    ('الرياضة والصحة', Icons.sports_soccer_rounded),
+    ('الثقافة والمجتمع', Icons.diversity_3_rounded),
+  ];
 
   @override
-  void initState() { super.initState(); _search('science education motivation'); _loadTrends(); }
+  void initState() { super.initState(); _search('student motivation learning study success'); _loadTrends(); }
   @override
   void dispose() { _searchController.dispose(); _videoService.dispose(); _trendService.dispose(); super.dispose(); }
 
@@ -61,8 +73,11 @@ class _HomePageState extends State<HomePage> {
 
   String _expandedSearchTerm(String query) {
     switch (query) {
+      case 'التحفيز الدراسي':
       case 'التحفيز والنجاح':
-        return 'student motivation study habits learning success inspiration';
+        return 'student motivation inspiring education love of learning study goals academic achievement';
+      case 'التفوق والنجاح':
+        return 'student academic excellence learning success achievement inspiring stories';
       case 'تنظيم الوقت':
         return 'student time management study skills productivity';
       case 'التعليم والدروس':
@@ -70,7 +85,16 @@ class _HomePageState extends State<HomePage> {
       case 'الرياضيات':
         return 'mathematics lessons tutorials for students';
       case 'الاختراعات':
+      case 'الاختراعات والتقنية':
         return 'science inventions engineering technology for students';
+      case 'الدين والأخلاق':
+        return 'Islamic education values ethics kindness character lessons';
+      case 'القرآن والسيرة':
+        return 'Quran stories prophets seerah Islamic history educational';
+      case 'الرياضة والصحة':
+        return 'educational sports science healthy habits teamwork';
+      case 'الثقافة والمجتمع':
+        return 'social education culture community cooperation life skills';
       case 'العلوم والفضاء':
         return 'science space astronomy educational videos';
       default:
@@ -157,7 +181,7 @@ class _HomePageState extends State<HomePage> {
   }
 
   Widget _searchBox() => TextField(controller: _searchController, textInputAction: TextInputAction.search, onSubmitted: _search, decoration: InputDecoration(
-    hintText: 'ابحث عن موضوع أو فيديو علمي...', prefixIcon: const Icon(Icons.search),
+    hintText: 'ابحث عن فيديو تعليمي أو تحفيزي أو ديني أو علمي...', prefixIcon: const Icon(Icons.search),
     suffixIcon: IconButton(onPressed: () => _search(_searchController.text), icon: const Icon(Icons.arrow_forward)),
     filled: true, fillColor: Colors.white, border: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: BorderSide.none),
   ));
