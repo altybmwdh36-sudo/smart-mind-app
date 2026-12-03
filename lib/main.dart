@@ -59,9 +59,29 @@ class _HomePageState extends State<HomePage> {
     _search(trend.title);
   }
 
+  String _expandedSearchTerm(String query) {
+    switch (query) {
+      case 'التحفيز والنجاح':
+        return 'student motivation study habits learning success inspiration';
+      case 'تنظيم الوقت':
+        return 'student time management study skills productivity';
+      case 'التعليم والدروس':
+        return 'school lessons educational tutorials students';
+      case 'الرياضيات':
+        return 'mathematics lessons tutorials for students';
+      case 'الاختراعات':
+        return 'science inventions engineering technology for students';
+      case 'العلوم والفضاء':
+        return 'science space astronomy educational videos';
+      default:
+        return query;
+    }
+  }
+
   Future<void> _search(String query) async {
     final requestId = ++_searchRequestId;
-    final term = query.trim().isEmpty ? 'science education motivation' : query.trim();
+    final rawTerm = query.trim().isEmpty ? 'science education motivation' : query.trim();
+    final term = _expandedSearchTerm(rawTerm);
     setState(() { _loading = true; _error = null; });
     try {
       final results = await _videoService.search(term);
