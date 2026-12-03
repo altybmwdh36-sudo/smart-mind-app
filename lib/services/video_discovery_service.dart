@@ -17,37 +17,26 @@ class VideoDiscoveryService {
 
   final List<VideoEngine> _engines;
 
-  /// Curated English equivalents help international public-media catalogs
-  /// discover material when Arabic metadata is sparse.
-  static const _fallbacks = <String, String>{
-    'التحفيز الدراسي': 'student motivation learning study success',
-    'التحفيز والنجاح': 'student motivation learning study success',
-    'التفوق والنجاح': 'academic achievement student success',
-    'تنظيم الوقت': 'student time management study skills',
-    'العلوم والفضاء': 'space astronomy science education',
-    'الفضاء': 'space exploration astronomy',
-    'الرياضيات': 'mathematics lessons education',
-    'التعليم والدروس': 'school lessons educational tutorials',
-    'الاختراعات': 'inventions science engineering',
-    'الاختراعات والتقنية': 'inventions science technology engineering',
-    'الدين والأخلاق': 'Islamic education ethics values',
-    'القرآن والسيرة': 'Quran prophets stories seerah',
-    'الرياضة والصحة': 'educational sports health teamwork',
-    'الثقافة والمجتمع': 'culture society social education',
-  };
+  /// Empty searches use a neutral mix of broad topics, not a fixed category.
+  static const _generalQueries = <String>[
+    'video',
+    'documentary',
+    'education',
+    'science',
+    'culture',
+    'sports',
+  ];
 
-  /// Try the full phrase first, then broader terms, then a curated equivalent.
-  /// Public media APIs often treat words as AND, so shorter fallbacks can help.
+  /// Search the complete user phrase first, then broaden only if needed.
   List<String> queryCandidates(String query) {
     final term = query.trim();
-    if (term.isEmpty) return const [];
+    if (term.isEmpty) return _generalQueries;
 
-    final words = term.split(RegExp(r'\s+')).where((word) => word.isNotEmpty).toList();
+    final words = term.split(RegExp(r'\\s+')).where((word) => word.isNotEmpty).toList();
     final candidates = <String>[
       term,
       if (words.length > 2) words.take(2).join(' '),
       if (words.length > 1) words.first,
-      if (_fallbacks[term] != null) _fallbacks[term]!,
     ];
 
     final seen = <String>{};
