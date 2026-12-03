@@ -15,6 +15,13 @@ class SmartVideo {
   final String id, title, description, videoUrl, sourceUrl, sourceName;
 }
 
+class VideoSearchException implements Exception {
+  const VideoSearchException(this.message);
+  final String message;
+  @override
+  String toString() => message;
+}
+
 class VideoService {
   VideoService({http.Client? client})
       : _client = client,
@@ -31,6 +38,12 @@ class VideoService {
   Future<List<SmartVideo>> search(String query) async {
     final term = query.trim().isEmpty ? 'science education' : query.trim();
     final report = await _discovery.searchAll(term, limitPerEngine: 8);
+    if (report.videos.isEmpty && report.engineErrors.isNotEmpty) {
+      final details = report.engineErrors.entries
+          .map((entry) => '${entry.key}: ${entry.value}')
+          .join(' | ');
+      throw VideoSearchException('فشل البحث في مصادر الفيديو: $details');
+    }
     return List.unmodifiable(report.videos.map(_toSmartVideo));
   }
 
