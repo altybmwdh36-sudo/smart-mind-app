@@ -34,16 +34,16 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
 
   Future<void> _initializeVideo() async {
     final token = ++_loadToken;
+    final controller = VideoPlayerController.networkUrl(
+      Uri.parse(_video.videoUrl),
+    );
+    _controller = controller;
     if (mounted) {
       setState(() {
         _loading = true;
         _error = null;
       });
     }
-    final controller = VideoPlayerController.networkUrl(
-      Uri.parse(_video.videoUrl),
-    );
-    _controller = controller;
     try {
       await controller.initialize();
       if (!mounted || token != _loadToken) {
@@ -66,11 +66,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
   Future<void> _changeVideo(int nextIndex) async {
     if (nextIndex < 0 || nextIndex >= widget.videos.length) return;
     final oldController = _controller;
-    setState(() {
-      _index = nextIndex;
-      _loading = true;
-      _error = null;
-    });
+    setState(() => _index = nextIndex);
     await oldController.dispose();
     if (mounted) await _initializeVideo();
   }
