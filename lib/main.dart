@@ -143,7 +143,7 @@ class _HomePageState extends State<HomePage> {
     Container(padding: const EdgeInsets.all(20), decoration: BoxDecoration(gradient: const LinearGradient(colors: [navy, Color(0xFF164E63)]), borderRadius: BorderRadius.circular(22)), child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text('شاهد، تعلّم، فكّر، وأبدع', style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.bold)),
       SizedBox(height: 8), Text('نبني العقل.. ونرتقي بالإنسان', style: TextStyle(color: Color(0xFFE8D5A5))),
-      SizedBox(height: 14), Text('محتوى علمي ومعرفي من مصادر عامة', style: TextStyle(color: Colors.white70)),
+      SizedBox(height: 14), Text('محتوى تعليمي وديني وعلمي ورياضي واجتماعي متنوع، مع أولوية خاصة لفيديوهات تحفيز الطلاب على العلم والتعلّم والتفوّق والنجاح.', style: TextStyle(color: Colors.white70)),
     ])),
     const SizedBox(height: 18), _searchBox(), const SizedBox(height: 20),
     const Text('استكشف المجالات', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: navy)),
