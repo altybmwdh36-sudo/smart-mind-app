@@ -81,6 +81,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
   Future<void> _changeVideo(int nextIndex) async {
     if (nextIndex < 0 || nextIndex >= widget.videos.length) return;
     final oldController = _controller;
+    final oldYoutubeController = _youtubeController;
     setState(() => _index = nextIndex);
     await oldController?.dispose();
     oldYoutubeController?.close();
@@ -163,10 +164,10 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                   : _controller!.play();
             }),
             icon: Icon(
-              _controller.value.isPlaying ? Icons.pause : Icons.play_arrow,
+              _controller!.value.isPlaying ? Icons.pause : Icons.play_arrow,
             ),
             label: Text(
-              _controller.value.isPlaying ? 'إيقاف مؤقت' : 'تشغيل',
+              _controller!.value.isPlaying ? 'إيقاف مؤقت' : 'تشغيل',
             ),
           ),
         const SizedBox(height: 12),
