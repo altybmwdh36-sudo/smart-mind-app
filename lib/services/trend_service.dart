@@ -1,7 +1,6 @@
 import 'package:http/http.dart' as http;
 
-/// Daily Google Trends RSS across a broad set of world and Arab regions.
-/// Only topics matching student-friendly learning categories are surfaced.
+/// Daily Arabic and Islamic trends from Arab countries only.
 class TrendTopic {
   const TrendTopic({required this.title, required this.region});
   final String title;
@@ -16,45 +15,52 @@ class TrendService {
   final http.Client _client;
   final bool _ownsClient;
 
+  /// Arab countries and territories. No non-Arab/global feeds are queried.
   static const Map<String, String> _regions = {
-    'US': 'العالم - أمريكا',
-    'GB': 'العالم - بريطانيا',
-    'IN': 'العالم - الهند',
-    'CA': 'العالم - كندا',
-    'AU': 'العالم - أستراليا',
-    'FR': 'العالم - فرنسا',
-    'DE': 'العالم - ألمانيا',
-    'JP': 'العالم - اليابان',
-    'BR': 'العالم - البرازيل',
-    'MX': 'العالم - المكسيك',
-    'ZA': 'العالم - جنوب أفريقيا',
-    'NG': 'العالم - نيجيريا',
-    'KR': 'العالم - كوريا الجنوبية',
-    'PK': 'العالم - باكستان',
-    'ID': 'العالم - إندونيسيا',
-    'TR': 'العالم - تركيا',
-    'ES': 'العالم - إسبانيا',
-    'EG': 'مصر',
-    'SA': 'السعودية',
     'YE': 'اليمن',
+    'SA': 'السعودية',
+    'EG': 'مصر',
     'AE': 'الإمارات',
-    'MA': 'المغرب',
-    'IQ': 'العراق',
+    'KW': 'الكويت',
+    'QA': 'قطر',
+    'BH': 'البحرين',
+    'OM': 'عُمان',
     'JO': 'الأردن',
+    'IQ': 'العراق',
+    'LB': 'لبنان',
+    'SY': 'سوريا',
+    'PS': 'فلسطين',
+    'MA': 'المغرب',
     'DZ': 'الجزائر',
     'TN': 'تونس',
+    'LY': 'ليبيا',
+    'SD': 'السودان',
+    'MR': 'موريتانيا',
+    'SO': 'الصومال',
+    'DJ': 'جيبوتي',
+    'KM': 'جزر القمر',
   };
 
-  static const List<String> _learningTerms = [
-    'education', 'school', 'study', 'student', 'learning', 'science',
-    'math', 'physics', 'chemistry', 'biology', 'space', 'NASA',
-    'technology', 'artificial intelligence', 'robot', 'invention',
-    'engineering', 'medicine', 'health', 'environment', 'nature',
-    'university', 'exam', 'teacher', 'book', 'reading', 'career',
-    'رياض', 'علوم', 'تعليم', 'دراسة', 'طلاب', 'مدرسة', 'جامعة',
-    'فضاء', 'ناسا', 'تقنية', 'ذكاء اصطناعي', 'اختراع', 'هندسة',
-    'طب', 'صحة', 'بيئة', 'طبيعة', 'كتاب', 'قراءة', 'نجاح',
-    'تعلم', 'معرفة', 'ابتكار',
+  /// Islamic-only Arabic keywords. A trending headline must contain
+  /// at least one of these terms and Arabic script to be displayed.
+  static const List<String> _islamicTerms = [
+    'القرآن', 'قران', 'سورة', 'سور', 'آية', 'ايات', 'تلاوة',
+    'تفسير', 'تجويد', 'حديث', 'السنة النبوية', 'السيرة النبوية',
+    'النبي', 'الرسول', 'محمد صلى الله عليه وسلم', 'الصحابة',
+    'الصحابي', 'الصحابيات', 'الأنبياء', 'الانبياء', 'الإسلام',
+    'الاسلام', 'مسلم', 'المسلمين', 'الدعاء', 'الأذكار', 'الاذكار',
+    'الصلاة', 'صلاة', 'الفجر', 'الجمعة', 'الجمعة', 'قيام الليل',
+    'رمضان', 'الصيام', 'صيام', 'الإفطار', 'الافطار', 'السحور',
+    'العيد', 'عيد الفطر', 'عيد الأضحى', 'عيد الاضحى',
+    'الحج', 'الحجاج', 'مكة', 'المدينة المنورة', 'الكعبة',
+    'العمرة', 'المسجد الحرام', 'المسجد النبوي', 'الأقصى',
+    'الاقصى', 'زكاة', 'الزكاة', 'الصدقة', 'الصدقات',
+    'فقه', 'فتوى', 'فتاوى', 'عالم', 'علماء', 'شيخ',
+    'حلال', 'حرام', 'التوبة', 'الاستغفار', 'الجنة',
+    'النار', 'القيامة', 'الإسراء والمعراج', 'الاسراء والمعراج',
+    'غزوة', 'بدر', 'أحد', 'احد', 'خالد بن الوليد',
+    'أبو بكر', 'عمر بن الخطاب', 'عثمان بن عفان', 'علي بن أبي طالب',
+    'خديجة', 'عائشة', 'فاطمة الزهراء',
   ];
 
   Future<List<TrendTopic>> fetchDailyTrends() async {
@@ -66,7 +72,7 @@ class TrendService {
     for (final group in groups) {
       for (final topic in group) {
         final key = topic.title.toLowerCase();
-        if (_isLearningRelated(topic.title) && seen.add(key)) {
+        if (_isArabicIslamicTrend(topic.title) && seen.add(key)) {
           topics.add(topic);
         }
       }
@@ -78,7 +84,7 @@ class TrendService {
     try {
       final uri = Uri.https('trends.google.com', '/trending/rss', {'geo': code});
       final response = await _client.get(uri, headers: {
-        'User-Agent': 'SMART-MIND educational app',
+        'User-Agent': 'SMART-MIND Arabic Islamic trends',
         'Accept': 'application/rss+xml, application/xml, text/xml',
       }).timeout(const Duration(seconds: 9));
       if (response.statusCode != 200) return const [];
@@ -110,9 +116,11 @@ class TrendService {
     }
   }
 
-  bool _isLearningRelated(String title) {
-    final value = title.toLowerCase();
-    return _learningTerms.any((term) => value.contains(term.toLowerCase()));
+  bool _isArabicIslamicTrend(String title) {
+    final hasArabic = RegExp(r'[\u0600-\u06FF]').hasMatch(title);
+    if (!hasArabic) return false;
+    final normalized = title.toLowerCase();
+    return _islamicTerms.any((term) => normalized.contains(term.toLowerCase()));
   }
 
   void dispose() {
