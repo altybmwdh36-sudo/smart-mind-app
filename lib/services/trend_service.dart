@@ -73,23 +73,23 @@ class TrendService {
       }).timeout(const Duration(seconds: 9));
       if (response.statusCode != 200) return const [];
       final xml = response.body;
-      final items = RegExp(r'<item(?:\\s[^>]*)?>(.*?)</item>', dotAll: true)
+      final items = RegExp(r'<item(?:\s[^>]*)?>(.*?)</item>', dotAll: true)
           .allMatches(xml);
       final result = <TrendTopic>[];
       for (final item in items) {
         final block = item.group(1) ?? '';
-        final match = RegExp(r'<title(?:\\s[^>]*)?>(.*?)</title>', dotAll: true)
+        final match = RegExp(r'<title(?:\s[^>]*)?>(.*?)</title>', dotAll: true)
             .firstMatch(block);
         if (match == null) continue;
         var title = (match.group(1) ?? '').trim();
-        title = title.replaceAll(RegExp(r'<!\\[CDATA\\[|\\]\\]>'), '');
+        title = title.replaceAll(RegExp(r'<!\[CDATA\[|\]\]>'), '');
         title = title
             .replaceAll('&amp;', '&')
             .replaceAll('&quot;', '"')
             .replaceAll('&#39;', "'")
             .replaceAll('&lt;', '<')
             .replaceAll('&gt;', '>')
-            .replaceAll(RegExp(r'\\s+'), ' ')
+            .replaceAll(RegExp(r'\s+'), ' ')
             .trim();
         if (title.isNotEmpty) result.add(TrendTopic(title: title, region: region));
         if (result.length >= 12) break;
