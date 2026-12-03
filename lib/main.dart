@@ -106,28 +106,6 @@ class _HomePageState extends State<HomePage> {
     const SizedBox(height: 16), _searchBox(), const SizedBox(height: 16), _videoResults(),
   ]);
 
-  Widget _dailyTrends() {
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(children: [
-        const Icon(Icons.trending_up, color: teal),
-        const SizedBox(width: 8),
-        const Expanded(child: Text('الترندات الإسلامية والعربية اليومية', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: navy))),
-        IconButton(onPressed: _loadTrends, tooltip: 'تحديث الترندات', icon: const Icon(Icons.refresh)),
-      ]),
-      const Text('موضوعات رائجة من الدول العربية، تقتصر على القرآن والسنة والسيرة والعبادات والمناسبات الإسلامية.', style: TextStyle(fontSize: 12, color: Colors.black54)),
-      const SizedBox(height: 10),
-      if (_trendsLoading) const LinearProgressIndicator(),
-      if (_trendsError != null && !_trendsLoading)
-        Card(child: Padding(padding: const EdgeInsets.all(12), child: Text(_trendsError!, textAlign: TextAlign.center))),
-      if (_trends.isNotEmpty)
-        Wrap(spacing: 8, runSpacing: 8, children: _trends.map((trend) => ActionChip(
-          avatar: const Icon(Icons.local_fire_department, color: gold, size: 18),
-          label: Text('${trend.title} · ${trend.region}', maxLines: 1, overflow: TextOverflow.ellipsis),
-          onPressed: () => _openTrend(trend),
-        )).toList()),
-    ]);
-  }
-
   Widget _searchBox() => TextField(controller: _searchController, textInputAction: TextInputAction.search, onSubmitted: _search, decoration: InputDecoration(
     hintText: 'ابحث عن أي موضوع أو نوع من الفيديوهات...', prefixIcon: const Icon(Icons.search),
     suffixIcon: IconButton(onPressed: () => _search(_searchController.text), icon: const Icon(Icons.arrow_forward)),
