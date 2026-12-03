@@ -38,6 +38,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     final token = ++_loadToken;
     if (_video.youtubeVideoId != null) {
       _controller = null;
+      _error = null;
       _youtubeController?.close();
       _youtubeController = YoutubePlayerController.fromVideoId(
         videoId: _video.youtubeVideoId!,
