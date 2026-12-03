@@ -28,7 +28,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
   @override
   void initState() {
     super.initState();
-    _index = widget.initialIndex.clamp(0, widget.videos.length - 1);
+    _index = widget.initialIndex.clamp(0, widget.videos.length - 1).toInt();
     _initializeVideo();
   }
 
