@@ -50,7 +50,7 @@ void main() {
     final service = VideoDiscoveryService(engines: []);
     expect(
       service.queryCandidates('العلوم والفضاء'),
-      ['العلوم والفضاء', 'space astronomy'],
+      ['العلوم والفضاء', 'العلوم', 'space astronomy'],
     );
   });
 }
