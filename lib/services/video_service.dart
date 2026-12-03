@@ -15,8 +15,10 @@ class SmartVideo {
     required this.videoUrl,
     required this.sourceUrl,
     required this.sourceName,
+    this.youtubeVideoId,
   });
   final String id, title, description, videoUrl, sourceUrl, sourceName;
+  final String? youtubeVideoId;
 }
 
 class VideoService {
