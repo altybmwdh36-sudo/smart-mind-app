@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'screens/video_player_page.dart';
 import 'services/video_service.dart';
+import 'services/trend_service.dart';
 
 void main() { WidgetsFlutterBinding.ensureInitialized(); runApp(const SmartMindApp()); }
 const navy = Color(0xFF102A43), teal = Color(0xFF0F766E), gold = Color(0xFFD6A84F), page = Color(0xFFF4F7FA);
@@ -26,17 +27,37 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   final _searchController = TextEditingController();
   final _videoService = VideoService();
+  final _trendService = TrendService();
+  List<TrendTopic> _trends = [];
+  bool _trendsLoading = false;
+  String? _trendsError;
   List<SmartVideo> _videos = [];
   bool _loading = false;
   String? _error;
   int _tab = 0;
   int _searchRequestId = 0;
-  final _categories = const [('العلوم والفضاء', Icons.rocket_launch_rounded), ('التعليم والدروس', Icons.school_rounded), ('الرياضيات', Icons.calculate_rounded), ('الاختراعات', Icons.lightbulb_rounded)];
+  final _categories = const [('العلوم والفضاء', Icons.rocket_launch_rounded), ('التعليم والدروس', Icons.school_rounded), ('الرياضيات', Icons.calculate_rounded), ('الاختراعات', Icons.lightbulb_rounded), ('التحفيز والنجاح', Icons.emoji_events_rounded), ('تنظيم الوقت', Icons.schedule_rounded)];
 
   @override
-  void initState() { super.initState(); _search('NASA science education'); }
+  void initState() { super.initState(); _search('science education motivation'); _loadTrends(); }
   @override
-  void dispose() { _searchController.dispose(); _videoService.dispose(); super.dispose(); }
+  void dispose() { _searchController.dispose(); _videoService.dispose(); _trendService.dispose(); super.dispose(); }
+
+  Future<void> _loadTrends() async {
+    setState(() { _trendsLoading = true; _trendsError = null; });
+    final results = await _trendService.fetchDailyTrends();
+    if (!mounted) return;
+    setState(() {
+      _trends = results;
+      _trendsLoading = false;
+      if (results.isEmpty) _trendsError = 'لا تتوفر حالياً ترندات تعليمية من المصادر العالمية والعربية. حاول التحديث لاحقاً.';
+    });
+  }
+
+  void _openTrend(TrendTopic trend) {
+    _searchController.text = trend.title;
+    _search(trend.title);
+  }
 
   Future<void> _search(String query) async {
     final requestId = ++_searchRequestId;
@@ -89,8 +110,31 @@ class _HomePageState extends State<HomePage> {
 
   Widget _discover() => ListView(padding: const EdgeInsets.all(16), children: [
     const Text('اكتشف الفيديوهات', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: navy)),
-    const SizedBox(height: 12), _searchBox(), const SizedBox(height: 16), _videoResults(),
+    const SizedBox(height: 14), _dailyTrends(),
+    const SizedBox(height: 16), _searchBox(), const SizedBox(height: 16), _videoResults(),
   ]);
+
+  Widget _dailyTrends() {
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        const Icon(Icons.trending_up, color: teal),
+        const SizedBox(width: 8),
+        const Expanded(child: Text('الترندات اليومية حول العالم', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: navy))),
+        IconButton(onPressed: _loadTrends, tooltip: 'تحديث الترندات', icon: const Icon(Icons.refresh)),
+      ]),
+      const Text('موضوعات رائجة من مناطق عربية وعالمية، مع إبراز ما يرتبط بالتعلم والعلوم والابتكار.', style: TextStyle(fontSize: 12, color: Colors.black54)),
+      const SizedBox(height: 10),
+      if (_trendsLoading) const LinearProgressIndicator(),
+      if (_trendsError != null && !_trendsLoading)
+        Card(child: Padding(padding: const EdgeInsets.all(12), child: Text(_trendsError!, textAlign: TextAlign.center))),
+      if (_trends.isNotEmpty)
+        Wrap(spacing: 8, runSpacing: 8, children: _trends.map((trend) => ActionChip(
+          avatar: const Icon(Icons.local_fire_department, color: gold, size: 18),
+          label: Text(trend.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+          onPressed: () => _openTrend(trend),
+        )).toList()),
+    ]);
+  }
 
   Widget _searchBox() => TextField(controller: _searchController, textInputAction: TextInputAction.search, onSubmitted: _search, decoration: InputDecoration(
     hintText: 'ابحث عن موضوع أو فيديو علمي...', prefixIcon: const Icon(Icons.search),
@@ -108,12 +152,12 @@ class _HomePageState extends State<HomePage> {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       const Text('فيديوهات متاحة', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: navy)),
       const SizedBox(height: 8),
-      ..._videos.map((v) => Card(margin: const EdgeInsets.only(bottom: 10), child: ListTile(
+      ..._videos.asMap().entries.map((entry) { final index = entry.key; final v = entry.value; return Card(margin: const EdgeInsets.only(bottom: 10), child: ListTile(
         leading: const CircleAvatar(backgroundColor: Color(0xFFE5F2F0), child: Icon(Icons.play_arrow, color: teal)),
         title: Text(v.title, maxLines: 2, overflow: TextOverflow.ellipsis),
         subtitle: Text('${v.sourceName} • فيديو من مصدر عام'), trailing: const Icon(Icons.chevron_left),
-        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => VideoPlayerPage(video: v))),
-      ))),
+        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => VideoPlayerPage(videos: _videos, initialIndex: index))),
+      )); }),
     ]);
   }
 
