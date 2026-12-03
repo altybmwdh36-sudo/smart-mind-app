@@ -12,6 +12,7 @@ class YoutubeVideoEngine implements VideoEngine {
 
   static const _supabaseUrl = 'https://qvubvzkhwvfmjsyqbqjw.supabase.co';
   static const _anonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
+  static bool get isConfigured => _anonKey.isNotEmpty;
 
   final http.Client _client;
   final bool _ownsClient;
