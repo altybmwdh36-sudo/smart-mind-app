@@ -32,7 +32,7 @@ Deno.serve(async (req: Request) => {
     return json({ items: [] });
   }
 
-  const cacheKey = query.toLocaleLowerCase();
+  const cacheKey = `${query.toLocaleLowerCase()}:${limit}`;
   const cached = cache.get(cacheKey);
   if (cached && cached.expiresAt > Date.now()) {
     return json(cached.body, 200, { "Cache-Control": "public, max-age=60" });
