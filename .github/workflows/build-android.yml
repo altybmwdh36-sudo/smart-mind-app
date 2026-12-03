@@ -2,7 +2,7 @@ name: Build SMART MIND Android APK
 
 on:
   push:
-    branches: [main, feature/independent-video-engines, integration/video-engines-on-current-main, fix/video-search-fallbacks]
+    branches: [main, feature/independent-video-engines, integration/video-engines-on-current-main, fix/video-search-fallbacks, feature/youtube-search-engine]
   workflow_dispatch:
 
 permissions:
@@ -37,7 +37,7 @@ jobs:
         run: flutter test --no-pub
 
       - name: Build release APK
-        run: flutter build apk --release
+        run: flutter build apk --release --dart-define=SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }}
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
