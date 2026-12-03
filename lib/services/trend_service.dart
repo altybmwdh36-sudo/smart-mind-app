@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:http/http.dart' as http;
 
 /// Daily Google Trends RSS across a broad set of world and Arab regions.
@@ -24,6 +22,18 @@ class TrendService {
     'IN': 'العالم - الهند',
     'CA': 'العالم - كندا',
     'AU': 'العالم - أستراليا',
+    'FR': 'العالم - فرنسا',
+    'DE': 'العالم - ألمانيا',
+    'JP': 'العالم - اليابان',
+    'BR': 'العالم - البرازيل',
+    'MX': 'العالم - المكسيك',
+    'ZA': 'العالم - جنوب أفريقيا',
+    'NG': 'العالم - نيجيريا',
+    'KR': 'العالم - كوريا الجنوبية',
+    'PK': 'العالم - باكستان',
+    'ID': 'العالم - إندونيسيا',
+    'TR': 'العالم - تركيا',
+    'ES': 'العالم - إسبانيا',
     'EG': 'مصر',
     'SA': 'السعودية',
     'YE': 'اليمن',
@@ -38,7 +48,7 @@ class TrendService {
   static const List<String> _learningTerms = [
     'education', 'school', 'study', 'student', 'learning', 'science',
     'math', 'physics', 'chemistry', 'biology', 'space', 'NASA',
-    'technology', 'AI', 'artificial intelligence', 'robot', 'invention',
+    'technology', 'artificial intelligence', 'robot', 'invention',
     'engineering', 'medicine', 'health', 'environment', 'nature',
     'university', 'exam', 'teacher', 'book', 'reading', 'career',
     'رياض', 'علوم', 'تعليم', 'دراسة', 'طلاب', 'مدرسة', 'جامعة',
