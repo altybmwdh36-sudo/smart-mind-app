@@ -17,22 +17,32 @@ class VideoDiscoveryService {
 
   final List<VideoEngine> _engines;
 
+  /// Curated English equivalents help international public-media catalogs
+  /// discover material when Arabic metadata is sparse.
   static const _fallbacks = <String, String>{
-    'العلوم والفضاء': 'space astronomy',
-    'الفضاء': 'space exploration',
-    'الرياضيات': 'mathematics',
-    'التعليم والدروس': 'education lessons',
-    'الاختراعات': 'inventions science',
+    'التحفيز الدراسي': 'student motivation learning study success',
+    'التحفيز والنجاح': 'student motivation learning study success',
+    'التفوق والنجاح': 'academic achievement student success',
+    'تنظيم الوقت': 'student time management study skills',
+    'العلوم والفضاء': 'space astronomy science education',
+    'الفضاء': 'space exploration astronomy',
+    'الرياضيات': 'mathematics lessons education',
+    'التعليم والدروس': 'school lessons educational tutorials',
+    'الاختراعات': 'inventions science engineering',
+    'الاختراعات والتقنية': 'inventions science technology engineering',
+    'الدين والأخلاق': 'Islamic education ethics values',
+    'القرآن والسيرة': 'Quran prophets stories seerah',
+    'الرياضة والصحة': 'educational sports health teamwork',
+    'الثقافة والمجتمع': 'culture society social education',
   };
 
-  /// Try the complete phrase first, then progressively broader terms.
-  /// Many public media APIs treat spaces as AND, which makes long searches
-  /// unnecessarily restrictive and often returns no playable assets.
+  /// Try the full phrase first, then broader terms, then a curated equivalent.
+  /// Public media APIs often treat words as AND, so shorter fallbacks can help.
   List<String> queryCandidates(String query) {
     final term = query.trim();
     if (term.isEmpty) return const [];
 
-    final words = term.split(RegExp(r'\s+')).where((word) => word.isNotEmpty).toList();
+    final words = term.split(RegExp(r'\\s+')).where((word) => word.isNotEmpty).toList();
     final candidates = <String>[
       term,
       if (words.length > 2) words.take(2).join(' '),
