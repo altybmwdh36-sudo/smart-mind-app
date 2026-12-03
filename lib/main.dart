@@ -93,7 +93,7 @@ class _HomePageState extends State<HomePage> {
           _error = 'لم تعثر محركات الفيديو المتاحة (NASA وInternet Archive وWikimedia Commons) على فيديو قابل للتشغيل لهذا البحث. جرّب صياغة أخرى أو كلمات إنجليزية.';
         }
       });
-    } catch (_) {
+    } catch (error) {
       if (!mounted || requestId != _searchRequestId) return;
       setState(() {
         _loading = false;
