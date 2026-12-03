@@ -31,19 +31,6 @@ class _HomePageState extends State<HomePage> {
   String? _error;
   int _tab = 0;
   int _searchRequestId = 0;
-  final _categories = const [
-    ('التحفيز الدراسي', Icons.emoji_events_rounded),
-    ('التعليم والدروس', Icons.school_rounded),
-    ('التفوق والنجاح', Icons.workspace_premium_rounded),
-    ('تنظيم الوقت', Icons.schedule_rounded),
-    ('العلوم والفضاء', Icons.rocket_launch_rounded),
-    ('الرياضيات', Icons.calculate_rounded),
-    ('الاختراعات والتقنية', Icons.lightbulb_rounded),
-    ('الدين والأخلاق', Icons.mosque_rounded),
-    ('القرآن والسيرة', Icons.menu_book_rounded),
-    ('الرياضة والصحة', Icons.sports_soccer_rounded),
-    ('الثقافة والمجتمع', Icons.diversity_3_rounded),
-  ];
 
   @override
   void initState() { super.initState(); _search(''); }
@@ -52,8 +39,7 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _search(String query) async {
     final requestId = ++_searchRequestId;
-    final rawTerm = query.trim().isEmpty ? 'science education motivation' : query.trim();
-    final term = _expandedSearchTerm(rawTerm);
+    final term = query.trim();
     setState(() { _loading = true; _error = null; });
     try {
       final results = await _videoService.search(term);
@@ -94,15 +80,12 @@ class _HomePageState extends State<HomePage> {
       SizedBox(height: 14), Text('اكتشف وشاهد فيديوهات متنوعة من مصادر عامة عبر الإنترنت، دون التقيد بمجال أو تصنيف محدد.', style: TextStyle(color: Colors.white70)),
     ])),
     const SizedBox(height: 18), _searchBox(), const SizedBox(height: 20),
-    const Text('استكشف المجالات', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: navy)),
-    const SizedBox(height: 10),
-    Wrap(spacing: 8, runSpacing: 8, children: _categories.map((c) => ActionChip(avatar: Icon(c.$2, color: teal), label: Text(c.$1), onPressed: () => _search(c.$1))).toList()),
-    const SizedBox(height: 20), _videoResults(),
+    const Text('اكتشاف عام للفيديوهات', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: navy)),
+    const SizedBox(height: 10), _videoResults(),
   ]));
 
   Widget _discover() => ListView(padding: const EdgeInsets.all(16), children: [
     const Text('اكتشف الفيديوهات', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: navy)),
-    const SizedBox(height: 14), _dailyTrends(),
     const SizedBox(height: 16), _searchBox(), const SizedBox(height: 16), _videoResults(),
   ]);
 
