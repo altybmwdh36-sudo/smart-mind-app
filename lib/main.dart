@@ -49,14 +49,14 @@ class _HomePageState extends State<HomePage> {
         _videos = results;
         _loading = false;
         if (results.isEmpty) {
-          _error = 'لم يعثر مصدر NASA على فيديو قابل للتشغيل لهذا البحث. جرّب كلمات مثل الفضاء أو الكواكب أو محطة الفضاء.';
+          _error = 'لم تعثر محركات الفيديو المتاحة (NASA وInternet Archive وWikimedia Commons) على فيديو قابل للتشغيل لهذا البحث. جرّب صياغة أخرى أو كلمات إنجليزية.';
         }
       });
     } catch (_) {
       if (!mounted || requestId != _searchRequestId) return;
       setState(() {
         _loading = false;
-        _error = 'تعذّر الاتصال بمكتبة فيديو NASA. تحقق من الإنترنت ثم أعد المحاولة.';
+        _error = 'تعذّر إكمال البحث في مصادر الفيديو. تحقق من اتصال الإنترنت ثم أعد المحاولة.';
       });
     }
   }
