@@ -7,20 +7,12 @@
 
 ## ما يعمل في هذه النسخة
 - واجهة عربية وتبويبات التطبيق.
-- البحث عن مواد فيديو عبر NASA Image and Video Library API.
+- البحث عن مواد فيديو عبر NASA Image and Video Library, Internet Archive, and Wikimedia Commons (MP4 results only)nd Video Library API.
 - جلب ملفات MP4 المتاحة وتشغيلها داخل التطبيق.
 - حالات التحميل والخطأ وإعادة المحاولة.
 
 ## حدود النسخة الحالية
-- المصدر المتصل حالياً هو NASA فقط، وليس منصة فيديو عامة مثل YouTube.
-- لا يوجد حتى الآن نظام حسابات أو رفع فيديوهات أو حفظ أو تعليقات.
-- نتائج المصدر العام ليست مراجعة تحريرياً بواسطة فريق التطبيق؛ يجب مراجعتها قبل إتاحتها للأطفال.
-- لا تضع مفاتيح API سرية داخل تطبيق الهاتف. المصادر التي تتطلب مفاتيح تحتاج خادماً آمناً.
-
-## البناء
-```bash
-flutter pub get
-flutter analyze
+- المصدر المتصل حالياً هو NASA Image and Video Library, Internet Archive, and Wikimedia Commons (MP4 results only)nalyze
 flutter test
 flutter build apk --release
 ```
