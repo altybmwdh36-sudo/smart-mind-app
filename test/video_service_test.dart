@@ -54,12 +54,15 @@ void main() {
   });
 
   test('empty search uses the default NASA query', () async {
+    final requestedQueries = <String>[];
     final client = MockClient((request) async {
-      expect(request.url.queryParameters['q'], 'NASA science education');
+      requestedQueries.add(request.url.queryParameters['q'] ?? '');
       return http.Response(jsonEncode({'collection': {'items': []}}), 200);
     });
     final service = VideoService(client: client);
     expect(await service.search('  '), isEmpty);
+    expect(requestedQueries.first, 'NASA science education');
+    expect(requestedQueries, contains('NASA'));
     service.dispose();
   });
 }
