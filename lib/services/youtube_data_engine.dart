@@ -1,0 +1,47 @@
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+import '../models/video_result.dart';
+import 'video_engine.dart';
+
+class YouTubeDataEngine implements VideoEngine {
+  YouTubeDataEngine({http.Client? client}) : _client = client ?? http.Client();
+  final http.Client _client;
+  static const _apiKey = String.fromEnvironment('YOUTUBE_API_KEY');
+  @override
+  String get name => 'YouTube';
+
+  @override
+  Future<List<VideoResult>> search(String query, {int limit = 12}) async {
+    if (_apiKey.isEmpty) throw StateError('YOUTUBE_API_KEY is not configured');
+    final term = query.trim();
+    if (term.isEmpty) return [];
+    final uri = Uri.https('youtube.googleapis.com', '/youtube/v3/search', {
+      'part': 'snippet', 'type': 'video', 'q': term,
+      'maxResults': limit.clamp(1, 25).toString(),
+      'safeSearch': 'strict', 'videoEmbeddable': 'true',
+      'regionCode': 'YE', 'relevanceLanguage': 'ar', 'key': _apiKey,
+    });
+    final response = await _client.get(uri).timeout(const Duration(seconds: 20));
+    if (response.statusCode != 200) {
+      throw Exception('YouTube API HTTP \${response.statusCode}');
+    }
+    final root = jsonDecode(response.body) as Map<String, dynamic>;
+    final items = root['items'] as List? ?? [];
+    return items.map((raw) {
+      final item = raw as Map<String, dynamic>;
+      final id = ((item['id'] as Map?)?['videoId'] ?? '').toString();
+      final snippet = item['snippet'] as Map? ?? {};
+      final title = (snippet['title'] ?? 'YouTube video').toString();
+      final description = (snippet['description'] ?? '').toString();
+      if (id.isEmpty) return null;
+      final thumbs = snippet['thumbnails'] as Map? ?? {};
+      final high = thumbs['high'] as Map? ?? thumbs['default'] as Map? ?? {};
+      return VideoResult(
+        id: id, title: title, source: name,
+        videoUrl: 'https://www.youtube.com/watch?v=$id',
+        sourcePageUrl: 'https://www.youtube.com/watch?v=$id',
+        thumbnailUrl: high['url']?.toString(), description: description,
+      );
+    }).whereType<VideoResult>().toList(growable: false);
+  }
+}
