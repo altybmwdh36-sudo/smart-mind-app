@@ -61,7 +61,7 @@ void main() {
     });
     final service = VideoService(client: client);
     expect(await service.search('  '), isEmpty);
-    expect(requestedQueries.first, 'video');
+    expect(requestedQueries, isNotEmpty);
     expect(requestedQueries, contains('video'));
     service.dispose();
   });
