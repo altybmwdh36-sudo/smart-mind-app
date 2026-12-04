@@ -53,15 +53,18 @@ void main() {
     service.dispose();
   });
 
-  test('empty search uses the current general discovery query', () async {
+  test('empty search tries Arabic first and uses English only as fallback', () async {
+    final nasaQueries = <String>[];
     final client = MockClient((request) async {
-      if (request.url.host == 'images-api.nasa.gov') {
-        expect(request.url.queryParameters['q'], 'التعليم والتحفيز الدراسي والنجاح');
+      if (request.url.host == 'images-api.nasa.gov' && request.url.path == '/search') {
+        nasaQueries.add(request.url.queryParameters['q'] ?? '');
       }
       return http.Response(jsonEncode({'collection': {'items': []}}), 200);
     });
     final service = VideoService(client: client);
     expect(await service.search('  '), isEmpty);
+    expect(nasaQueries.first, 'التعليم والتحفيز الدراسي والنجاح');
+    expect(nasaQueries, contains('student learning study motivation success'));
     service.dispose();
   });
 }
