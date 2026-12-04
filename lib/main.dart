@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'screens/video_player_page.dart';
+import 'screens/account_screen.dart';
+import 'screens/publish_screen.dart';
+import 'services/backend.dart';
 import 'services/video_service.dart';
 
-void main() { WidgetsFlutterBinding.ensureInitialized(); runApp(const SmartMindApp()); }
+Future<void> main() async { WidgetsFlutterBinding.ensureInitialized(); await SmartMindBackend.initialize(); runApp(const SmartMindApp()); }
 const navy = Color(0xFF102A43), teal = Color(0xFF0F766E), gold = Color(0xFFD6A84F), page = Color(0xFFF4F7FA);
 
 class SmartMindApp extends StatelessWidget {
@@ -113,7 +116,7 @@ class _HomePageState extends State<HomePage> {
         }
         return false;
       },
-      child: IndexedStack(index: _tab, children: [_home(), _discover(), _simple(Icons.add_circle_outline, 'نشر فيديو', 'سيُضاف النشر بعد تجهيز المراجعة والإشراف.'), _simple(Icons.bookmark_border, 'المحفوظات', 'ميزة حفظ الفيديوهات ستضاف لاحقاً.'), _simple(Icons.person_outline, 'حسابي', 'إعدادات الحساب ستضاف لاحقاً.')]),
+      child: IndexedStack(index: _tab, children: [_home(), _discover(), const PublishScreen(), _simple(Icons.bookmark_border, 'المحفوظات', 'ميزة حفظ الفيديوهات ستضاف لاحقاً.'), const AccountScreen()]),
     ),
     bottomNavigationBar: NavigationBar(selectedIndex: _tab, onDestinationSelected: (v) => setState(() => _tab = v), destinations: const [
       NavigationDestination(icon: Icon(Icons.home_rounded), label: 'الرئيسية'),
