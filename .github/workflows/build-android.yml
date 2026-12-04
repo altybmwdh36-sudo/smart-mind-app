@@ -41,13 +41,29 @@ jobs:
         run: flutter analyze --no-pub --no-fatal-infos
       - name: Run unit tests
         run: flutter test --no-pub
-      - name: Verify Supabase configuration
+      - name: Verify Supabase publishable key against project
+        shell: bash
         run: |
-          if [ -z "$SUPABASE_ANON_KEY" ]; then
-            echo "SUPABASE_ANON_KEY secret is missing. Add the Supabase publishable/anon key in GitHub Actions secrets."
+          SUPABASE_ANON_KEY_CLEAN="$(printf '%s' "$SUPABASE_ANON_KEY" | tr -d '\r\n')"
+          if [ -z "$SUPABASE_ANON_KEY_CLEAN" ]; then
+            echo "Supabase publishable/anon key is missing."
             exit 1
           fi
-          echo "Supabase configuration is available."
+          case "$SUPABASE_ANON_KEY_CLEAN" in
+            sb_publishable_*|eyJ*)
+              echo "Supabase key format is recognized."
+              ;;
+            *)
+              echo "Supabase key format is not a publishable key or legacy anon JWT."
+              exit 1
+              ;;
+          esac
+          HTTP_CODE="$(curl --silent --show-error --output /tmp/supabase-auth-settings.json --write-out '%{http_code}' "$SUPABASE_URL/auth/v1/settings" -H "apikey: $SUPABASE_ANON_KEY_CLEAN")"
+          if [ "$HTTP_CODE" != "200" ]; then
+            echo "Supabase rejected the configured key for the configured project (HTTP $HTTP_CODE). Check that the key belongs to project uzewgqlzepcqfkehiobx."
+            exit 1
+          fi
+          echo "Supabase accepted the configured public key for this project."
       - name: Build release APK
         shell: bash
         run: |
