@@ -136,7 +136,7 @@ class _AccountScreenState extends State<AccountScreen> {
       }
       if (snapshot.hasError) return const Text('تعذر تحميل طلبات النشر.');
       final rows = snapshot.data ?? [];
-      if (rows.isEmpty) return const Card(child: ListTile(title: Text('لا توجد طلبات نشر معلّقة.')));
+      if (rows.isEmpty) return Card(child: ListTile(title: Text('لا توجد طلبات نشر معلّقة.')));
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -194,7 +194,7 @@ class _AccountScreenState extends State<AccountScreen> {
   @override
   Widget build(BuildContext context) {
     if (!SmartMindBackend.initialized) {
-      return const ListView(
+      return ListView(
         padding: EdgeInsets.all(20),
         children: [Text('الحسابات تحتاج ربط إعدادات Supabase أولاً.')],
       );
@@ -259,7 +259,7 @@ class _AccountScreenState extends State<AccountScreen> {
             ),
           ),
           if (_role == 'admin') ...[
-            const Card(
+            Card(
               child: ListTile(
                 leading: Icon(Icons.admin_panel_settings),
                 title: Text('لوحة المدير'),
