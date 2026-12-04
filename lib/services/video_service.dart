@@ -41,7 +41,7 @@ class VideoService {
 
   Future<List<SmartVideo>> search(String query) async {
     final term = query.trim().isEmpty ? 'science education' : query.trim();
-    final report = await _discovery.searchAll(term, limitPerEngine: 8);
+    final report = await _discovery.searchAll(term, limitPerEngine: 25);
     if (report.videos.isEmpty && report.engineErrors.isNotEmpty) {
       final details = report.engineErrors.entries
           .map((entry) => '${entry.key}: ${entry.value}')
