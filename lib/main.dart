@@ -173,7 +173,7 @@ class _HomePageState extends State<HomePage> {
     ),
     bottomNavigationBar: NavigationBar(selectedIndex: _tab, onDestinationSelected: (v) => setState(() => _tab = v), destinations: const [
       NavigationDestination(icon: Icon(Icons.home_rounded), label: 'الرئيسية'),
-      NavigationDestination(icon: Icon(Icons.explore_outlined), label: 'اكتشف'),
+      NavigationDestination(icon: Icon(Icons.grid_view_rounded), label: 'المزيد'),
       NavigationDestination(icon: Icon(Icons.add_circle_outline), label: 'نشر'),
       NavigationDestination(icon: Icon(Icons.bookmark_border), label: 'المحفوظات'),
       NavigationDestination(icon: Icon(Icons.person_outline), label: 'حسابي'),
@@ -236,7 +236,7 @@ class _HomePageState extends State<HomePage> {
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
-        onTap: () => _search(category.$1),
+        onTap: () { if (index >= 6) setState(() => _tab = 0); _search(category.$1); },
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 10),
           child: Column(
@@ -271,9 +271,23 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  Widget _discover() => ListView(padding: const EdgeInsets.all(16), children: [
-    const Text('اكتشف الفيديوهات', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: navy)),
-    const SizedBox(height: 14), _searchBox(), const SizedBox(height: 16), _videoResults(),
+  Widget _discover() => ListView(padding: const EdgeInsets.all(13), children: [
+    const Text('المزيد من المجالات', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: navy)),
+    const SizedBox(height: 5),
+    const Text('تصفّح بقية المجالات واختر ما تريد مشاهدته.', style: TextStyle(fontSize: 12, color: Colors.black54)),
+    const SizedBox(height: 13),
+    GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: _categories.length > 6 ? _categories.length - 6 : 0,
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 3,
+        mainAxisSpacing: 8,
+        crossAxisSpacing: 8,
+        childAspectRatio: 1.12,
+      ),
+      itemBuilder: (context, index) => _categoryCard(index + 6),
+    ),
   ]);
 
   Widget _searchBox() => TextField(controller: _searchController, textInputAction: TextInputAction.search, onSubmitted: _search, decoration: InputDecoration(
