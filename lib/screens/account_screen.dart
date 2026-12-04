@@ -232,8 +232,8 @@ class _AccountScreenState extends State<AccountScreen> {
   @override
   Widget build(BuildContext context) {
     if (!SmartMindBackend.initialized) {
-      return const ListView(
-        padding: EdgeInsets.all(20),
+      return ListView(
+        padding: const EdgeInsets.all(20),
         children: [Text('الحسابات والنشر يحتاجان إلى ربط Supabase وتطبيق ملف SQL.')],
       );
     }
