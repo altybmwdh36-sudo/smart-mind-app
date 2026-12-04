@@ -105,7 +105,16 @@ class _HomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context) => Directionality(textDirection: TextDirection.rtl, child: Scaffold(
     appBar: AppBar(title: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('الذكاء العقلي', style: TextStyle(fontWeight: FontWeight.w800)), Text('SMART MIND', style: TextStyle(fontSize: 10, letterSpacing: 2, color: gold))])),
-    body: IndexedStack(index: _tab, children: [_home(), _discover(), _simple(Icons.add_circle_outline, 'نشر فيديو', 'سيُضاف النشر بعد تجهيز المراجعة والإشراف.'), _simple(Icons.bookmark_border, 'المحفوظات', 'ميزة حفظ الفيديوهات ستضاف لاحقاً.'), _simple(Icons.person_outline, 'حسابي', 'إعدادات الحساب ستضاف لاحقاً.')]),
+    body: NotificationListener<ScrollNotification>(
+      onNotification: (notification) {
+        if (notification.metrics.axis == Axis.vertical &&
+            notification.metrics.extentAfter < 600) {
+          _loadMoreVideos();
+        }
+        return false;
+      },
+      child: IndexedStack(index: _tab, children: [_home(), _discover(), _simple(Icons.add_circle_outline, 'نشر فيديو', 'سيُضاف النشر بعد تجهيز المراجعة والإشراف.'), _simple(Icons.bookmark_border, 'المحفوظات', 'ميزة حفظ الفيديوهات ستضاف لاحقاً.'), _simple(Icons.person_outline, 'حسابي', 'إعدادات الحساب ستضاف لاحقاً.')]),
+    ),
     bottomNavigationBar: NavigationBar(selectedIndex: _tab, onDestinationSelected: (v) => setState(() => _tab = v), destinations: const [
       NavigationDestination(icon: Icon(Icons.home_rounded), label: 'الرئيسية'),
       NavigationDestination(icon: Icon(Icons.explore_outlined), label: 'اكتشف'),
@@ -155,14 +164,7 @@ class _HomePageState extends State<HomePage> {
         subtitle: Text('${v.sourceName} • فيديو من مصدر عام'), trailing: const Icon(Icons.chevron_left),
         onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => VideoPlayerPage(videos: _videos, initialIndex: index))),
       )); }),
-      if (_videoService.hasMoreYouTube || _loadingMore)
-        Padding(padding: const EdgeInsets.symmetric(vertical: 18), child: Center(
-          child: FilledButton.tonalIcon(
-            onPressed: _loadingMore ? null : _loadMoreVideos,
-            icon: _loadingMore ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.expand_more),
-            label: Text(_loadingMore ? 'جارٍ تحميل المزيد...' : 'تحميل المزيد من الفيديوهات'),
-          ),
-        )),
+      if (_loadingMore) const Padding(padding: EdgeInsets.all(18), child: Center(child: CircularProgressIndicator())),
     ]);
   }
 
