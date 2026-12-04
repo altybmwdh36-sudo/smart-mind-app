@@ -4,6 +4,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'screens/video_player_page.dart';
 import 'screens/account_screen.dart';
 import 'screens/publish_screen.dart';
+import 'screens/registration_gate.dart';
 import 'services/backend.dart';
 import 'services/video_service.dart';
 
@@ -18,7 +19,7 @@ class SmartMindApp extends StatelessWidget {
     supportedLocales: const [Locale('ar'), Locale('en')],
     localizationsDelegates: GlobalMaterialLocalizations.delegates,
     theme: ThemeData(useMaterial3: true, scaffoldBackgroundColor: page, colorScheme: ColorScheme.fromSeed(seedColor: teal), fontFamily: 'Arial', appBarTheme: const AppBarTheme(backgroundColor: navy, foregroundColor: Colors.white, elevation: 0)),
-    home: const HomePage(),
+    home: const RegistrationGate(child: HomePage()),
   );
 }
 
@@ -185,12 +186,75 @@ class _HomePageState extends State<HomePage> {
       SizedBox(height: 8), Text('نبني العقل.. ونرتقي بالإنسان', style: TextStyle(color: Color(0xFFE8D5A5))),
       SizedBox(height: 14), Text('محتوى علمي ومعرفي من مصادر عامة', style: TextStyle(color: Colors.white70)),
     ])),
-    const SizedBox(height: 18), _searchBox(), const SizedBox(height: 20),
-    const Text('استكشف المجالات', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: navy)),
-    const SizedBox(height: 10),
-    GridView.builder(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), itemCount: _categories.length, gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisSpacing: 10, crossAxisSpacing: 10, childAspectRatio: 2.55), itemBuilder: (context, index) { final category = _categories[index]; final featured = index == 1 || index == 2 || index == 3 || index == 4; return Material(color: featured ? const Color(0xFFECE1FA) : Colors.white, borderRadius: BorderRadius.circular(15), child: InkWell(borderRadius: BorderRadius.circular(15), onTap: () => _search(category.$1), child: Padding(padding: const EdgeInsets.symmetric(horizontal: 9), child: Row(children: [CircleAvatar(radius: 17, backgroundColor: featured ? teal : const Color(0xFFF0EAF8), child: Icon(category.$2, size: 18, color: featured ? Colors.white : teal)), const SizedBox(width: 8), Expanded(child: Text(category.$1, maxLines: 2, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: navy)))])))); }),
+    const SizedBox(height: 20),
+    Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+      const Text('استكشف المجالات', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: navy)),
+      TextButton(onPressed: () => _search('محتوى تعليمي مفيد للأطفال والشباب'), child: const Text('عرض الكل')),
+    ]),
+    const SizedBox(height: 8),
+    GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: _categories.length,
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 3,
+        mainAxisSpacing: 9,
+        crossAxisSpacing: 9,
+        childAspectRatio: 1.12,
+      ),
+      itemBuilder: (context, index) => _categoryCard(index),
+    ),
+    const SizedBox(height: 18), _searchBox(),
     const SizedBox(height: 20), _videoResults(),
   ]));
+
+  Widget _categoryCard(int index) {
+    final category = _categories[index];
+    const backgrounds = <Color>[
+      Color(0xFFFFE7C2), Color(0xFFE7DDFB), Color(0xFFFFE0E8),
+      Color(0xFFDDF3F4), Color(0xFFE3EAFD), Color(0xFFE4F2D7),
+      Color(0xFFFFE8D8), Color(0xFFE8E0F8), Color(0xFFDCEFF8),
+    ];
+    final background = backgrounds[index % backgrounds.length];
+    return Material(
+      color: background,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: () => _search(category.$1),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 10),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: .82),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(category.$2, color: teal, size: 25),
+              ),
+              const SizedBox(height: 7),
+              Text(
+                category.$1,
+                textAlign: TextAlign.center,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: navy,
+                  fontSize: 11,
+                  height: 1.2,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   Widget _discover() => ListView(padding: const EdgeInsets.all(16), children: [
     const Text('اكتشف الفيديوهات', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: navy)),
