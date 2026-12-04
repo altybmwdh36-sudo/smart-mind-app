@@ -12,14 +12,12 @@ class AccountScreen extends StatefulWidget {
 
 class _AccountScreenState extends State<AccountScreen> {
   final _name = TextEditingController();
-  final _phone = TextEditingController();
   bool _saving = false;
   bool _loading = false;
   String? _message;
   int? _subscriberCount;
   String _role = 'member';
   String? _savedName;
-  String? _savedPhone;
 
   SupabaseClient get _client => Supabase.instance.client;
   User? get _user => _client.auth.currentUser;
@@ -33,7 +31,6 @@ class _AccountScreenState extends State<AccountScreen> {
   @override
   void dispose() {
     _name.dispose();
-    _phone.dispose();
     super.dispose();
   }
 
@@ -45,18 +42,16 @@ class _AccountScreenState extends State<AccountScreen> {
       Map<String, dynamic>? profile;
       if (_user != null) {
         profile = await _client.from('profiles')
-            .select('username,phone,role')
+            .select('username,role')
             .eq('id', _user!.id)
             .maybeSingle();
       }
       if (!mounted) return;
       setState(() {
         _savedName = profile?['username']?.toString();
-        _savedPhone = profile?['phone']?.toString();
         _role = (profile?['role'] ?? 'member').toString();
         _subscriberCount = (count as num).toInt();
         if ((_savedName ?? '').isNotEmpty) _name.text = _savedName!;
-        if ((_savedPhone ?? '').isNotEmpty) _phone.text = _savedPhone!;
       });
     } catch (_) {
       if (mounted) setState(() => _message = 'تعذر تحميل بيانات الحساب والعداد. تحقق من تطبيق ملف قاعدة البيانات.');
@@ -67,13 +62,8 @@ class _AccountScreenState extends State<AccountScreen> {
 
   Future<void> _joinFree() async {
     final username = _name.text.trim();
-    final phone = _phone.text.trim().replaceAll(' ', '');
     if (username.length < 2) {
       setState(() => _message = 'اكتب اسم مستخدم مكوّناً من حرفين على الأقل.');
-      return;
-    }
-    if (!RegExp(r'^\+[1-9][0-9]{7,14}$').hasMatch(phone)) {
-      setState(() => _message = 'اكتب رقم الهاتف بالصيغة الدولية، مثال: +967xxxxxxxxx');
       return;
     }
     if (!SmartMindBackend.initialized) {
@@ -89,21 +79,16 @@ class _AccountScreenState extends State<AccountScreen> {
       if (user == null) throw const AuthException('تعذر إنشاء جلسة المستخدم.');
       await _client.from('profiles').update({
         'username': username,
-        'phone': phone,
       }).eq('id', user.id);
       if (!mounted) return;
       setState(() {
         _savedName = username;
-        _savedPhone = phone;
         _message = 'تم الاشتراك والدخول المجاني بنجاح.';
       });
       await _loadAccount();
     } on PostgrestException catch (e) {
       if (mounted) {
-        final duplicate = e.code == '23505' || e.message.toLowerCase().contains('duplicate');
-        setState(() => _message = duplicate
-            ? 'رقم الهاتف مسجل مسبقاً. استخدم الرقم الذي سجلت به سابقاً.'
-            : 'تعذر حفظ الحساب: ${e.message}');
+        setState(() => _message = 'تعذر حفظ الحساب: ${e.message}');
       }
     } on AuthException catch (e) {
       if (mounted) setState(() => _message = 'تعذر إنشاء الحساب. تأكد من تفعيل Anonymous Sign-ins في Supabase: ${e.message}');
@@ -229,7 +214,7 @@ class _AccountScreenState extends State<AccountScreen> {
     }
     final user = _user;
     if (_loading) return const Center(child: CircularProgressIndicator());
-    final registered = user != null && (_savedName ?? '').isNotEmpty && (_savedPhone ?? '').isNotEmpty;
+    final registered = user != null && (_savedName ?? '').isNotEmpty;
 
     return ListView(
       padding: const EdgeInsets.all(18),
@@ -246,20 +231,12 @@ class _AccountScreenState extends State<AccountScreen> {
           ),
         ),
         if (!registered) ...[
-          const Text('أدخل اسم المستخدم ورقم الهاتف، ثم اضغط اشتراك ودخول مجاني. لا نرسل رسائل تحقق.'),
-          const SizedBox(height: 6),
-          const Text('مهم: لا نتحقق من ملكية رقم الهاتف. تبقى الجلسة محفوظة على هذا الجهاز؛ حذف بيانات التطبيق قد يؤدي إلى فقدان الحساب ولا تتوفر استعادة آمنة دون وسيلة تحقق.'),
+          const Text('أدخل اسم المستخدم ثم اضغط الاشتراك المجاني. لا نطلب رقم هاتف أو بريد إلكتروني أو كلمة مرور.'),
           const SizedBox(height: 14),
           TextField(
             controller: _name,
             textCapitalization: TextCapitalization.words,
             decoration: const InputDecoration(labelText: 'اسم المستخدم', border: OutlineInputBorder()),
-          ),
-          const SizedBox(height: 10),
-          TextField(
-            controller: _phone,
-            keyboardType: TextInputType.phone,
-            decoration: const InputDecoration(labelText: 'رقم الهاتف', hintText: '+967xxxxxxxxx', border: OutlineInputBorder()),
           ),
           const SizedBox(height: 12),
           Card(
@@ -272,14 +249,14 @@ class _AccountScreenState extends State<AccountScreen> {
           const SizedBox(height: 12),
           FilledButton(
             onPressed: _saving ? null : _joinFree,
-            child: Text(_saving ? 'جارٍ إنشاء الحساب...' : 'اشتراك ودخول مجاني'),
+            child: Text(_saving ? 'جارٍ إنشاء الحساب...' : 'الاشتراك المجاني'),
           ),
         ] else ...[
           Card(
             child: ListTile(
               leading: const Icon(Icons.account_circle_outlined),
               title: Text(_savedName!),
-              subtitle: Text(_savedPhone!),
+              
             ),
           ),
           Card(
