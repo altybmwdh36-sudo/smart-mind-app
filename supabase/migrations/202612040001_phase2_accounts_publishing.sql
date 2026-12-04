@@ -1,15 +1,17 @@
--- SMART MIND phase 2: free accounts, subscriber count, moderated video publishing.
+-- SMART MIND phase 2: free accounts, subscriber count, subscriptions and moderated publishing.
 -- Run once in Supabase SQL Editor for project qvubvzkhwvfmjsyqbqjw.
 
 create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   username text not null default '',
   role text not null default 'member',
+  subscription_status text not null default 'active',
   created_at timestamptz not null default now()
 );
 
 alter table public.profiles add column if not exists username text not null default '';
 alter table public.profiles add column if not exists role text not null default 'member';
+alter table public.profiles add column if not exists subscription_status text not null default 'active';
 alter table public.profiles add column if not exists created_at timestamptz not null default now();
 
 create table if not exists public.video_submissions (
@@ -31,7 +33,7 @@ alter table public.video_submissions add column if not exists status text not nu
 alter table public.video_submissions add column if not exists created_at timestamptz not null default now();
 alter table public.video_submissions add column if not exists reviewed_at timestamptz;
 
--- The app deliberately registers by username only; no phone/email/OTP field is required.
+-- Registration is by username only; an old phone column, if present, is optional.
 do $$
 begin
   if exists (
@@ -49,8 +51,8 @@ security definer
 set search_path = public, pg_temp
 as $$
 begin
-  insert into public.profiles (id, username, role)
-  values (new.id, '', 'member')
+  insert into public.profiles (id, username, role, subscription_status)
+  values (new.id, '', 'member', 'active')
   on conflict (id) do nothing;
   return new;
 end;
@@ -74,6 +76,22 @@ as $$
   );
 $$;
 
+create or replace function public.is_smart_mind_member_active()
+returns boolean
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+  select exists (
+    select 1 from public.profiles
+    where id = auth.uid()
+      and role = 'member'
+      and subscription_status = 'active'
+      and length(trim(username)) >= 2
+  );
+$$;
+
 create or replace function public.get_smart_mind_subscriber_count()
 returns bigint
 language sql
@@ -81,7 +99,32 @@ stable
 security definer
 set search_path = public, pg_temp
 as $$
-  select count(*) from public.profiles where role = 'member';
+  select count(*) from public.profiles
+  where role = 'member'
+    and subscription_status = 'active'
+    and length(trim(username)) >= 2;
+$$;
+
+create or replace function public.set_smart_mind_subscription_status(
+  p_user_id uuid,
+  p_status text
+)
+returns void
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+begin
+  if not public.is_smart_mind_admin() then
+    raise exception 'not authorized' using errcode = '42501';
+  end if;
+  if p_status not in ('active', 'inactive') then
+    raise exception 'invalid subscription status' using errcode = '22023';
+  end if;
+  update public.profiles
+  set subscription_status = p_status
+  where id = p_user_id and role = 'member';
+end;
 $$;
 
 alter table public.profiles enable row level security;
@@ -100,7 +143,14 @@ to authenticated
 using (id = auth.uid())
 with check (id = auth.uid());
 
--- A client may edit only the username, never the role. Admin promotion is a manual owner action in SQL.
+drop policy if exists "profiles_admin_update" on public.profiles;
+create policy "profiles_admin_update"
+on public.profiles for update
+to authenticated
+using (public.is_smart_mind_admin())
+with check (public.is_smart_mind_admin());
+
+-- Users can update only their username. Subscription status and role are changed only by the admin RPC / owner SQL.
 revoke all on public.profiles from anon;
 grant select on public.profiles to authenticated;
 revoke update on public.profiles from authenticated;
@@ -120,7 +170,11 @@ drop policy if exists "video_submissions_insert_pending_own" on public.video_sub
 create policy "video_submissions_insert_pending_own"
 on public.video_submissions for insert
 to authenticated
-with check (user_id = auth.uid() and status = 'pending');
+with check (
+  user_id = auth.uid()
+  and status = 'pending'
+  and public.is_smart_mind_member_active()
+);
 
 drop policy if exists "video_submissions_admin_update" on public.video_submissions;
 create policy "video_submissions_admin_update"
@@ -135,8 +189,13 @@ grant update (status, reviewed_at) on public.video_submissions to authenticated;
 grant usage, select on sequence public.video_submissions_id_seq to authenticated;
 
 grant execute on function public.is_smart_mind_admin() to anon, authenticated;
+grant execute on function public.is_smart_mind_member_active() to anon, authenticated;
 grant execute on function public.get_smart_mind_subscriber_count() to anon, authenticated;
+revoke all on function public.set_smart_mind_subscription_status(uuid, text) from public, anon;
+grant execute on function public.set_smart_mind_subscription_status(uuid, text) to authenticated;
 
--- IMPORTANT: never grant admin by username in the app. After the owner's account is registered,
--- promote its exact auth user UUID manually in SQL Editor:
--- update public.profiles set role = 'admin' where id = 'PUT_OWNER_AUTH_USER_UUID_HERE';
+-- Admin access is never granted by a username in the app.
+-- After registering the owner's account, find its UUID with:
+-- select id, username from public.profiles where username = 'YOUR_USERNAME';
+-- Then promote that exact UUID manually as project owner:
+-- update public.profiles set role = 'admin' where id = 'OWNER_AUTH_USER_UUID';
