@@ -9,14 +9,10 @@ class AccountScreen extends StatefulWidget {
 }
 
 class _AccountScreenState extends State<AccountScreen> {
-  final _name = TextEditingController();
-  bool _saving = false;
-  bool _loading = false;
-  String? _message;
   int? _subscriberCount;
   String _role = 'member';
-  String _subscriptionStatus = 'cancelled';
-  String? _savedName;
+  bool _loading = true;
+  String? _message;
 
   SupabaseClient get _client => Supabase.instance.client;
   User? get _user => _client.auth.currentUser;
@@ -27,82 +23,36 @@ class _AccountScreenState extends State<AccountScreen> {
     _loadAccount();
   }
 
-  @override
-  void dispose() {
-    _name.dispose();
-    super.dispose();
-  }
-
   Future<void> _loadAccount() async {
-    if (!SmartMindBackend.initialized) return;
+    if (!SmartMindBackend.initialized) {
+      if (mounted) setState(() {
+        _loading = false;
+        _message = 'خدمة الحسابات غير مهيأة حالياً.';
+      });
+      return;
+    }
     if (mounted) setState(() => _loading = true);
     try {
       final count = await _client.rpc('get_smart_mind_subscriber_count');
-      Map<String, dynamic>? profile;
-      Map<String, dynamic>? subscription;
+      String role = 'member';
       if (_user != null) {
-        profile = await _client.from('profiles')
-            .select('username,role')
+        final profile = await _client.from('profiles')
+            .select('role')
             .eq('id', _user!.id)
             .maybeSingle();
-        subscription = await _client.from('subscriptions')
-            .select('status')
-            .eq('user_id', _user!.id)
-            .maybeSingle();
+        role = (profile?['role'] ?? 'member').toString();
       }
       if (!mounted) return;
       setState(() {
-        _savedName = profile?['username']?.toString();
-        _role = (profile?['role'] ?? 'member').toString();
-        _subscriptionStatus =
-            (subscription?['status'] ?? 'cancelled').toString();
         _subscriberCount = (count as num).toInt();
-        if ((_savedName ?? '').isNotEmpty) _name.text = _savedName!;
+        _role = role;
+        _message = null;
       });
     } catch (_) {
-      if (mounted) {
-        setState(() => _message =
-            'تعذر تحميل بيانات الحساب والعداد. تحقق من تطبيق ملف إعداد قاعدة البيانات.');
-      }
+      if (mounted) setState(() =>
+          _message = 'تعذر تحميل عدد المشتركين. تحقق من اتصال قاعدة البيانات.');
     } finally {
       if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  Future<void> _joinFree() async {
-    final username = _name.text.trim();
-    if (username.length < 2 || username.length > 40) {
-      setState(() => _message = 'اكتب اسم مستخدم من حرفين إلى 40 حرفاً.');
-      return;
-    }
-    if (!SmartMindBackend.initialized) {
-      setState(() => _message = 'خدمة الحسابات غير مربوطة. يلزم إعداد Supabase أولاً.');
-      return;
-    }
-    setState(() { _saving = true; _message = null; });
-    try {
-      if (_user == null) await _client.auth.signInAnonymously();
-      final user = _client.auth.currentUser;
-      if (user == null) throw const AuthException('تعذر إنشاء جلسة المستخدم.');
-      await _client.from('profiles')
-          .update({'username': username}).eq('id', user.id);
-      if (!mounted) return;
-      setState(() {
-        _savedName = username;
-        _subscriptionStatus = 'active';
-        _message = 'تم الاشتراك والدخول المجاني بنجاح.';
-      });
-      await _loadAccount();
-    } on PostgrestException catch (e) {
-      if (mounted) setState(() => _message = 'تعذر حفظ الحساب: ${e.message}');
-    } on AuthException catch (e) {
-      if (mounted) setState(() =>
-          _message = 'تعذر إنشاء الحساب. تأكد من تفعيل Anonymous Sign-ins في Supabase: ${e.message}');
-    } catch (_) {
-      if (mounted) setState(() =>
-          _message = 'تعذر إكمال الاشتراك. تحقق من اتصال الإنترنت وإعداد قاعدة البيانات.');
-    } finally {
-      if (mounted) setState(() => _saving = false);
     }
   }
 
@@ -117,9 +67,8 @@ class _AccountScreenState extends State<AccountScreen> {
           ? 'تم تفعيل الاشتراك.'
           : 'تم إيقاف الاشتراك.');
     } catch (_) {
-      if (mounted) {
-        setState(() => _message = 'تعذر تعديل الاشتراك. تحقق من صلاحيات المدير.');
-      }
+      if (mounted) setState(() =>
+          _message = 'تعذر تعديل الاشتراك. تحقق من صلاحيات المدير.');
     }
   }
 
@@ -146,7 +95,7 @@ class _AccountScreenState extends State<AccountScreen> {
             final active = row['status'] == 'active';
             return Card(
               child: ListTile(
-                title: Text((row['username'] ?? 'مشترك جديد').toString()),
+                title: Text((row['username'] ?? 'مشترك').toString()),
                 subtitle: Text(active ? 'اشتراك مجاني نشط' : 'الاشتراك موقوف'),
                 trailing: TextButton(
                   onPressed: () => _setSubscriptionStatus(
@@ -163,15 +112,7 @@ class _AccountScreenState extends State<AccountScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (!SmartMindBackend.initialized) {
-      return ListView(
-        padding: const EdgeInsets.all(20),
-        children: const [Text('الحسابات والنشر يحتاجان إلى ربط Supabase وتطبيق ملف SQL.')],
-      );
-    }
-    final registered = _user != null && (_savedName ?? '').isNotEmpty;
     if (_loading) return const Center(child: CircularProgressIndicator());
-
     return ListView(
       padding: const EdgeInsets.all(18),
       children: [
@@ -193,51 +134,15 @@ class _AccountScreenState extends State<AccountScreen> {
             ]),
           ),
         ),
-        if (!registered) ...[
-          const Text('اكتب اسم المستخدم واضغط اشتراك ودخول مجاني. لا نطلب رقم هاتف أو بريدًا إلكترونيًا أو كلمة مرور، ولا نرسل رمز تحقق.'),
-          const SizedBox(height: 14),
-          TextField(
-            controller: _name,
-            textCapitalization: TextCapitalization.words,
-            maxLength: 40,
-            decoration: const InputDecoration(
-              labelText: 'اسم المستخدم',
-              border: OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: 8),
+        if (_role == 'admin') ...[
           const Card(
             child: ListTile(
-              title: Text('الاشتراك مجاني'),
-              subtitle: Text('لا توجد رسوم اشتراك'),
-              trailing: Text('مجاناً', style: TextStyle(fontWeight: FontWeight.bold)),
+              leading: Icon(Icons.admin_panel_settings),
+              title: Text('لوحة تحكم المدير'),
+              subtitle: Text('إدارة المشتركين.'),
             ),
           ),
-          const SizedBox(height: 12),
-          FilledButton(
-            onPressed: _saving ? null : _joinFree,
-            child: Text(_saving ? 'جارٍ إنشاء الحساب...' : 'اشتراك ودخول مجاني'),
-          ),
-        ] else ...[
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.account_circle_outlined),
-              title: Text(_savedName!),
-              subtitle: Text(_subscriptionStatus == 'active'
-                  ? 'العضوية المجانية نشطة'
-                  : 'الاشتراك موقوف حالياً'),
-            ),
-          ),
-          if (_role == 'admin') ...[
-            const Card(
-              child: ListTile(
-                leading: Icon(Icons.admin_panel_settings),
-                title: Text('لوحة تحكم المدير'),
-                subtitle: Text('إدارة المشتركين.'),
-              ),
-            ),
-            _adminSubscribers(),
-          ],
+          _adminSubscribers(),
         ],
         if (_message != null)
           Padding(
