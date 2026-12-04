@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'screens/video_player_page.dart';
 import 'screens/account_screen.dart';
 import 'screens/publish_screen.dart';
@@ -17,7 +18,210 @@ class SmartMindApp extends StatelessWidget {
     supportedLocales: const [Locale('ar'), Locale('en')],
     localizationsDelegates: GlobalMaterialLocalizations.delegates,
     theme: ThemeData(useMaterial3: true, scaffoldBackgroundColor: page, colorScheme: ColorScheme.fromSeed(seedColor: teal), fontFamily: 'Arial', appBarTheme: const AppBarTheme(backgroundColor: navy, foregroundColor: Colors.white)),
-    home: const HomePage(),
+    home: const EntryGate(),
+  );
+}
+
+class EntryGate extends StatefulWidget {
+  const EntryGate({super.key});
+  @override
+  State<EntryGate> createState() => _EntryGateState();
+}
+
+class _EntryGateState extends State<EntryGate> {
+  bool _checking = true;
+  bool _registered = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkAccount();
+  }
+
+  Future<void> _checkAccount() async {
+    if (!SmartMindBackend.initialized) {
+      setState(() {
+        _checking = false;
+        _error = 'تعذر الاتصال بخدمة الحسابات. يرجى المحاولة لاحقاً.';
+      });
+      return;
+    }
+    try {
+      final user = Supabase.instance.client.auth.currentUser;
+      if (user == null) {
+        if (mounted) setState(() { _registered = false; _checking = false; });
+        return;
+      }
+      final profile = await Supabase.instance.client
+          .from('profiles')
+          .select('username')
+          .eq('id', user.id)
+          .maybeSingle();
+      if (!mounted) return;
+      setState(() {
+        _registered = (profile?['username'] ?? '').toString().trim().length >= 2;
+        _checking = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() {
+        _checking = false;
+        _error = 'تعذر التحقق من الحساب. تحقق من اتصال الإنترنت ثم أعد المحاولة.';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_checking) {
+      return const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (_error != null) {
+      return Scaffold(
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.cloud_off_outlined, size: 48, color: teal),
+                const SizedBox(height: 12),
+                Text(_error!, textAlign: TextAlign.center),
+                const SizedBox(height: 12),
+                FilledButton(onPressed: () {
+                  setState(() { _checking = true; _error = null; });
+                  _checkAccount();
+                }, child: const Text('إعادة المحاولة')),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+    if (_registered) return const HomePage();
+    return FreeJoinScreen(onJoined: () {
+      if (mounted) setState(() => _registered = true);
+    });
+  }
+}
+
+class FreeJoinScreen extends StatefulWidget {
+  const FreeJoinScreen({super.key, required this.onJoined});
+  final VoidCallback onJoined;
+  @override
+  State<FreeJoinScreen> createState() => _FreeJoinScreenState();
+}
+
+class _FreeJoinScreenState extends State<FreeJoinScreen> {
+  final _username = TextEditingController();
+  bool _saving = false;
+  String? _message;
+
+  @override
+  void dispose() {
+    _username.dispose();
+    super.dispose();
+  }
+
+  Future<void> _join() async {
+    final name = _username.text.trim();
+    if (name.length < 2 || name.length > 40) {
+      setState(() => _message = 'اكتب اسم مستخدم من حرفين إلى 40 حرفاً.');
+      return;
+    }
+    if (!SmartMindBackend.initialized) {
+      setState(() => _message = 'خدمة الاشتراك غير متاحة حالياً.');
+      return;
+    }
+    setState(() { _saving = true; _message = null; });
+    try {
+      final client = Supabase.instance.client;
+      if (client.auth.currentUser == null) {
+        await client.auth.signInAnonymously();
+      }
+      final user = client.auth.currentUser;
+      if (user == null) throw const AuthException('تعذر إنشاء الحساب الداخلي.');
+      await client.from('profiles').update({'username': name}).eq('id', user.id);
+      final profile = await client.from('profiles')
+          .select('username').eq('id', user.id).maybeSingle();
+      if ((profile?['username'] ?? '').toString().trim() != name) {
+        throw const AuthException('لم يتم حفظ اسم المستخدم.');
+      }
+      if (mounted) widget.onJoined();
+    } on AuthException catch (e) {
+      if (mounted) setState(() => _message = 'تعذر إنشاء الاشتراك المجاني: ${e.message}');
+    } catch (_) {
+      if (mounted) setState(() => _message = 'تعذر إكمال الاشتراك. تحقق من اتصال الإنترنت ثم حاول مجدداً.');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Directionality(
+    textDirection: TextDirection.rtl,
+    child: Scaffold(
+      backgroundColor: page,
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Icon(Icons.psychology_alt_rounded, size: 76, color: teal),
+                  const SizedBox(height: 18),
+                  const Text('الذكاء العقلي', textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 30, fontWeight: FontWeight.w900, color: navy)),
+                  const SizedBox(height: 8),
+                  const Text('أهلاً بك! اكتب اسم المستخدم للانضمام والاستمتاع بالمحتوى الهادف.',
+                    textAlign: TextAlign.center, style: TextStyle(fontSize: 16, height: 1.6)),
+                  const SizedBox(height: 26),
+                  TextField(
+                    controller: _username,
+                    enabled: !_saving,
+                    textInputAction: TextInputAction.done,
+                    onSubmitted: (_) => _saving ? null : _join(),
+                    maxLength: 40,
+                    decoration: const InputDecoration(
+                      labelText: 'اسم المستخدم',
+                      hintText: 'اكتب اسمك هنا',
+                      prefixIcon: Icon(Icons.person_outline),
+                      border: OutlineInputBorder(),
+                      filled: true,
+                      fillColor: Colors.white,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    height: 54,
+                    child: FilledButton(
+                      onPressed: _saving ? null : _join,
+                      child: _saving
+                        ? const SizedBox(width: 22, height: 22,
+                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                        : const Text('الاشتراك المجاني', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                    ),
+                  ),
+                  if (_message != null) ...[
+                    const SizedBox(height: 14),
+                    Text(_message!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.red)),
+                  ],
+                  const SizedBox(height: 16),
+                  const Text('لا نطلب رقم هاتف أو بريد إلكتروني أو كلمة مرور.',
+                    textAlign: TextAlign.center, style: TextStyle(color: Colors.black54, fontSize: 13)),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
   );
 }
 
