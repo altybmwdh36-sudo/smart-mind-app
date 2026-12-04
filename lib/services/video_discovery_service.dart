@@ -54,7 +54,7 @@ class VideoDiscoveryService {
 
         // Keep Arabic results first, but supplement a thin result set with
         // English educational material rather than replacing Arabic results.
-        if (fallback != null && arabicResults.length < 8) {
+        if (fallback != null && engine.name != 'YouTube' && arabicResults.length < 8) {
           final englishResults = await engine.search(
             fallback,
             limit: limitPerEngine,
