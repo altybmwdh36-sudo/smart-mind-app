@@ -56,7 +56,7 @@ void main() {
   test('empty search uses the current general discovery query', () async {
     final client = MockClient((request) async {
       if (request.url.host == 'images-api.nasa.gov') {
-        expect(request.url.queryParameters['q'], 'science education');
+        expect(request.url.queryParameters['q'], 'التعليم والتحفيز الدراسي والنجاح');
       }
       return http.Response(jsonEncode({'collection': {'items': []}}), 200);
     });
