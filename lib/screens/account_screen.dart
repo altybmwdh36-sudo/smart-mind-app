@@ -106,23 +106,6 @@ class _AccountScreenState extends State<AccountScreen> {
     }
   }
 
-  Future<void> _review(int id, String status) async {
-    try {
-      await _client.from('video_submissions').update({
-        'status': status,
-        'reviewed_at': DateTime.now().toUtc().toIso8601String(),
-      }).eq('id', id);
-      if (!mounted) return;
-      setState(() => _message = status == 'approved'
-          ? 'تمت الموافقة على طلب النشر.'
-          : 'تم رفض طلب النشر.');
-    } catch (_) {
-      if (mounted) {
-        setState(() => _message = 'تعذرت مراجعة الطلب. تحقق من صلاحيات المدير.');
-      }
-    }
-  }
-
   Future<void> _setSubscriptionStatus(String userId, String status) async {
     try {
       await _client.rpc('set_smart_mind_subscription_status', params: {
@@ -173,61 +156,6 @@ class _AccountScreenState extends State<AccountScreen> {
               ),
             );
           }),
-        ],
-      );
-    },
-  );
-
-  Widget _adminQueue() => FutureBuilder<List<Map<String, dynamic>>>(
-    future: _client.from('video_submissions')
-        .select('id,title,video_url,description,created_at')
-        .eq('status', 'pending')
-        .order('created_at', ascending: false),
-    builder: (context, snapshot) {
-      if (snapshot.connectionState == ConnectionState.waiting) {
-        return const Center(child: CircularProgressIndicator());
-      }
-      if (snapshot.hasError) return const Text('تعذر تحميل طلبات النشر.');
-      final rows = snapshot.data ?? [];
-      if (rows.isEmpty) {
-        return const Card(child: ListTile(title: Text('لا توجد طلبات نشر معلّقة.')));
-      }
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 12),
-            child: Text('طلبات النشر قيد المراجعة',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
-          ),
-          ...rows.map((row) => Card(
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text((row['title'] ?? '').toString(),
-                      style: const TextStyle(fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 6),
-                  SelectableText((row['video_url'] ?? '').toString()),
-                  if ((row['description'] ?? '').toString().isNotEmpty)
-                    Text((row['description'] ?? '').toString()),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    children: [
-                      FilledButton(
-                        onPressed: () => _review((row['id'] as num).toInt(), 'approved'),
-                        child: const Text('موافقة ونشر')),
-                      OutlinedButton(
-                        onPressed: () => _review((row['id'] as num).toInt(), 'rejected'),
-                        child: const Text('رفض')),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          )),
         ],
       );
     },
@@ -305,11 +233,10 @@ class _AccountScreenState extends State<AccountScreen> {
               child: ListTile(
                 leading: Icon(Icons.admin_panel_settings),
                 title: Text('لوحة تحكم المدير'),
-                subtitle: Text('إدارة المشتركين ومراجعة طلبات النشر.'),
+                subtitle: Text('إدارة المشتركين.'),
               ),
             ),
             _adminSubscribers(),
-            _adminQueue(),
           ],
         ],
         if (_message != null)
