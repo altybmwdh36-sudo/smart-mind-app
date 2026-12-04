@@ -1,4 +1,4 @@
--- SMART MIND: incremental update for the existing accounts/subscriptions schema.
+-- SMART MIND: username-only accounts, subscriptions, and direct subscriber publishing (no admin pre-approval).
 -- Apply this once in Supabase SQL Editor AFTER the existing 202612040001_smart_mind_accounts.sql.
 -- Registration is username-only; subscription state remains in public.subscriptions.
 
@@ -158,14 +158,23 @@ using (public.is_smart_mind_admin());
 revoke insert, update, delete on public.subscriptions from anon, authenticated;
 grant select on public.subscriptions to authenticated;
 
+-- Subscriber videos become publicly visible immediately; no admin approval queue.
 drop policy if exists "members create submissions" on public.video_submissions;
-create policy "members create submissions"
+create policy "members publish videos directly" 
 on public.video_submissions for insert to authenticated
 with check (
   auth.uid() = user_id
-  and status = 'pending'
+  and status = 'approved'
   and public.is_smart_mind_member_active()
 );
+
+drop policy if exists "admins review submissions" on public.video_submissions;
+drop policy if exists "admins read submissions" on public.video_submissions;
+drop policy if exists "members read own submissions" on public.video_submissions;
+drop policy if exists "public read approved submissions" on public.video_submissions;
+create policy "public read published subscriber videos"
+on public.video_submissions for select to anon, authenticated
+using (status = 'approved');
 
 grant execute on function public.is_smart_mind_admin() to anon, authenticated;
 grant execute on function public.is_smart_mind_member_active() to anon, authenticated;
