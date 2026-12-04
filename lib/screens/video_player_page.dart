@@ -101,7 +101,17 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('اكتشف وشاهد')),
-    body: ListView(padding: const EdgeInsets.all(16), children: [
+    body: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onHorizontalDragEnd: (details) {
+        final velocity = details.primaryVelocity ?? 0;
+        if (velocity < -250 && _index < widget.videos.length - 1) {
+          _changeVideo(_index + 1);
+        } else if (velocity > 250 && _index > 0) {
+          _changeVideo(_index - 1);
+        }
+      },
+      child: ListView(padding: const EdgeInsets.all(16), children: [
       AspectRatio(aspectRatio: 16 / 9, child: Container(color: Colors.black, alignment: Alignment.center, child: _player())),
       const SizedBox(height: 14),
       Text(_video.title, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
@@ -122,6 +132,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
         ),
       const SizedBox(height: 12),
       const Text('يُعرض محتوى YouTube عبر مشغّل YouTube الرسمي المضمّن، وتظل ملاءمة المحتوى بحاجة إلى مراجعة.', style: TextStyle(fontSize: 12, color: Colors.black54)),
-    ]),
+      ]),
+    ),
   );
 }
