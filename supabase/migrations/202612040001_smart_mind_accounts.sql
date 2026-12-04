@@ -1,10 +1,15 @@
 -- SMART MIND: accounts, free subscriptions, and moderated video submissions
 create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
+  username text,
   phone text,
   role text not null default 'member' check (role in ('member','admin')),
   created_at timestamptz not null default now()
 );
+alter table public.profiles add column if not exists username text;
+create unique index if not exists profiles_phone_unique_idx
+  on public.profiles (phone) where phone is not null and phone <> '';
+
 create table if not exists public.subscriptions (
   id bigint generated always as identity primary key,
   user_id uuid not null unique references auth.users(id) on delete cascade,
@@ -29,7 +34,7 @@ returns trigger language plpgsql security definer set search_path = ''
 as $$
 begin
   insert into public.profiles(id, phone) values (new.id, new.phone)
-  on conflict (id) do update set phone = excluded.phone;
+  on conflict (id) do nothing;
   insert into public.subscriptions(user_id, plan, status) values (new.id, 'free', 'active')
   on conflict (user_id) do nothing;
   return new;
@@ -45,6 +50,10 @@ alter table public.video_submissions enable row level security;
 
 drop policy if exists "members read own profile" on public.profiles;
 create policy "members read own profile" on public.profiles for select to authenticated using (auth.uid() = id);
+drop policy if exists "members update own basic profile" on public.profiles;
+create policy "members update own basic profile" on public.profiles for update to authenticated
+using (auth.uid() = id) with check (auth.uid() = id);
+
 drop policy if exists "members read own subscription" on public.subscriptions;
 create policy "members read own subscription" on public.subscriptions for select to authenticated using (auth.uid() = user_id);
 drop policy if exists "members read own submissions" on public.video_submissions;
@@ -66,10 +75,11 @@ revoke all on function public.get_smart_mind_subscriber_count() from public;
 grant execute on function public.get_smart_mind_subscriber_count() to anon, authenticated;
 
 grant select on public.profiles, public.subscriptions, public.video_submissions to authenticated;
+grant update (username, phone) on public.profiles to authenticated;
 grant insert on public.video_submissions to authenticated;
 grant update on public.video_submissions to authenticated;
 
--- After the owner has registered through phone OTP, promote only that exact auth user
--- from the Supabase SQL Editor (replace the UUID with auth.users.id):
+-- Anonymous sign-in must be enabled in Supabase Auth. It creates a private app session without SMS.
+-- Promote the owner's exact profile UUID to admin from SQL Editor after the owner creates an account:
 -- update public.profiles set role = 'admin' where id = 'OWNER_AUTH_USER_UUID';
--- Do not expose service_role keys or allow users to edit their own role.
+-- Never grant members permission to update their role or expose a service_role key.
