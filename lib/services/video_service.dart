@@ -80,7 +80,7 @@ class VideoService {
         ? 'التعليم والتحفيز الدراسي والنجاح'
         : query.trim();
     _lastSearchTerm = term;
-    final report = await _discovery.searchAll(term, limitPerEngine: 50);
+    final report = await _discovery.searchAll(term, limitPerEngine: 15);
     if (report.videos.isEmpty && report.engineErrors.isNotEmpty) {
       final details = report.engineErrors.entries
           .map((entry) => '${entry.key}: ${entry.value}')
@@ -140,7 +140,7 @@ class VideoService {
   Future<List<SmartVideo>> loadMore() async {
     final engine = _youtubeEngine;
     if (engine == null || !engine.hasMore || _lastSearchTerm == null) return const [];
-    final page = await engine.loadMore(limit: 50);
+    final page = await engine.loadMore(limit: 15);
     final videos = page.map(_toSmartVideo)
         .where((video) => !_isClearlyUnsuitable(video)).toList();
     videos.sort((a, b) => _recommendationScore(b).compareTo(_recommendationScore(a)));
