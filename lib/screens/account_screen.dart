@@ -178,19 +178,6 @@ class _AccountScreenState extends State<AccountScreen> {
     },
   );
 
-  Future<void> _signOut() async {
-    await _client.auth.signOut();
-    if (mounted) {
-      setState(() {
-        _savedName = null;
-        _savedPhone = null;
-        _subscriberCount = null;
-        _role = 'member';
-        _message = 'تم تسجيل الخروج.';
-      });
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     if (!SmartMindBackend.initialized) {
@@ -210,6 +197,8 @@ class _AccountScreenState extends State<AccountScreen> {
         const SizedBox(height: 12),
         if (!registered) ...[
           const Text('أدخل اسم المستخدم ورقم الهاتف، ثم اضغط اشتراك ودخول مجاني. لا نرسل رسائل تحقق.'),
+          const SizedBox(height: 6),
+          const Text('مهم: لا نتحقق من ملكية رقم الهاتف. تبقى الجلسة محفوظة على هذا الجهاز؛ حذف بيانات التطبيق قد يؤدي إلى فقدان الحساب ولا تتوفر استعادة آمنة دون وسيلة تحقق.'),
           const SizedBox(height: 14),
           TextField(
             controller: _name,
@@ -268,11 +257,6 @@ class _AccountScreenState extends State<AccountScreen> {
             ),
             _adminQueue(),
           ],
-          OutlinedButton.icon(
-            onPressed: _signOut,
-            icon: const Icon(Icons.logout),
-            label: const Text('تسجيل الخروج'),
-          ),
         ],
         if (_message != null)
           Padding(
