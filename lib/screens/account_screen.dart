@@ -69,6 +69,39 @@ class _AccountScreenState extends State<AccountScreen> {
     } finally { if (mounted) setState(() => _verifying = false); }
   }
 
+  Future<void> _review(int id, String status) async {
+    try {
+      await _client.from('video_submissions').update({'status': status, 'reviewed_at': DateTime.now().toUtc().toIso8601String()}).eq('id', id);
+      if (mounted) setState(() => _message = status == 'approved' ? 'تمت الموافقة على طلب النشر.' : 'تم رفض طلب النشر.');
+    } catch (_) {
+      if (mounted) setState(() => _message = 'تعذرت مراجعة الطلب. تحقق من صلاحيات المدير.');
+    }
+  }
+
+  Widget _adminQueue() => FutureBuilder<List<Map<String, dynamic>>>(
+    future: _client.from('video_submissions').select('id,title,video_url,description').eq('status', 'pending').order('created_at', ascending: false),
+    builder: (context, snapshot) {
+      if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
+      if (snapshot.hasError) return const Text('تعذر تحميل طلبات النشر.');
+      final rows = snapshot.data ?? [];
+      if (rows.isEmpty) return const Card(child: ListTile(title: Text('لا توجد طلبات نشر معلّقة.')));
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Text('طلبات النشر قيد المراجعة', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18))),
+        ...rows.map((row) => Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text((row['title'] ?? '').toString(), style: const TextStyle(fontWeight: FontWeight.bold)),
+          const SizedBox(height: 6),
+          SelectableText((row['video_url'] ?? '').toString()),
+          if ((row['description'] ?? '').toString().isNotEmpty) Text((row['description'] ?? '').toString()),
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, children: [
+            FilledButton(onPressed: () => _review((row['id'] as num).toInt(), 'approved'), child: const Text('موافقة')),
+            OutlinedButton(onPressed: () => _review((row['id'] as num).toInt(), 'rejected'), child: const Text('رفض')),
+          ]),
+        ])))),
+      ]);
+    },
+  );
+
   Future<void> _signOut() async {
     await _client.auth.signOut();
     if (mounted) setState(() { _otpSent = false; _subscriberCount = null; _role = 'member'; _message = 'تم تسجيل الخروج.'; });
@@ -97,7 +130,7 @@ class _AccountScreenState extends State<AccountScreen> {
       ] else ...[
         Card(child: ListTile(leading: const Icon(Icons.verified_user, color: Colors.teal), title: const Text('العضوية المجانية نشطة'), subtitle: Text(user.phone ?? 'حساب موثق'))),
         Card(child: ListTile(leading: const Icon(Icons.people_alt_outlined), title: const Text('عدد المشتركين'), trailing: Text(_subscriberCount?.toString() ?? '—', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)))),
-        if (_role == 'admin') const Card(child: ListTile(leading: Icon(Icons.admin_panel_settings), title: Text('صلاحية المدير'), subtitle: Text('يمكنك مراجعة طلبات النشر من لوحة المدير.'))),
+        if (_role == 'admin') ...[const Card(child: ListTile(leading: Icon(Icons.admin_panel_settings), title: Text('لوحة المدير'), subtitle: Text('مراجعة طلبات النشر والموافقة عليها أو رفضها.'))), _adminQueue()],
         OutlinedButton.icon(onPressed: _signOut, icon: const Icon(Icons.logout), label: const Text('تسجيل الخروج')),
       ],
       if (_message != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_message!, style: const TextStyle(color: Colors.blueGrey))),
