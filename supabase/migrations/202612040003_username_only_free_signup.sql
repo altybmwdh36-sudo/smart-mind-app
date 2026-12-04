@@ -24,6 +24,7 @@ execute procedure public.handle_smart_mind_profile_subscription();
 
 -- Ensure the app can update only the username field; role remains protected.
 grant update (username) on public.profiles to authenticated;
+revoke update (phone) on public.profiles from authenticated;
 revoke update (role) on public.profiles from authenticated;
 
 -- Backfill free subscriptions for existing profiles that already have usernames.
