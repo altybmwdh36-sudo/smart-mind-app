@@ -42,6 +42,14 @@ create trigger on_smart_mind_profile_completed
 after insert or update of username on public.profiles
 for each row execute procedure public.handle_smart_mind_profile_subscription();
 
+-- Backfill free subscriptions for existing accounts that already have a username.
+insert into public.subscriptions (user_id, plan, status)
+select p.id, 'free', 'active'
+from public.profiles p
+where p.role = 'member'
+  and char_length(trim(coalesce(p.username, ''))) >= 2
+on conflict (user_id) do nothing;
+
 create or replace function public.is_smart_mind_admin()
 returns boolean
 language sql
