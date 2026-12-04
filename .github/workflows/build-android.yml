@@ -2,7 +2,7 @@ name: Build SMART MIND Android APK
 
 on:
   push:
-    branches: [main, feature/independent-video-engines, integration/video-engines-on-current-main, feature/youtube-api-integration, feature/enable-publish-subscribers-vertical-feed]
+    branches: [main, feature/independent-video-engines, integration/video-engines-on-current-main, feature/youtube-api-integration, feature/enable-publish-subscribers-vertical-feed, feature/member-video-gallery-upload]
   workflow_dispatch:
 
 permissions:
