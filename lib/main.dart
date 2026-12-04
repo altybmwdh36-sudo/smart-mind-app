@@ -160,7 +160,7 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) => Directionality(textDirection: TextDirection.rtl, child: Scaffold(
-    appBar: AppBar(title: const Row(children: [Icon(Icons.psychology_alt_rounded, color: gold, size: 29), SizedBox(width: 9), Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('الذكاء العقلي', style: TextStyle(fontWeight: FontWeight.w900)), Text('SMART MIND', style: TextStyle(fontSize: 9, letterSpacing: 2, color: gold))])])),
+    appBar: AppBar(toolbarHeight: 58, title: const Row(children: [Icon(Icons.psychology_alt_rounded, color: gold, size: 26), SizedBox(width: 8), Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [Text('الذكاء العقلي', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17, color: gold)), Text('اكتشف • تعلّم • ابتكر', style: TextStyle(fontSize: 10, color: Colors.white70))])])),
     body: NotificationListener<ScrollNotification>(
       onNotification: (notification) {
         if (notification.metrics.axis == Axis.vertical &&
@@ -180,33 +180,48 @@ class _HomePageState extends State<HomePage> {
     ]),
   ));
 
-  Widget _home() => RefreshIndicator(onRefresh: () => _search(_searchController.text.isEmpty ? 'التعليم والتحفيز الدراسي والنجاح' : _searchController.text), child: ListView(padding: const EdgeInsets.all(16), children: [
-    Container(padding: const EdgeInsets.all(21), decoration: BoxDecoration(gradient: const LinearGradient(colors: [navy, teal, violet], begin: Alignment.topRight, end: Alignment.bottomLeft), borderRadius: BorderRadius.circular(24), boxShadow: [BoxShadow(color: teal.withValues(alpha: .18), blurRadius: 18, offset: Offset(0, 8))]), child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text('شاهد، تعلّم، فكّر، وأبدع', style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.bold)),
-      SizedBox(height: 8), Text('نبني العقل.. ونرتقي بالإنسان', style: TextStyle(color: Color(0xFFE8D5A5))),
-      SizedBox(height: 14), Text('محتوى علمي ومعرفي من مصادر عامة', style: TextStyle(color: Colors.white70)),
-    ])),
-    const SizedBox(height: 20),
-    Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-      const Text('استكشف المجالات', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: navy)),
-      TextButton(onPressed: () => _search('محتوى تعليمي مفيد للأطفال والشباب'), child: const Text('عرض الكل')),
-    ]),
-    const SizedBox(height: 8),
-    GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      itemCount: _categories.length,
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 3,
-        mainAxisSpacing: 9,
-        crossAxisSpacing: 9,
-        childAspectRatio: 1.12,
+  Widget _home() => RefreshIndicator(
+    onRefresh: () => _search(_searchController.text.isEmpty ? 'التعليم والتحفيز الدراسي والنجاح' : _searchController.text),
+    child: ListView(padding: const EdgeInsets.fromLTRB(12, 9, 12, 12), children: [
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 11),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(colors: [navy, teal, violet], begin: Alignment.topRight, end: Alignment.bottomLeft),
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('شاهد، تعلّم، فكّر، وأبدع', style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold)),
+          SizedBox(height: 3),
+          Text('محتوى علمي ومعرفي من مصادر عامة', style: TextStyle(color: Colors.white70, fontSize: 11)),
+        ]),
       ),
-      itemBuilder: (context, index) => _categoryCard(index),
-    ),
-    const SizedBox(height: 18), _searchBox(),
-    const SizedBox(height: 20), _videoResults(),
-  ]));
+      const SizedBox(height: 10),
+      _searchBox(),
+      const SizedBox(height: 11),
+      _videoResults(),
+      const SizedBox(height: 13),
+      Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+        const Text('استكشف المجالات', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: navy)),
+        TextButton(
+          onPressed: () => setState(() => _tab = 1),
+          style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 8)),
+          child: const Text('عرض الكل >', style: TextStyle(fontSize: 12)),
+        ),
+      ]),
+      GridView.builder(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        itemCount: 6,
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 3,
+          mainAxisSpacing: 7,
+          crossAxisSpacing: 7,
+          childAspectRatio: 1.38,
+        ),
+        itemBuilder: (context, index) => _categoryCard(index),
+      ),
+    ]),
+  );
 
   Widget _categoryCard(int index) {
     final category = _categories[index];
