@@ -23,25 +23,26 @@ class VideoSearchException implements Exception {
 }
 
 class VideoService {
-  VideoService({http.Client? client, String? youtubeApiKey})
-      : _client = client,
-        _discovery = VideoDiscoveryService(engines: [
-          if ((youtubeApiKey ?? const String.fromEnvironment('YOUTUBE_API_KEY')).isNotEmpty)
-            YouTubeDataEngine(
-              client: client,
-              apiKey: youtubeApiKey ?? const String.fromEnvironment('YOUTUBE_API_KEY'),
-            ),
-          WikimediaEngine(client: client),
-          InternetArchiveEngine(client: client),
-          NasaVideoEngine(client: client),
-        ]);
+  VideoService({http.Client? client, String? youtubeApiKey}) : _client = client {
+    final key = youtubeApiKey ?? const String.fromEnvironment('YOUTUBE_API_KEY');
+    _youtubeEngine = key.isNotEmpty ? YouTubeDataEngine(client: client, apiKey: key) : null;
+    _discovery = VideoDiscoveryService(engines: [
+      if (_youtubeEngine != null) _youtubeEngine!,
+      WikimediaEngine(client: client),
+      InternetArchiveEngine(client: client),
+      NasaVideoEngine(client: client),
+    ]);
+  }
 
   final http.Client? _client;
-  final VideoDiscoveryService _discovery;
+  late final YouTubeDataEngine? _youtubeEngine;
+  late final VideoDiscoveryService _discovery;
+  String? _lastSearchTerm;
 
   Future<List<SmartVideo>> search(String query) async {
     final term = query.trim().isEmpty ? 'science education' : query.trim();
-    final report = await _discovery.searchAll(term, limitPerEngine: 8);
+    _lastSearchTerm = term;
+    final report = await _discovery.searchAll(term, limitPerEngine: 50);
     if (report.videos.isEmpty && report.engineErrors.isNotEmpty) {
       final details = report.engineErrors.entries
           .map((entry) => '${entry.key}: ${entry.value}')
@@ -49,6 +50,15 @@ class VideoService {
       throw VideoSearchException('فشل البحث في مصادر الفيديو: $details');
     }
     return List.unmodifiable(report.videos.map(_toSmartVideo));
+  }
+
+  bool get hasMoreYouTube => _youtubeEngine?.hasMore ?? false;
+
+  Future<List<SmartVideo>> loadMore() async {
+    final engine = _youtubeEngine;
+    if (engine == null || !engine.hasMore || _lastSearchTerm == null) return const [];
+    final page = await engine.loadMore(limit: 50);
+    return List.unmodifiable(page.map(_toSmartVideo));
   }
 
   SmartVideo _toSmartVideo(VideoResult video) => SmartVideo(
