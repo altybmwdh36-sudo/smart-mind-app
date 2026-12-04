@@ -15,7 +15,7 @@ class _AccountScreenState extends State<AccountScreen> {
   String? _message;
   int? _subscriberCount;
   String _role = 'member';
-  String _subscriptionStatus = 'active';
+  String _subscriptionStatus = 'cancelled';
   String? _savedName;
 
   SupabaseClient get _client => Supabase.instance.client;
@@ -39,10 +39,15 @@ class _AccountScreenState extends State<AccountScreen> {
     try {
       final count = await _client.rpc('get_smart_mind_subscriber_count');
       Map<String, dynamic>? profile;
+      Map<String, dynamic>? subscription;
       if (_user != null) {
         profile = await _client.from('profiles')
-            .select('username,role,subscription_status')
+            .select('username,role')
             .eq('id', _user!.id)
+            .maybeSingle();
+        subscription = await _client.from('subscriptions')
+            .select('status')
+            .eq('user_id', _user!.id)
             .maybeSingle();
       }
       if (!mounted) return;
@@ -50,7 +55,7 @@ class _AccountScreenState extends State<AccountScreen> {
         _savedName = profile?['username']?.toString();
         _role = (profile?['role'] ?? 'member').toString();
         _subscriptionStatus =
-            (profile?['subscription_status'] ?? 'active').toString();
+            (subscription?['status'] ?? 'cancelled').toString();
         _subscriberCount = (count as num).toInt();
         if ((_savedName ?? '').isNotEmpty) _name.text = _savedName!;
       });
@@ -130,16 +135,15 @@ class _AccountScreenState extends State<AccountScreen> {
           : 'تم إيقاف الاشتراك.');
     } catch (_) {
       if (mounted) {
-        setState(() => _message = 'تعذر تعديل الاشتراك. تأكد من صلاحيات المدير.');
+        setState(() => _message = 'تعذر تعديل الاشتراك. تحقق من صلاحيات المدير.');
       }
     }
   }
 
   Widget _adminSubscribers() => FutureBuilder<List<Map<String, dynamic>>>(
-    future: _client.from('profiles')
-        .select('id,username,subscription_status,created_at')
-        .eq('role', 'member')
-        .order('created_at', ascending: false),
+    future: _client.rpc('get_smart_mind_admin_subscribers').then(
+      (rows) => List<Map<String, dynamic>>.from(rows as List),
+    ),
     builder: (context, snapshot) {
       if (snapshot.connectionState == ConnectionState.waiting) {
         return const Center(child: CircularProgressIndicator());
@@ -156,14 +160,14 @@ class _AccountScreenState extends State<AccountScreen> {
                 style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
           ),
           ...rows.map((row) {
-            final active = row['subscription_status'] == 'active';
+            final active = row['status'] == 'active';
             return Card(
               child: ListTile(
                 title: Text((row['username'] ?? 'مشترك جديد').toString()),
                 subtitle: Text(active ? 'اشتراك مجاني نشط' : 'الاشتراك موقوف'),
                 trailing: TextButton(
                   onPressed: () => _setSubscriptionStatus(
-                    row['id'].toString(), active ? 'inactive' : 'active'),
+                    row['user_id'].toString(), active ? 'cancelled' : 'active'),
                   child: Text(active ? 'إيقاف' : 'تفعيل'),
                 ),
               ),
@@ -234,7 +238,7 @@ class _AccountScreenState extends State<AccountScreen> {
     if (!SmartMindBackend.initialized) {
       return ListView(
         padding: const EdgeInsets.all(20),
-        children: [Text('الحسابات والنشر يحتاجان إلى ربط Supabase وتطبيق ملف SQL.')],
+        children: const [Text('الحسابات والنشر يحتاجان إلى ربط Supabase وتطبيق ملف SQL.')],
       );
     }
     final registered = _user != null && (_savedName ?? '').isNotEmpty;
