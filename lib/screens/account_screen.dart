@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../services/backend.dart';
 
 class AccountScreen extends StatefulWidget {
   const AccountScreen({super.key});
@@ -25,7 +26,7 @@ class _AccountScreenState extends State<AccountScreen> {
   void dispose() { _phone.dispose(); _otp.dispose(); super.dispose(); }
 
   Future<void> _loadAccount() async {
-    if (_user == null) return;
+    if (!SmartMindBackend.initialized || _user == null) return;
     try {
       final profile = await _client.from('profiles').select('role').eq('id', _user!.id).maybeSingle();
       final count = await _client.rpc('get_smart_mind_subscriber_count');
@@ -75,6 +76,7 @@ class _AccountScreenState extends State<AccountScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (!SmartMindBackend.initialized) return const ListView(padding: EdgeInsets.all(20), children: [Text('الحسابات تحتاج ربط إعدادات Supabase أولاً. أضف SUPABASE_URL وSUPABASE_ANON_KEY إلى أسرار GitHub ثم طبّق ملف SQL الموجود في مجلد supabase/migrations.')]);
     final user = _user;
     return ListView(padding: const EdgeInsets.all(18), children: [
       const Text('حسابي', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Color(0xFF102A43))),
