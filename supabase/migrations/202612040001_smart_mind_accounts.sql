@@ -60,6 +60,10 @@ drop policy if exists "members read own submissions" on public.video_submissions
 create policy "members read own submissions" on public.video_submissions for select to authenticated using (auth.uid() = user_id);
 drop policy if exists "members create submissions" on public.video_submissions;
 create policy "members create submissions" on public.video_submissions for insert to authenticated with check (auth.uid() = user_id and status = 'pending');
+drop policy if exists "public read approved submissions" on public.video_submissions;
+create policy "public read approved submissions" on public.video_submissions
+for select to anon, authenticated using (status = 'approved');
+
 drop policy if exists "admins read submissions" on public.video_submissions;
 create policy "admins read submissions" on public.video_submissions for select to authenticated
 using (exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'admin'));
@@ -75,6 +79,7 @@ revoke all on function public.get_smart_mind_subscriber_count() from public;
 grant execute on function public.get_smart_mind_subscriber_count() to anon, authenticated;
 
 grant select on public.profiles, public.subscriptions, public.video_submissions to authenticated;
+grant select on public.video_submissions to anon;
 grant update (username, phone) on public.profiles to authenticated;
 grant insert on public.video_submissions to authenticated;
 grant update on public.video_submissions to authenticated;
