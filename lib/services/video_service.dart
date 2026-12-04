@@ -23,10 +23,14 @@ class VideoSearchException implements Exception {
 }
 
 class VideoService {
-  VideoService({http.Client? client})
+  VideoService({http.Client? client, String? youtubeApiKey})
       : _client = client,
         _discovery = VideoDiscoveryService(engines: [
-          YouTubeDataEngine(client: client),
+          if ((youtubeApiKey ?? const String.fromEnvironment('YOUTUBE_API_KEY')).isNotEmpty)
+            YouTubeDataEngine(
+              client: client,
+              apiKey: youtubeApiKey ?? const String.fromEnvironment('YOUTUBE_API_KEY'),
+            ),
           WikimediaEngine(client: client),
           InternetArchiveEngine(client: client),
           NasaVideoEngine(client: client),
@@ -48,9 +52,13 @@ class VideoService {
   }
 
   SmartVideo _toSmartVideo(VideoResult video) => SmartVideo(
-    id: video.source == 'YouTube' ? 'YouTube:' + video.id :
-        (video.source == 'NASA Image and Video Library' ? 'nasa:' : video.source + ':') + video.id,
-    title: video.title, description: video.description,
+    id: video.source == 'YouTube'
+        ? 'YouTube:${video.id}'
+        : (video.source == 'NASA Image and Video Library'
+            ? 'nasa:${video.id}'
+            : '${video.source}:${video.id}'),
+    title: video.title,
+    description: video.description,
     videoUrl: video.videoUrl,
     sourceUrl: video.sourcePageUrl ?? video.videoUrl,
     sourceName: video.source,

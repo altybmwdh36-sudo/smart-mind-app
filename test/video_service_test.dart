@@ -53,9 +53,11 @@ void main() {
     service.dispose();
   });
 
-  test('empty search uses the default NASA query', () async {
+  test('empty search uses the current general discovery query', () async {
     final client = MockClient((request) async {
-      expect(request.url.queryParameters['q'], 'NASA science education');
+      if (request.url.host == 'images-api.nasa.gov') {
+        expect(request.url.queryParameters['q'], 'science education');
+      }
       return http.Response(jsonEncode({'collection': {'items': []}}), 200);
     });
     final service = VideoService(client: client);

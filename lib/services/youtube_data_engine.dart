@@ -4,9 +4,13 @@ import '../models/video_result.dart';
 import 'video_engine.dart';
 
 class YouTubeDataEngine implements VideoEngine {
-  YouTubeDataEngine({http.Client? client}) : _client = client ?? http.Client();
+  YouTubeDataEngine({http.Client? client, String? apiKey})
+      : _client = client ?? http.Client(),
+        _apiKey = apiKey ?? const String.fromEnvironment('YOUTUBE_API_KEY');
+
   final http.Client _client;
-  static const _apiKey = String.fromEnvironment('YOUTUBE_API_KEY');
+  final String _apiKey;
+
   @override
   String get name => 'YouTube';
 
