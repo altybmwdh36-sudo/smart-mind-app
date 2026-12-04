@@ -36,14 +36,17 @@ class _AccountScreenState extends State<AccountScreen> {
   }
 
   Future<void> _loadAccount() async {
-    if (!SmartMindBackend.initialized || _user == null) return;
+    if (!SmartMindBackend.initialized) return;
     setState(() => _loading = true);
     try {
-      final profile = await _client.from('profiles')
-          .select('username,phone,role')
-          .eq('id', _user!.id)
-          .maybeSingle();
       final count = await _client.rpc('get_smart_mind_subscriber_count');
+      Map<String, dynamic>? profile;
+      if (_user != null) {
+        profile = await _client.from('profiles')
+            .select('username,phone,role')
+            .eq('id', _user!.id)
+            .maybeSingle();
+      }
       if (!mounted) return;
       setState(() {
         _savedName = profile?['username']?.toString();
@@ -54,7 +57,7 @@ class _AccountScreenState extends State<AccountScreen> {
         if ((_savedPhone ?? '').isNotEmpty) _phone.text = _savedPhone!;
       });
     } catch (_) {
-      if (mounted) setState(() => _message = 'تعذر تحميل بيانات الحساب. تحقق من تطبيق ملف قاعدة البيانات.');
+      if (mounted) setState(() => _message = 'تعذر تحميل بيانات الحساب والعداد. تحقق من تطبيق ملف قاعدة البيانات.');
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -195,6 +198,15 @@ class _AccountScreenState extends State<AccountScreen> {
       children: [
         const Text('حسابي', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
         const SizedBox(height: 12),
+        const SizedBox(height: 12),
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.people_alt_outlined),
+            title: const Text('عدد المشتركين'),
+            trailing: Text(_subscriberCount?.toString() ?? '—',
+                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+          ),
+        ),
         if (!registered) ...[
           const Text('أدخل اسم المستخدم ورقم الهاتف، ثم اضغط اشتراك ودخول مجاني. لا نرسل رسائل تحقق.'),
           const SizedBox(height: 6),
@@ -237,14 +249,6 @@ class _AccountScreenState extends State<AccountScreen> {
               leading: const Icon(Icons.card_membership, color: Colors.teal),
               title: const Text('العضوية المجانية نشطة'),
               subtitle: const Text('اشتراك مجاني'),
-            ),
-          ),
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.people_alt_outlined),
-              title: const Text('عدد المشتركين'),
-              trailing: Text(_subscriberCount?.toString() ?? '—',
-                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
             ),
           ),
           if (_role == 'admin') ...[
