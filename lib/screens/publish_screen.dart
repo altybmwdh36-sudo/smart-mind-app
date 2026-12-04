@@ -70,14 +70,14 @@ class _PublishScreenState extends State<PublishScreen> {
         'title': title,
         'video_url': videoUrl,
         'description': _description.text.trim(),
-        'status': 'pending',
+        'status': 'approved',
       });
       if (!mounted) return;
       _title.clear();
       _url.clear();
       _description.clear();
       setState(() => _message =
-          'وصل طلبك بنجاح، وهو الآن قيد مراجعة المدير قبل النشر.');
+          'تم نشر الفيديو مباشرةً وأصبح متاحاً للمشتركين.');
     } on PostgrestException catch (e) {
       if (mounted) setState(() => _message = 'تعذر إرسال الطلب: ${e.message}');
     } catch (_) {
@@ -104,7 +104,7 @@ class _PublishScreenState extends State<PublishScreen> {
         const Text('نشر فيديو',
             style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
         const SizedBox(height: 8),
-        const Text('أرسل رابط الفيديو للمراجعة. لن يظهر للمشتركين إلا بعد موافقة المدير.'),
+        const Text('أضف الفيديو وسيُنشر مباشرةً للمشتركين دون انتظار موافقة المدير.'),
         const SizedBox(height: 14),
         TextField(
           controller: _title,
@@ -133,7 +133,7 @@ class _PublishScreenState extends State<PublishScreen> {
         FilledButton.icon(
           onPressed: _saving ? null : _submit,
           icon: const Icon(Icons.send),
-          label: Text(_saving ? 'جارٍ الإرسال...' : 'إرسال للمراجعة'),
+          label: Text(_saving ? 'جارٍ الإرسال...' : 'نشر الفيديو مباشرةً'),
         ),
         if (_message != null)
           Padding(
