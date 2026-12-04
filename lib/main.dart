@@ -4,6 +4,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'screens/video_player_page.dart';
 import 'screens/account_screen.dart';
 import 'screens/publish_screen.dart';
+import 'screens/registration_gate.dart';
 import 'services/backend.dart';
 import 'services/video_service.dart';
 
@@ -18,7 +19,7 @@ class SmartMindApp extends StatelessWidget {
     supportedLocales: const [Locale('ar'), Locale('en')],
     localizationsDelegates: GlobalMaterialLocalizations.delegates,
     theme: ThemeData(useMaterial3: true, scaffoldBackgroundColor: page, colorScheme: ColorScheme.fromSeed(seedColor: teal), fontFamily: 'Arial', appBarTheme: const AppBarTheme(backgroundColor: navy, foregroundColor: Colors.white, elevation: 0)),
-    home: const HomePage(),
+    home: const RegistrationGate(child: HomePage()),
   );
 }
 
