@@ -63,7 +63,7 @@ class VideoDiscoveryService {
         }
       } catch (error) {
         lastError = error;
-        if (fallback != null) {
+        if (fallback != null && engine.name != 'YouTube') {
           try {
             videos.addAll(await engine.search(fallback, limit: limitPerEngine));
             lastError = null;
