@@ -1,9 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'screens/account_screen.dart';
+import 'screens/publish_screen.dart';
 import 'screens/video_player_page.dart';
+import 'services/backend.dart';
 import 'services/video_service.dart';
 
-void main() { WidgetsFlutterBinding.ensureInitialized(); runApp(const SmartMindApp()); }
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await SmartMindBackend.initialize();
+  runApp(const SmartMindApp());
+}
 const navy = Color(0xFF102A43), teal = Color(0xFF0F766E), gold = Color(0xFFD6A84F), page = Color(0xFFF4F7FA);
 
 class SmartMindApp extends StatelessWidget {
@@ -40,20 +47,13 @@ class _HomePageState extends State<HomePage> {
 
   String _expandedSearchTerm(String query) {
     switch (query) {
-      case 'التحفيز والنجاح':
-        return 'student motivation study habits learning success inspiration';
-      case 'تنظيم الوقت':
-        return 'student time management study skills productivity';
-      case 'التعليم والدروس':
-        return 'school lessons educational tutorials students';
-      case 'الرياضيات':
-        return 'mathematics lessons tutorials for students';
-      case 'الاختراعات':
-        return 'science inventions engineering technology for students';
-      case 'العلوم والفضاء':
-        return 'science space astronomy educational videos';
-      default:
-        return query;
+      case 'التحفيز والنجاح': return 'student motivation study habits learning success inspiration';
+      case 'تنظيم الوقت': return 'student time management study skills productivity';
+      case 'التعليم والدروس': return 'school lessons educational tutorials students';
+      case 'الرياضيات': return 'mathematics lessons tutorials for students';
+      case 'الاختراعات': return 'science inventions engineering technology for students';
+      case 'العلوم والفضاء': return 'science space astronomy educational videos';
+      default: return query;
     }
   }
 
@@ -66,25 +66,19 @@ class _HomePageState extends State<HomePage> {
       final results = await _videoService.search(term);
       if (!mounted || requestId != _searchRequestId) return;
       setState(() {
-        _videos = results;
-        _loading = false;
-        if (results.isEmpty) {
-          _error = 'لم تُرجع مصادر الفيديو نتائج. يشمل البحث YouTube وNASA وInternet Archive وWikimedia Commons. إذا تكرر ذلك، فقد تكون مشكلة مفتاح YouTube API أو صلاحياته أو حصة الاستخدام؛ جرّب إعادة المحاولة.';
-        }
+        _videos = results; _loading = false;
+        if (results.isEmpty) _error = 'لم تُرجع مصادر الفيديو نتائج. يشمل البحث YouTube وNASA وInternet Archive وWikimedia Commons. إذا تكرر ذلك، فقد تكون مشكلة مفتاح YouTube API أو صلاحياته أو حصة الاستخدام؛ جرّب إعادة المحاولة.';
       });
     } catch (error) {
       if (!mounted || requestId != _searchRequestId) return;
-      setState(() {
-        _loading = false;
-        _error = error.toString();
-      });
+      setState(() { _loading = false; _error = error.toString(); });
     }
   }
 
   @override
   Widget build(BuildContext context) => Directionality(textDirection: TextDirection.rtl, child: Scaffold(
     appBar: AppBar(title: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('الذكاء العقلي', style: TextStyle(fontWeight: FontWeight.w800)), Text('SMART MIND', style: TextStyle(fontSize: 10, letterSpacing: 2, color: gold))])),
-    body: IndexedStack(index: _tab, children: [_home(), _discover(), _simple(Icons.add_circle_outline, 'نشر فيديو', 'سيُضاف النشر بعد تجهيز المراجعة والإشراف.'), _simple(Icons.bookmark_border, 'المحفوظات', 'ميزة حفظ الفيديوهات ستضاف لاحقاً.'), _simple(Icons.person_outline, 'حسابي', 'إعدادات الحساب ستضاف لاحقاً.')]),
+    body: IndexedStack(index: _tab, children: [_home(), _discover(), const PublishScreen(), _simple(Icons.bookmark_border, 'المحفوظات', 'ميزة حفظ الفيديوهات ستضاف لاحقاً.'), const AccountScreen()]),
     bottomNavigationBar: NavigationBar(selectedIndex: _tab, onDestinationSelected: (v) => setState(() => _tab = v), destinations: const [
       NavigationDestination(icon: Icon(Icons.home_rounded), label: 'الرئيسية'),
       NavigationDestination(icon: Icon(Icons.explore_outlined), label: 'اكتشف'),
