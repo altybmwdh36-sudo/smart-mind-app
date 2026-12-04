@@ -63,6 +63,28 @@ create trigger on_smart_mind_auth_user_created
 after insert on auth.users
 for each row execute procedure public.handle_smart_mind_new_user();
 
+-- Defense in depth: clients cannot promote themselves or alter subscription state.
+create or replace function public.guard_smart_mind_profile_privileges()
+returns trigger
+language plpgsql
+set search_path = public, pg_temp
+as $
+begin
+  if current_user in ('anon', 'authenticated')
+     and (new.role is distinct from old.role
+          or new.subscription_status is distinct from old.subscription_status) then
+    raise exception 'role and subscription status are admin-managed'
+      using errcode = '42501';
+  end if;
+  return new;
+end;
+$;
+
+drop trigger if exists guard_smart_mind_profile_privileges on public.profiles;
+create trigger guard_smart_mind_profile_privileges
+before update on public.profiles
+for each row execute procedure public.guard_smart_mind_profile_privileges();
+
 create or replace function public.is_smart_mind_admin()
 returns boolean
 language sql
