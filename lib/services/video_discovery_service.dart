@@ -14,7 +14,7 @@ class VideoDiscoveryService {
     'الرياضيات':'mathematics','التعليم والدروس':'education lessons',
     'الاختراعات':'inventions science',
   };
-  Future<VideoDiscoveryReport> searchAll(String query,{int limitPerEngine=8}) async {
+  Future<VideoDiscoveryReport> searchAll(String query,{int limitPerEngine=50}) async {
     final term=query.trim();
     if(term.isEmpty) return const VideoDiscoveryReport(videos:[],engineErrors:{});
     final fallback=_fallbacks[term];
