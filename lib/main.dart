@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'screens/video_player_page.dart';
-import 'screens/registration_gate.dart';
 import 'screens/account_screen.dart';
 import 'screens/publish_screen.dart';
 import 'services/backend.dart';
@@ -19,7 +18,7 @@ class SmartMindApp extends StatelessWidget {
     supportedLocales: const [Locale('ar'), Locale('en')],
     localizationsDelegates: GlobalMaterialLocalizations.delegates,
     theme: ThemeData(useMaterial3: true, scaffoldBackgroundColor: page, colorScheme: ColorScheme.fromSeed(seedColor: teal), fontFamily: 'Arial', appBarTheme: const AppBarTheme(backgroundColor: navy, foregroundColor: Colors.white, elevation: 0)),
-    home: const RegistrationGate(child: HomePage()),
+    home: const HomePage(),
   );
 }
 
