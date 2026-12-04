@@ -2,36 +2,82 @@ import '../models/video_result.dart';
 import 'video_engine.dart';
 
 class VideoDiscoveryReport {
-  const VideoDiscoveryReport({required this.videos,required this.engineErrors});
+  const VideoDiscoveryReport({required this.videos, required this.engineErrors});
   final List<VideoResult> videos;
-  final Map<String,String> engineErrors;
+  final Map<String, String> engineErrors;
 }
+
 class VideoDiscoveryService {
-  VideoDiscoveryService({required List<VideoEngine> engines}) : _engines=List.unmodifiable(engines);
+  VideoDiscoveryService({required List<VideoEngine> engines})
+      : _engines = List.unmodifiable(engines);
+
   final List<VideoEngine> _engines;
-  static const _fallbacks=<String,String>{
-    'العلوم والفضاء':'space astronomy','الفضاء':'space exploration',
-    'الرياضيات':'mathematics','التعليم والدروس':'education lessons',
-    'الاختراعات':'inventions science',
+
+  // Arabic is always searched first. English is a secondary fallback for
+  // useful material that is not adequately indexed in Arabic.
+  static const _fallbacks = <String, String>{
+    'التعليم والتحفيز الدراسي والنجاح': 'student learning study motivation success',
+    'التعليم والدروس المدرسية': 'school lessons educational tutorials students',
+    'الرياضيات وشرح الدروس': 'mathematics lessons tutorials for students',
+    'الدين الإسلامي والقيم والأخلاق': 'Islamic values morals good character educational',
+    'العفة والحشمة والحياء': 'modesty dignity respect values educational',
+    'التربية والتزكية وتهذيب النفس': 'positive character education self discipline',
+    'الوعي والهوية والقيم': 'identity awareness values citizenship education',
+    'التربية والأسرة والتنشئة الإيجابية': 'positive parenting family education child development',
+    'الإرشاد الأسري والتربوي': 'family guidance parenting education',
+    'مهارات التواصل الفعّال': 'effective communication listening speaking skills',
+    'تطوير الذات وبناء الشخصية': 'personal development character building self improvement',
+    'مهارات الحياة والقيادة': 'life skills leadership teamwork decision making',
+    'النجاح وصناعة المستقبل': 'student success goal setting future career motivation',
+    'العلوم والفضاء والاختراعات': 'science space astronomy inventions engineering',
   };
-  Future<VideoDiscoveryReport> searchAll(String query,{int limitPerEngine=50}) async {
-    final term=query.trim();
-    if(term.isEmpty) return const VideoDiscoveryReport(videos:[],engineErrors:{});
-    final fallback=_fallbacks[term];
-    final queries=fallback==null?[term]:[term,fallback];
-    final videos=<VideoResult>[]; final errors=<String,String>{};
+
+  Future<VideoDiscoveryReport> searchAll(String query, {int limitPerEngine = 50}) async {
+    final term = query.trim();
+    if (term.isEmpty) {
+      return const VideoDiscoveryReport(videos: [], engineErrors: {});
+    }
+
+    final fallback = _fallbacks[term];
+    final videos = <VideoResult>[];
+    final errors = <String, String>{};
+
     await Future.wait(_engines.map((engine) async {
       Object? lastError;
-      for(final candidate in queries){
-        try {
-          final found=await engine.search(candidate,limit:limitPerEngine);
-          if(found.isNotEmpty){videos.addAll(found);return;}
-        } catch(error){lastError=error;}
+      try {
+        final arabicResults = await engine.search(term, limit: limitPerEngine);
+        videos.addAll(arabicResults);
+
+        // Keep Arabic results first, but supplement a thin result set with
+        // English educational material rather than replacing Arabic results.
+        if (fallback != null && arabicResults.length < 8) {
+          final englishResults = await engine.search(
+            fallback,
+            limit: limitPerEngine,
+          );
+          videos.addAll(englishResults);
+        }
+      } catch (error) {
+        lastError = error;
+        if (fallback != null) {
+          try {
+            videos.addAll(await engine.search(fallback, limit: limitPerEngine));
+            lastError = null;
+          } catch (fallbackError) {
+            lastError = fallbackError;
+          }
+        }
       }
-      if(lastError!=null) errors[engine.name]=lastError.toString();
+      if (lastError != null) errors[engine.name] = lastError.toString();
     }));
-    final unique=<String,VideoResult>{};
-    for(final video in videos){unique.putIfAbsent('${video.source}:${video.id}',()=>video);}
-    return VideoDiscoveryReport(videos:List.unmodifiable(unique.values),engineErrors:Map.unmodifiable(errors));
+
+    final unique = <String, VideoResult>{};
+    for (final video in videos) {
+      unique.putIfAbsent('${video.source}:${video.id}', () => video);
+    }
+    return VideoDiscoveryReport(
+      videos: List.unmodifiable(unique.values),
+      engineErrors: Map.unmodifiable(errors),
+    );
   }
 }
