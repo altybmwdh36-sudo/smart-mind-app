@@ -2,7 +2,7 @@ name: Build SMART MIND Android APK
 
 on:
   push:
-    branches: [main, feature/independent-video-engines, integration/video-engines-on-current-main, feature/youtube-api-integration, feature/enable-publish-subscribers-vertical-feed]
+    branches: [main, feature/independent-video-engines, integration/video-engines-on-current-main, feature/youtube-api-integration, feature/enable-publish-subscribers-vertical-feed, feature/visual-video-cards-kids-from-178]
   workflow_dispatch:
 
 permissions:
@@ -33,8 +33,8 @@ jobs:
           cache: true
       - name: Generate Android platform files
         run: flutter create --platforms=android --project-name=smart_mind_app --org=com.smartmind .
-      - name: Enable Android internet access
-        run: sed -i '/<manifest/a\    <uses-permission android:name="android.permission.INTERNET" />' android/app/src/main/AndroidManifest.xml
+      - name: Enable Android internet and microphone permissions
+        run: sed -i '/<manifest/a\    <uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />' android/app/src/main/AndroidManifest.xml
       - name: Install dependencies
         run: flutter pub get
       - name: Analyze Dart code

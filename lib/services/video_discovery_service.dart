@@ -16,6 +16,10 @@ class VideoDiscoveryService {
   // Arabic is always searched first. English is a secondary fallback for
   // useful material that is not adequately indexed in Arabic.
   static const _fallbacks = <String, String>{
+    'حلقات الأطفال التعليمية': 'educational cartoon episodes for children Arabic learning',
+    'برامج الأطفال الدينية والأخلاقية': 'Islamic educational programs for kids stories morals Arabic',
+    'قصص الأنبياء للأطفال': 'prophets stories for children Islamic educational Arabic',
+    'برامج الأطفال المفيدة والهادفة': 'educational children television programs science values Arabic',
     'التعليم والتحفيز الدراسي والنجاح': 'student learning study motivation success',
     'التعليم والدروس المدرسية': 'school lessons educational tutorials students',
     'الرياضيات وشرح الدروس': 'mathematics lessons tutorials for students',

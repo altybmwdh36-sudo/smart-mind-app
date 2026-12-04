@@ -13,8 +13,10 @@ class SmartVideo {
   const SmartVideo({
     required this.id, required this.title, required this.description,
     required this.videoUrl, required this.sourceUrl, required this.sourceName,
+    this.thumbnailUrl,
   });
   final String id, title, description, videoUrl, sourceUrl, sourceName;
+  final String? thumbnailUrl;
 }
 
 class VideoSearchException implements Exception {
@@ -156,6 +158,7 @@ class VideoService {
     videoUrl: video.videoUrl,
     sourceUrl: video.sourcePageUrl ?? video.videoUrl,
     sourceName: video.source,
+    thumbnailUrl: video.thumbnailUrl,
   );
 
   void dispose() { _client?.close(); }
