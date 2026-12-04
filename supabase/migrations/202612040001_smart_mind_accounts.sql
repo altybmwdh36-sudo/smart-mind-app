@@ -68,3 +68,8 @@ grant execute on function public.get_smart_mind_subscriber_count() to anon, auth
 grant select on public.profiles, public.subscriptions, public.video_submissions to authenticated;
 grant insert on public.video_submissions to authenticated;
 grant update on public.video_submissions to authenticated;
+
+-- After the owner has registered through phone OTP, promote only that exact auth user
+-- from the Supabase SQL Editor (replace the UUID with auth.users.id):
+-- update public.profiles set role = 'admin' where id = 'OWNER_AUTH_USER_UUID';
+-- Do not expose service_role keys or allow users to edit their own role.
