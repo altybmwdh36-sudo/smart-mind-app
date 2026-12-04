@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../services/backend.dart';
+import '../services/video_service.dart';
+import 'video_player_page.dart';
 
 class AccountScreen extends StatefulWidget {
   const AccountScreen({super.key});
@@ -130,7 +132,7 @@ class _AccountScreenState extends State<AccountScreen> {
 
   Widget _adminQueue() => FutureBuilder<List<Map<String, dynamic>>>(
     future: _client.from('video_submissions')
-        .select('id,title,video_url,description')
+        .select('id,title,video_url,storage_path,description')
         .eq('status', 'pending')
         .order('created_at', ascending: false),
     builder: (context, snapshot) {
@@ -157,7 +159,43 @@ class _AccountScreenState extends State<AccountScreen> {
                   Text((row['title'] ?? '').toString(),
                       style: const TextStyle(fontWeight: FontWeight.bold)),
                   const SizedBox(height: 6),
-                  SelectableText((row['video_url'] ?? '').toString()),
+                  if ((row['storage_path'] ?? '').toString().isNotEmpty)
+                    FutureBuilder<String>(
+                      future: _client.storage.from('member-videos').createSignedUrl(
+                        (row['storage_path'] ?? '').toString(), 3600,
+                      ),
+                      builder: (context, urlSnapshot) {
+                        if (urlSnapshot.connectionState == ConnectionState.waiting) {
+                          return const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 8),
+                            child: LinearProgressIndicator(),
+                          );
+                        }
+                        if (!urlSnapshot.hasData) return const Text('تعذر تجهيز معاينة الفيديو.');
+                        final previewUrl = urlSnapshot.data!;
+                        return FilledButton.tonalIcon(
+                          onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => VideoPlayerPage(
+                                videos: [SmartVideo(
+                                  id: 'submission:${row['id']}',
+                                  title: (row['title'] ?? '').toString(),
+                                  description: (row['description'] ?? '').toString(),
+                                  videoUrl: previewUrl,
+                                  sourceUrl: previewUrl,
+                                  sourceName: 'SMART MIND',
+                                )],
+                                initialIndex: 0,
+                              ),
+                            ),
+                          ),
+                          icon: const Icon(Icons.play_arrow),
+                          label: const Text('معاينة الفيديو'),
+                        );
+                      },
+                    )
+                  else
+                    SelectableText((row['video_url'] ?? '').toString()),
                   if ((row['description'] ?? '').toString().isNotEmpty)
                     Text((row['description'] ?? '').toString()),
                   const SizedBox(height: 8),
