@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
-      SUPABASE_URL: https://qvubvzkhwvfmjsyqbqjw.supabase.co
+      SUPABASE_URL: https://uzewgqlzepcqfkehiobx.supabase.co
       SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
     steps:
       - name: Checkout source
