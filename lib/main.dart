@@ -188,9 +188,114 @@ class _HomePageState extends State<HomePage> {
     const SizedBox(height: 18), _searchBox(), const SizedBox(height: 20),
     const Text('استكشف المجالات', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: navy)),
     const SizedBox(height: 10),
-    GridView.builder(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), itemCount: _categories.length, gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisSpacing: 10, crossAxisSpacing: 10, childAspectRatio: 2.55), itemBuilder: (context, index) { final category = _categories[index]; final featured = index == 1 || index == 2 || index == 3 || index == 4; return Material(color: featured ? const Color(0xFFECE1FA) : Colors.white, borderRadius: BorderRadius.circular(15), child: InkWell(borderRadius: BorderRadius.circular(15), onTap: () => _search(category.$1), child: Padding(padding: const EdgeInsets.symmetric(horizontal: 9), child: Row(children: [CircleAvatar(radius: 17, backgroundColor: featured ? teal : const Color(0xFFF0EAF8), child: Icon(category.$2, size: 18, color: featured ? Colors.white : teal)), const SizedBox(width: 8), Expanded(child: Text(category.$1, maxLines: 2, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: navy)))])))); }),
+    GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: _categories.length,
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        mainAxisSpacing: 12,
+        crossAxisSpacing: 12,
+        childAspectRatio: 1.28,
+      ),
+      itemBuilder: (context, index) => _categoryCard(index),
+    ),
     const SizedBox(height: 20), _videoResults(),
   ]));
+
+  Widget _categoryCard(int index) {
+    final category = _categories[index];
+    final imageUrls = <String>[
+      'https://images.unsplash.com/photo-1503676260728-1c00da094a0b?w=800&q=85',
+      'https://images.unsplash.com/photo-1509062522246-3755977927d7?w=800&q=85',
+      'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=800&q=85',
+      'https://images.unsplash.com/photo-1519682337058-a94d519337bc?w=800&q=85',
+      'https://images.unsplash.com/photo-1503454537195-1dcabb73ffb9?w=800&q=85',
+      'https://images.unsplash.com/photo-1490730141103-6cac27aaab94?w=800&q=85',
+      'https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?w=800&q=85',
+      'https://images.unsplash.com/photo-1470770841072-f978cf4d019e?w=800&q=85',
+      'https://images.unsplash.com/photo-1451187580459-43490279c0fa?w=800&q=85',
+      'https://images.unsplash.com/photo-1529390079861-591de354faf5?w=800&q=85',
+      'https://images.unsplash.com/photo-1521737711867-e3b97375f902?w=800&q=85',
+      'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=800&q=85',
+      'https://images.unsplash.com/photo-1499951360447-b19be8fe80f5?w=800&q=85',
+      'https://images.unsplash.com/photo-1528605248644-14dd04022da1?w=800&q=85',
+      'https://images.unsplash.com/photo-1481627834876-b7833e8f5570?w=800&q=85',
+      'https://images.unsplash.com/photo-1451187580459-43490279c0fa?w=800&q=85',
+      'https://images.unsplash.com/photo-1635070041078-e363dbe005cb?w=800&q=85',
+    ];
+    return Material(
+      color: navy,
+      borderRadius: BorderRadius.circular(18),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => _search(category.$1),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Image.network(
+              imageUrls[index],
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => Container(
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [navy, teal, violet],
+                    begin: Alignment.topRight,
+                    end: Alignment.bottomLeft,
+                  ),
+                ),
+                child: Icon(category.$2, color: Colors.white24, size: 76),
+              ),
+            ),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.black.withValues(alpha: .04),
+                    Colors.black.withValues(alpha: .18),
+                    navy.withValues(alpha: .92),
+                  ],
+                  stops: const [0, .42, 1],
+                ),
+              ),
+            ),
+            Positioned(
+              top: 10,
+              right: 10,
+              child: Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: .92),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(category.$2, color: teal, size: 20),
+              ),
+            ),
+            Positioned(
+              left: 10,
+              right: 10,
+              bottom: 12,
+              child: Text(
+                category.$1,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 13,
+                  height: 1.2,
+                  fontWeight: FontWeight.w900,
+                  shadows: [Shadow(color: Colors.black54, blurRadius: 8)],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   Widget _discover() => ListView(padding: const EdgeInsets.all(16), children: [
     const Text('اكتشف الفيديوهات', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: navy)),
