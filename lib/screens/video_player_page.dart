@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
-import 'package:youtube_player_iframe/youtube_player_iframe.dart';
+import 'package:youtube_player/youtube_player.dart';
 import '../services/video_service.dart';
 
 class VideoPlayerPage extends StatefulWidget {
@@ -38,7 +38,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
           videoId: id, autoPlay: true,
           params: const YoutubePlayerParams(
             showControls: true, showFullscreenButton: true,
-            interfaceLanguage: 'ar', strictRelatedVideos: true,
+            appId: 'com.smartmind.smart_mind_app',
           ),
         );
         if (!mounted || token != _loadToken) { controller.close(); return; }
