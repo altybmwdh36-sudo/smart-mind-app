@@ -43,7 +43,7 @@ class _PublishScreenState extends State<PublishScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (!SmartMindBackend.initialized) return const ListView(padding: EdgeInsets.all(20), children: [Text('زر النشر جاهز للربط، لكن يلزم إعداد Supabase وتطبيق ملف SQL قبل استقبال الفيديوهات.')]);
+    if (!SmartMindBackend.initialized) return ListView(padding: EdgeInsets.all(20), children: [Text('زر النشر جاهز للربط، لكن يلزم إعداد Supabase وتطبيق ملف SQL قبل استقبال الفيديوهات.')]);
     return ListView(padding: const EdgeInsets.all(18), children: [
     const Text('نشر فيديو', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Color(0xFF102A43))),
     const SizedBox(height: 8),
