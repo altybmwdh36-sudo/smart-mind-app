@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:speech_to_text/speech_to_text.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'screens/video_player_page.dart';
 import 'screens/account_screen.dart';
@@ -29,6 +30,8 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   final _searchController = TextEditingController();
   final _videoService = VideoService();
+  final SpeechToText _speech = SpeechToText();
+  bool _voiceListening = false;
   List<SmartVideo> _videos = [];
   bool _loading = false;
   bool _loadingMore = false;
@@ -58,7 +61,51 @@ class _HomePageState extends State<HomePage> {
   @override
   void initState() { super.initState(); _search('التعليم والتحفيز الدراسي والنجاح'); }
   @override
-  void dispose() { _searchController.dispose(); _videoService.dispose(); super.dispose(); }
+  void dispose() { _speech.stop(); _searchController.dispose(); _videoService.dispose(); super.dispose(); }
+
+  Future<void> _voiceSearch() async {
+    try {
+      final available = await _speech.initialize(
+        onStatus: (status) {
+          if (mounted) setState(() => _voiceListening = status == 'listening');
+        },
+        onError: (_) {
+          if (mounted) setState(() => _voiceListening = false);
+        },
+      );
+      if (!available) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('البحث الصوتي غير متاح. تحقق من إذن الميكروفون وخدمة التعرف على الكلام.')),
+        );
+        return;
+      }
+      if (!mounted) return;
+      setState(() => _voiceListening = true);
+      await _speech.listen(
+        localeId: 'ar',
+        onResult: (result) {
+          final words = result.recognizedWords.trim();
+          if (words.isNotEmpty) {
+            _searchController.value = TextEditingValue(
+              text: words,
+              selection: TextSelection.collapsed(offset: words.length),
+            );
+          }
+          if (result.finalResult) {
+            _speech.stop();
+            if (words.isNotEmpty) _search(words);
+          }
+        },
+      );
+    } catch (_) {
+      if (mounted) {
+        setState(() => _voiceListening = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('تعذّر تشغيل البحث الصوتي. تحقق من إعدادات الميكروفون.')),
+        );
+      }
+    }
+  }
 
   String _expandedSearchTerm(String query) {
     // Keep the search query Arabic; the discovery service adds English
@@ -152,7 +199,21 @@ class _HomePageState extends State<HomePage> {
 
   Widget _searchBox() => TextField(controller: _searchController, textInputAction: TextInputAction.search, onSubmitted: _search, decoration: InputDecoration(
     hintText: 'ابحث عن موضوع أو فيديو باللغة العربية...', prefixIcon: const Icon(Icons.search),
-    suffixIcon: IconButton(onPressed: () => _search(_searchController.text), icon: const Icon(Icons.arrow_forward)),
+    suffixIcon: Row(mainAxisSize: MainAxisSize.min, children: [
+      IconButton(
+        tooltip: _voiceListening ? 'إيقاف الاستماع' : 'البحث الصوتي',
+        onPressed: () {
+          if (_voiceListening) {
+            _speech.stop();
+            setState(() => _voiceListening = false);
+          } else {
+            _voiceSearch();
+          }
+        },
+        icon: Icon(_voiceListening ? Icons.mic : Icons.mic_none_rounded, color: _voiceListening ? Colors.red : teal),
+      ),
+      IconButton(onPressed: () => _search(_searchController.text), icon: const Icon(Icons.arrow_forward)),
+    ]),
     filled: true, fillColor: Colors.white, border: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: BorderSide.none),
   ));
 
