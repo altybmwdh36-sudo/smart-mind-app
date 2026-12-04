@@ -35,11 +35,27 @@ as $$
 begin
   insert into public.profiles(id, phone) values (new.id, new.phone)
   on conflict (id) do nothing;
-  insert into public.subscriptions(user_id, plan, status) values (new.id, 'free', 'active')
-  on conflict (user_id) do nothing;
   return new;
 end;
 $$;
+create or replace function public.handle_smart_mind_profile_subscription()
+returns trigger language plpgsql security definer set search_path = ''
+as $
+begin
+  if new.username is not null and char_length(trim(new.username)) >= 2
+     and new.phone is not null and new.phone <> '' then
+    insert into public.subscriptions(user_id, plan, status)
+    values (new.id, 'free', 'active')
+    on conflict (user_id) do nothing;
+  end if;
+  return new;
+end;
+$;
+drop trigger if exists on_smart_mind_profile_completed on public.profiles;
+create trigger on_smart_mind_profile_completed
+after insert or update of username, phone on public.profiles
+for each row execute procedure public.handle_smart_mind_profile_subscription();
+
 drop trigger if exists on_smart_mind_user_created on auth.users;
 create trigger on_smart_mind_user_created after insert on auth.users
 for each row execute procedure public.handle_new_smart_mind_user();
