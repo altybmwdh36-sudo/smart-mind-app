@@ -40,8 +40,7 @@ end;
 $$;
 create or replace function public.handle_smart_mind_profile_subscription()
 returns trigger language plpgsql security definer set search_path = ''
-as $
-begin
+as $$begin
   if new.username is not null and char_length(trim(new.username)) >= 2
      and new.phone is not null and new.phone <> '' then
     insert into public.subscriptions(user_id, plan, status)
@@ -50,8 +49,7 @@ begin
   end if;
   return new;
 end;
-$;
-drop trigger if exists on_smart_mind_profile_completed on public.profiles;
+$$;drop trigger if exists on_smart_mind_profile_completed on public.profiles;
 create trigger on_smart_mind_profile_completed
 after insert or update of username, phone on public.profiles
 for each row execute procedure public.handle_smart_mind_profile_subscription();
