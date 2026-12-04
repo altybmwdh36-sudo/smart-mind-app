@@ -10,21 +10,39 @@ class YouTubeDataEngine implements VideoEngine {
 
   final http.Client _client;
   final String _apiKey;
+  String? _nextPageToken;
+  String? _lastQuery;
+
+  bool get hasMore => _nextPageToken != null && _nextPageToken!.isNotEmpty;
 
   @override
   String get name => 'YouTube';
 
   @override
-  Future<List<VideoResult>> search(String query, {int limit = 12}) async {
+  Future<List<VideoResult>> search(String query, {int limit = 50}) async {
+    _lastQuery = query.trim();
+    _nextPageToken = null;
+    return _fetchPage(_lastQuery!, limit: limit, pageToken: null);
+  }
+
+  Future<List<VideoResult>> loadMore({int limit = 50}) async {
+    final term = _lastQuery;
+    final token = _nextPageToken;
+    if (term == null || term.isEmpty || token == null || token.isEmpty) return [];
+    return _fetchPage(term, limit: limit, pageToken: token);
+  }
+
+  Future<List<VideoResult>> _fetchPage(String term, {required int limit, required String? pageToken}) async {
     if (_apiKey.isEmpty) throw StateError('YOUTUBE_API_KEY is not configured');
-    final term = query.trim();
     if (term.isEmpty) return [];
-    final uri = Uri.https('youtube.googleapis.com', '/youtube/v3/search', {
+    final params = <String, String>{
       'part': 'snippet', 'type': 'video', 'q': term,
-      'maxResults': limit.clamp(1, 25).toString(),
+      'maxResults': limit.clamp(1, 50).toString(),
       'safeSearch': 'strict', 'videoEmbeddable': 'true',
       'regionCode': 'YE', 'relevanceLanguage': 'ar', 'key': _apiKey,
-    });
+    };
+    if (pageToken != null && pageToken.isNotEmpty) params['pageToken'] = pageToken;
+    final uri = Uri.https('youtube.googleapis.com', '/youtube/v3/search', params);
     final response = await _client.get(uri).timeout(const Duration(seconds: 20));
     if (response.statusCode != 200) {
       var reason = '';
@@ -44,6 +62,8 @@ class YouTubeDataEngine implements VideoEngine {
       throw Exception('YouTube API HTTP ${response.statusCode}${reason.isEmpty ? '' : ': $reason'}');
     }
     final root = jsonDecode(response.body) as Map<String, dynamic>;
+    _nextPageToken = (root['nextPageToken'] ?? '').toString();
+    if (_nextPageToken!.isEmpty) _nextPageToken = null;
     final items = root['items'] as List? ?? [];
     return items.map((raw) {
       final item = raw as Map<String, dynamic>;
