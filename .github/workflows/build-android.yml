@@ -1,4 +1,5 @@
 name: Build SMART MIND Android APK
+# Validates the live YouTube key before embedding it into this branch's APK.
 
 on:
   push:
