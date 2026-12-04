@@ -27,7 +27,7 @@ class VideoService {
     final key = youtubeApiKey ?? const String.fromEnvironment('YOUTUBE_API_KEY');
     _youtubeEngine = key.isNotEmpty ? YouTubeDataEngine(client: client, apiKey: key) : null;
     _discovery = VideoDiscoveryService(engines: [
-      if (_youtubeEngine != null) _youtubeEngine!,
+      if (_youtubeEngine != null) _youtubeEngine,
       WikimediaEngine(client: client),
       InternetArchiveEngine(client: client),
       NasaVideoEngine(client: client),
