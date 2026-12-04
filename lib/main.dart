@@ -35,35 +35,36 @@ class _HomePageState extends State<HomePage> {
   String? _error;
   int _tab = 0;
   int _searchRequestId = 0;
-  final _categories = const [('العلوم والفضاء', Icons.rocket_launch_rounded), ('التعليم والدروس', Icons.school_rounded), ('الرياضيات', Icons.calculate_rounded), ('الاختراعات', Icons.lightbulb_rounded), ('التحفيز والنجاح', Icons.emoji_events_rounded), ('تنظيم الوقت', Icons.schedule_rounded)];
+  final _categories = const [
+    ('التعليم والتحفيز الدراسي والنجاح', Icons.school_rounded),
+    ('الدين الإسلامي والقيم والأخلاق', Icons.auto_stories_rounded),
+    ('العفة والحشمة والحياء', Icons.favorite_border_rounded),
+    ('التربية والتزكية وتهذيب النفس', Icons.spa_rounded),
+    ('الوعي والهوية والقيم', Icons.psychology_alt_rounded),
+    ('التربية والأسرة والتنشئة الإيجابية', Icons.family_restroom_rounded),
+    ('الإرشاد الأسري والتربوي', Icons.support_agent_rounded),
+    ('مهارات التواصل الفعّال', Icons.record_voice_over_rounded),
+    ('تطوير الذات وبناء الشخصية', Icons.trending_up_rounded),
+    ('مهارات الحياة والقيادة', Icons.groups_rounded),
+    ('النجاح وصناعة المستقبل', Icons.emoji_events_rounded),
+    ('العلوم والفضاء والاختراعات', Icons.rocket_launch_rounded),
+    ('الرياضيات وشرح الدروس', Icons.calculate_rounded),
+  ];
 
   @override
-  void initState() { super.initState(); _search('science education motivation'); }
+  void initState() { super.initState(); _search('التعليم والتحفيز الدراسي والنجاح'); }
   @override
   void dispose() { _searchController.dispose(); _videoService.dispose(); super.dispose(); }
 
   String _expandedSearchTerm(String query) {
-    switch (query) {
-      case 'التحفيز والنجاح':
-        return 'student motivation study habits learning success inspiration';
-      case 'تنظيم الوقت':
-        return 'student time management study skills productivity';
-      case 'التعليم والدروس':
-        return 'school lessons educational tutorials students';
-      case 'الرياضيات':
-        return 'mathematics lessons tutorials for students';
-      case 'الاختراعات':
-        return 'science inventions engineering technology for students';
-      case 'العلوم والفضاء':
-        return 'science space astronomy educational videos';
-      default:
-        return query;
-    }
+    // Keep the search query Arabic; the discovery service adds English
+    // fallback searches only when Arabic results are limited.
+    return query;
   }
 
   Future<void> _search(String query) async {
     final requestId = ++_searchRequestId;
-    final rawTerm = query.trim().isEmpty ? 'science education motivation' : query.trim();
+    final rawTerm = query.trim().isEmpty ? 'التعليم والتحفيز الدراسي والنجاح' : query.trim();
     final term = _expandedSearchTerm(rawTerm);
     setState(() { _loading = true; _error = null; });
     try {
@@ -127,7 +128,7 @@ class _HomePageState extends State<HomePage> {
     ]),
   ));
 
-  Widget _home() => RefreshIndicator(onRefresh: () => _search(_searchController.text.isEmpty ? 'NASA science education' : _searchController.text), child: ListView(padding: const EdgeInsets.all(16), children: [
+  Widget _home() => RefreshIndicator(onRefresh: () => _search(_searchController.text.isEmpty ? 'التعليم والتحفيز الدراسي والنجاح' : _searchController.text), child: ListView(padding: const EdgeInsets.all(16), children: [
     Container(padding: const EdgeInsets.all(20), decoration: BoxDecoration(gradient: const LinearGradient(colors: [navy, Color(0xFF164E63)]), borderRadius: BorderRadius.circular(22)), child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text('شاهد، تعلّم، فكّر، وأبدع', style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.bold)),
       SizedBox(height: 8), Text('نبني العقل.. ونرتقي بالإنسان', style: TextStyle(color: Color(0xFFE8D5A5))),
@@ -146,7 +147,7 @@ class _HomePageState extends State<HomePage> {
   ]);
 
   Widget _searchBox() => TextField(controller: _searchController, textInputAction: TextInputAction.search, onSubmitted: _search, decoration: InputDecoration(
-    hintText: 'ابحث عن موضوع أو فيديو علمي...', prefixIcon: const Icon(Icons.search),
+    hintText: 'ابحث عن موضوع أو فيديو باللغة العربية...', prefixIcon: const Icon(Icons.search),
     suffixIcon: IconButton(onPressed: () => _search(_searchController.text), icon: const Icon(Icons.arrow_forward)),
     filled: true, fillColor: Colors.white, border: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: BorderSide.none),
   ));
