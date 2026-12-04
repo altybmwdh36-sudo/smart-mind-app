@@ -15,9 +15,11 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
   VideoPlayerController? _fileController;
   YoutubePlayerController? _youtubeController;
   late int _index;
+  late final PageController _pageController;
   String? _error;
   bool _loading = true;
   int _loadToken = 0;
+
   SmartVideo get _video => widget.videos[_index];
   bool get _isYoutube => _video.sourceName == 'YouTube';
 
@@ -25,6 +27,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
   void initState() {
     super.initState();
     _index = widget.initialIndex.clamp(0, widget.videos.length - 1).toInt();
+    _pageController = PageController(initialPage: _index);
     _initializeVideo();
   }
 
@@ -35,11 +38,13 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
       if (_isYoutube) {
         final id = _video.id.replaceFirst('YouTube:', '');
         final controller = YoutubePlayerController.fromVideoId(
-          videoId: id, autoPlay: true,
+          videoId: id,
+          autoPlay: true,
           params: const YoutubePlayerParams(
-            showControls: true, showFullscreenButton: true,
-            interfaceLanguage: 'ar', strictRelatedVideos: true,
-            // Match the privacy-enhanced iframe host to avoid Android WebView origin errors.
+            showControls: true,
+            showFullscreenButton: true,
+            interfaceLanguage: 'ar',
+            strictRelatedVideos: true,
             origin: 'https://www.youtube-nocookie.com',
           ),
         );
@@ -53,24 +58,24 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
         if (!mounted || token != _loadToken) { await controller.dispose(); return; }
         await controller.setLooping(false);
         await controller.play();
-        setState(() => _loading = false);
+        if (mounted && token == _loadToken) setState(() => _loading = false);
       }
     } catch (_) {
       if (mounted && token == _loadToken) setState(() {
         _loading = false;
-        _error = 'تعذّر تشغيل هذا الفيديو. تحقق من الاتصال أو جرّب فيديو آخر.';
+        _error = 'تعذّر تشغيل هذا الفيديو. اسحب للأعلى أو للأسفل للانتقال إلى فيديو آخر.';
       });
     }
   }
 
   Future<void> _changeVideo(int nextIndex) async {
-    if (nextIndex < 0 || nextIndex >= widget.videos.length) return;
+    if (nextIndex < 0 || nextIndex >= widget.videos.length || nextIndex == _index) return;
     _loadToken++;
     final oldFile = _fileController;
     final oldYoutube = _youtubeController;
     _fileController = null;
     _youtubeController = null;
-    setState(() => _index = nextIndex);
+    setState(() { _index = nextIndex; _loading = true; _error = null; });
     await oldFile?.dispose();
     oldYoutube?.close();
     if (mounted) await _initializeVideo();
@@ -79,60 +84,113 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
   @override
   void dispose() {
     _loadToken++;
+    _pageController.dispose();
     _fileController?.dispose();
     _youtubeController?.close();
     super.dispose();
   }
 
   Widget _player() {
-    if (_error != null) return Center(child: Padding(
-      padding: const EdgeInsets.all(20),
-      child: Text(_error!, style: const TextStyle(color: Colors.white), textAlign: TextAlign.center),
-    ));
+    if (_error != null) {
+      return Center(child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Text(_error!, style: const TextStyle(color: Colors.white), textAlign: TextAlign.center),
+      ));
+    }
     if (_loading) return const Center(child: CircularProgressIndicator(color: Colors.white));
     if (_isYoutube && _youtubeController != null) {
       return YoutubePlayer(controller: _youtubeController!, aspectRatio: 16 / 9);
     }
     final controller = _fileController;
-    if (controller == null || !controller.value.isInitialized) return const Center(child: CircularProgressIndicator());
-    return VideoPlayer(controller);
+    if (controller == null || !controller.value.isInitialized) {
+      return const Center(child: CircularProgressIndicator(color: Colors.white));
+    }
+    return AspectRatio(
+      aspectRatio: controller.value.aspectRatio,
+      child: VideoPlayer(controller),
+    );
+  }
+
+  Widget _feedPage(int pageIndex) {
+    final video = widget.videos[pageIndex];
+    final isCurrent = pageIndex == _index;
+    return Container(
+      color: Colors.black,
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 18),
+          child: Column(
+            children: [
+              Expanded(
+                child: Center(
+                  child: isCurrent
+                      ? _player()
+                      : const CircularProgressIndicator(color: Colors.white),
+                ),
+              ),
+              const SizedBox(height: 18),
+              Align(
+                alignment: Alignment.centerRight,
+                child: Text(
+                  video.title,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.bold),
+                  textDirection: TextDirection.rtl,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerRight,
+                child: Text(
+                  '${video.sourceName} • ${pageIndex + 1} من ${widget.videos.length}',
+                  style: const TextStyle(color: Colors.white70, fontSize: 13),
+                  textDirection: TextDirection.rtl,
+                ),
+              ),
+              if (video.description.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    video.description,
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Colors.white70, fontSize: 12),
+                    textDirection: TextDirection.rtl,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 12),
+              const Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.keyboard_arrow_up, color: Colors.white70),
+                  SizedBox(width: 4),
+                  Text('اسحب للأعلى أو للأسفل لتبديل الفيديو', style: TextStyle(color: Colors.white70, fontSize: 12)),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('اكتشف وشاهد')),
-    body: GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onHorizontalDragEnd: (details) {
-        final velocity = details.primaryVelocity ?? 0;
-        if (velocity < -250 && _index < widget.videos.length - 1) {
-          _changeVideo(_index + 1);
-        } else if (velocity > 250 && _index > 0) {
-          _changeVideo(_index - 1);
-        }
-      },
-      child: ListView(padding: const EdgeInsets.all(16), children: [
-      AspectRatio(aspectRatio: 16 / 9, child: Container(color: Colors.black, alignment: Alignment.center, child: _player())),
-      const SizedBox(height: 14),
-      Text(_video.title, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
-      const SizedBox(height: 6),
-      Text('${_video.sourceName} • مصدر الفيديو'),
-      const SizedBox(height: 10), Text(_video.description),
-      const SizedBox(height: 16),
-      Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-        IconButton.filledTonal(tooltip: 'الفيديو السابق', onPressed: _index > 0 ? () => _changeVideo(_index - 1) : null, icon: const Icon(Icons.arrow_forward_rounded)),
-        Text('${_index + 1} من ${widget.videos.length}'),
-        IconButton.filledTonal(tooltip: 'الفيديو التالي', onPressed: _index < widget.videos.length - 1 ? () => _changeVideo(_index + 1) : null, icon: const Icon(Icons.arrow_back_rounded)),
-      ]),
-      if (!_isYoutube && _fileController?.value.isInitialized == true && !_loading)
-        FilledButton.icon(
-          onPressed: () { final c = _fileController!; setState(() { c.value.isPlaying ? c.pause() : c.play(); }); },
-          icon: Icon(_fileController!.value.isPlaying ? Icons.pause : Icons.play_arrow),
-          label: Text(_fileController!.value.isPlaying ? 'إيقاف مؤقت' : 'تشغيل'),
-        ),
-      const SizedBox(height: 12),
-      const Text('يُعرض محتوى YouTube عبر مشغّل YouTube الرسمي المضمّن، وتظل ملاءمة المحتوى بحاجة إلى مراجعة.', style: TextStyle(fontSize: 12, color: Colors.black54)),
-      ]),
+    backgroundColor: Colors.black,
+    appBar: AppBar(
+      backgroundColor: Colors.black,
+      foregroundColor: Colors.white,
+      title: const Text('شاهد الفيديوهات'),
+    ),
+    body: PageView.builder(
+      controller: _pageController,
+      scrollDirection: Axis.vertical,
+      itemCount: widget.videos.length,
+      onPageChanged: _changeVideo,
+      itemBuilder: (context, pageIndex) => _feedPage(pageIndex),
     ),
   );
 }

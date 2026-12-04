@@ -2,7 +2,7 @@ name: Build SMART MIND Android APK
 
 on:
   push:
-    branches: [main, feature/independent-video-engines, integration/video-engines-on-current-main, feature/youtube-api-integration]
+    branches: [main, feature/independent-video-engines, integration/video-engines-on-current-main, feature/youtube-api-integration, feature/enable-publish-subscribers-vertical-feed]
   workflow_dispatch:
 
 permissions:
@@ -13,6 +13,8 @@ jobs:
     runs-on: ubuntu-latest
     env:
       YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+      SUPABASE_URL: https://qvubvzkhwvfmjsyqbqjw.supabase.co
+      SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -39,8 +41,15 @@ jobs:
         run: flutter analyze --no-pub --no-fatal-infos
       - name: Run unit tests
         run: flutter test --no-pub
+      - name: Verify Supabase configuration
+        run: |
+          if [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "SUPABASE_ANON_KEY secret is missing. Add the Supabase publishable/anon key in GitHub Actions secrets."
+            exit 1
+          fi
+          echo "Supabase configuration is available."
       - name: Build release APK
-        run: flutter build apk --release --dart-define=YOUTUBE_API_KEY="$YOUTUBE_API_KEY"
+        run: flutter build apk --release --dart-define=YOUTUBE_API_KEY="$YOUTUBE_API_KEY" --dart-define=SUPABASE_URL="$SUPABASE_URL" --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
