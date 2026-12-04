@@ -2,13 +2,22 @@ import 'package:flutter/material.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'screens/video_player_page.dart';
-import 'screens/registration_gate.dart';
 import 'screens/account_screen.dart';
 import 'screens/publish_screen.dart';
 import 'services/backend.dart';
 import 'services/video_service.dart';
 
-Future<void> main() async { WidgetsFlutterBinding.ensureInitialized(); await SmartMindBackend.initialize(); runApp(const SmartMindApp()); }
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  // Backend setup is optional during the app's public browsing phase.
+  // A missing/invalid Supabase key must not block opening the app.
+  try {
+    await SmartMindBackend.initialize();
+  } catch (_) {
+    SmartMindBackend.initialized = false;
+  }
+  runApp(const SmartMindApp());
+}
 const navy = Color(0xFF24113F), teal = Color(0xFF51258A), gold = Color(0xFFFFD36A), page = Color(0xFFF8F5FC), violet = Color(0xFF8152C7);
 
 class SmartMindApp extends StatelessWidget {
@@ -19,7 +28,7 @@ class SmartMindApp extends StatelessWidget {
     supportedLocales: const [Locale('ar'), Locale('en')],
     localizationsDelegates: GlobalMaterialLocalizations.delegates,
     theme: ThemeData(useMaterial3: true, scaffoldBackgroundColor: page, colorScheme: ColorScheme.fromSeed(seedColor: teal), fontFamily: 'Arial', appBarTheme: const AppBarTheme(backgroundColor: navy, foregroundColor: Colors.white, elevation: 0)),
-    home: const RegistrationGate(child: HomePage()),
+    home: const HomePage(),
   );
 }
 
