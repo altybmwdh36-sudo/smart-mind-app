@@ -28,6 +28,7 @@ class _HomePageState extends State<HomePage> {
   final _videoService = VideoService();
   List<SmartVideo> _videos = [];
   bool _loading = false;
+  bool _loadingMore = false;
   String? _error;
   int _tab = 0;
   int _searchRequestId = 0;
@@ -77,6 +78,26 @@ class _HomePageState extends State<HomePage> {
       setState(() {
         _loading = false;
         _error = error.toString();
+      });
+    }
+  }
+
+  Future<void> _loadMoreVideos() async {
+    if (_loadingMore || !_videoService.hasMoreYouTube) return;
+    setState(() => _loadingMore = true);
+    try {
+      final next = await _videoService.loadMore();
+      if (!mounted) return;
+      final known = _videos.map((video) => video.id).toSet();
+      setState(() {
+        _videos = [..._videos, ...next.where((video) => known.add(video.id))];
+        _loadingMore = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _loadingMore = false;
+        _error = 'تعذّر تحميل بقية الفيديوهات: $error';
       });
     }
   }
@@ -134,6 +155,14 @@ class _HomePageState extends State<HomePage> {
         subtitle: Text('${v.sourceName} • فيديو من مصدر عام'), trailing: const Icon(Icons.chevron_left),
         onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => VideoPlayerPage(videos: _videos, initialIndex: index))),
       )); }),
+      if (_videoService.hasMoreYouTube || _loadingMore)
+        Padding(padding: const EdgeInsets.symmetric(vertical: 18), child: Center(
+          child: FilledButton.tonalIcon(
+            onPressed: _loadingMore ? null : _loadMoreVideos,
+            icon: _loadingMore ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.expand_more),
+            label: Text(_loadingMore ? 'جارٍ تحميل المزيد...' : 'تحميل المزيد من الفيديوهات'),
+          ),
+        )),
     ]);
   }
 
