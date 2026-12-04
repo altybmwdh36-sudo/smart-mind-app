@@ -19,13 +19,13 @@ class YouTubeDataEngine implements VideoEngine {
   String get name => 'YouTube';
 
   @override
-  Future<List<VideoResult>> search(String query, {int limit = 50}) async {
+  Future<List<VideoResult>> search(String query, {int limit = 15}) async {
     _lastQuery = query.trim();
     _nextPageToken = null;
     return _fetchPage(_lastQuery!, limit: limit, pageToken: null);
   }
 
-  Future<List<VideoResult>> loadMore({int limit = 50}) async {
+  Future<List<VideoResult>> loadMore({int limit = 15}) async {
     final term = _lastQuery;
     final token = _nextPageToken;
     if (term == null || term.isEmpty || token == null || token.isEmpty) return [];
@@ -37,7 +37,7 @@ class YouTubeDataEngine implements VideoEngine {
     if (term.isEmpty) return [];
     final params = <String, String>{
       'part': 'snippet', 'type': 'video', 'q': term,
-      'maxResults': limit.clamp(1, 50).toString(),
+      'maxResults': limit.clamp(1, 15).toString(),
       'safeSearch': 'strict', 'videoEmbeddable': 'true',
       'regionCode': 'YE', 'relevanceLanguage': 'ar', 'key': _apiKey,
     };
