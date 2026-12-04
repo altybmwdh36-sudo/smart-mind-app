@@ -2,7 +2,7 @@ name: Build SMART MIND Android APK
 
 on:
   push:
-    branches: [main, feature/independent-video-engines, integration/video-engines-on-current-main, feature/youtube-api-integration]
+    branches: [main, feature/independent-video-engines, integration/video-engines-on-current-main, feature/youtube-api-integration, feature/youtube-api-key-validation]
   workflow_dispatch:
 
 permissions:
@@ -24,6 +24,30 @@ jobs:
           fi
           echo "YouTube API secret is configured."
 
+      - name: Test YouTube Data API v3 key
+        shell: bash
+        run: |
+          set +x
+          response_file="$(mktemp)"
+          http_code="$(curl --silent --show-error --output "$response_file" --write-out '%{http_code}' --get 'https://youtube.googleapis.com/youtube/v3/search' \
+            --data-urlencode "key=$YOUTUBE_API_KEY" \
+            --data-urlencode 'part=snippet' \
+            --data-urlencode 'q=educational videos' \
+            --data-urlencode 'type=video' \
+            --data-urlencode 'maxResults=1')"
+          if [ "$http_code" = "200" ] && jq -e '.kind == "youtube#searchListResponse"' "$response_file" >/dev/null; then
+            echo "YouTube Data API v3 key test: PASS (HTTP 200)."
+            rm -f "$response_file"
+          else
+            reason="$(jq -r '.error.errors[0].reason // "unknown"' "$response_file" 2>/dev/null || echo unknown)"
+            message="$(jq -r '.error.message // "No API error message returned."' "$response_file" 2>/dev/null || echo "No API error message returned.")"
+            echo "YouTube Data API v3 key test: FAIL (HTTP $http_code)."
+            echo "Google error reason: $reason"
+            echo "Google message: $message"
+            rm -f "$response_file"
+            exit 1
+          fi
+
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
@@ -32,7 +56,7 @@ jobs:
       - name: Generate Android platform files
         run: flutter create --platforms=android --project-name=smart_mind_app --org=com.smartmind .
       - name: Enable Android internet access
-        run: sed -i '/<manifest/a\    <uses-permission android:name="android.permission.INTERNET" />' android/app/src/main/AndroidManifest.xml
+        run: sed -i '/<manifest/a\\    <uses-permission android:name="android.permission.INTERNET" />' android/app/src/main/AndroidManifest.xml
       - name: Install dependencies
         run: flutter pub get
       - name: Analyze Dart code
