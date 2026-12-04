@@ -10,13 +10,12 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-
   flutter_localizations:
     sdk: flutter
-
   cupertino_icons: ^1.0.8
   http: ^1.2.2
   video_player: ^2.9.2
+  youtube_player_iframe: ^5.2.2
 
 dev_dependencies:
   flutter_test:
@@ -25,4 +24,3 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
-

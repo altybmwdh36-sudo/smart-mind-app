@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'screens/video_player_page.dart';
 import 'services/video_service.dart';
-import 'services/trend_service.dart';
 
 void main() { WidgetsFlutterBinding.ensureInitialized(); runApp(const SmartMindApp()); }
 const navy = Color(0xFF102A43), teal = Color(0xFF0F766E), gold = Color(0xFFD6A84F), page = Color(0xFFF4F7FA);
@@ -27,10 +26,6 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   final _searchController = TextEditingController();
   final _videoService = VideoService();
-  final _trendService = TrendService();
-  List<TrendTopic> _trends = [];
-  bool _trendsLoading = false;
-  String? _trendsError;
   List<SmartVideo> _videos = [];
   bool _loading = false;
   String? _error;
@@ -39,25 +34,9 @@ class _HomePageState extends State<HomePage> {
   final _categories = const [('العلوم والفضاء', Icons.rocket_launch_rounded), ('التعليم والدروس', Icons.school_rounded), ('الرياضيات', Icons.calculate_rounded), ('الاختراعات', Icons.lightbulb_rounded), ('التحفيز والنجاح', Icons.emoji_events_rounded), ('تنظيم الوقت', Icons.schedule_rounded)];
 
   @override
-  void initState() { super.initState(); _search('science education motivation'); _loadTrends(); }
+  void initState() { super.initState(); _search('science education motivation'); }
   @override
-  void dispose() { _searchController.dispose(); _videoService.dispose(); _trendService.dispose(); super.dispose(); }
-
-  Future<void> _loadTrends() async {
-    setState(() { _trendsLoading = true; _trendsError = null; });
-    final results = await _trendService.fetchDailyTrends();
-    if (!mounted) return;
-    setState(() {
-      _trends = results;
-      _trendsLoading = false;
-      if (results.isEmpty) _trendsError = 'لا تتوفر حالياً ترندات إسلامية عربية مطابقة. حاول التحديث لاحقاً.';
-    });
-  }
-
-  void _openTrend(TrendTopic trend) {
-    _searchController.text = trend.title;
-    _search(trend.title);
-  }
+  void dispose() { _searchController.dispose(); _videoService.dispose(); super.dispose(); }
 
   String _expandedSearchTerm(String query) {
     switch (query) {
@@ -90,14 +69,14 @@ class _HomePageState extends State<HomePage> {
         _videos = results;
         _loading = false;
         if (results.isEmpty) {
-          _error = 'لم تعثر محركات الفيديو المتاحة (NASA وInternet Archive وWikimedia Commons) على فيديو قابل للتشغيل لهذا البحث. جرّب صياغة أخرى أو كلمات إنجليزية.';
+          _error = 'لم تُرجع مصادر الفيديو نتائج. يشمل البحث YouTube وNASA وInternet Archive وWikimedia Commons. إذا تكرر ذلك، فقد تكون مشكلة مفتاح YouTube API أو صلاحياته أو حصة الاستخدام؛ جرّب إعادة المحاولة.';
         }
       });
-    } catch (_) {
+    } catch (error) {
       if (!mounted || requestId != _searchRequestId) return;
       setState(() {
         _loading = false;
-        _error = 'تعذّر إكمال البحث في مصادر الفيديو. تحقق من اتصال الإنترنت ثم أعد المحاولة.';
+        _error = error.toString();
       });
     }
   }
@@ -130,31 +109,8 @@ class _HomePageState extends State<HomePage> {
 
   Widget _discover() => ListView(padding: const EdgeInsets.all(16), children: [
     const Text('اكتشف الفيديوهات', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: navy)),
-    const SizedBox(height: 14), _dailyTrends(),
-    const SizedBox(height: 16), _searchBox(), const SizedBox(height: 16), _videoResults(),
+    const SizedBox(height: 14), _searchBox(), const SizedBox(height: 16), _videoResults(),
   ]);
-
-  Widget _dailyTrends() {
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(children: [
-        const Icon(Icons.trending_up, color: teal),
-        const SizedBox(width: 8),
-        const Expanded(child: Text('الترندات الإسلامية والعربية اليومية', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: navy))),
-        IconButton(onPressed: _loadTrends, tooltip: 'تحديث الترندات', icon: const Icon(Icons.refresh)),
-      ]),
-      const Text('موضوعات رائجة من الدول العربية، تقتصر على القرآن والسنة والسيرة والعبادات والمناسبات الإسلامية.', style: TextStyle(fontSize: 12, color: Colors.black54)),
-      const SizedBox(height: 10),
-      if (_trendsLoading) const LinearProgressIndicator(),
-      if (_trendsError != null && !_trendsLoading)
-        Card(child: Padding(padding: const EdgeInsets.all(12), child: Text(_trendsError!, textAlign: TextAlign.center))),
-      if (_trends.isNotEmpty)
-        Wrap(spacing: 8, runSpacing: 8, children: _trends.map((trend) => ActionChip(
-          avatar: const Icon(Icons.local_fire_department, color: gold, size: 18),
-          label: Text('${trend.title} · ${trend.region}', maxLines: 1, overflow: TextOverflow.ellipsis),
-          onPressed: () => _openTrend(trend),
-        )).toList()),
-    ]);
-  }
 
   Widget _searchBox() => TextField(controller: _searchController, textInputAction: TextInputAction.search, onSubmitted: _search, decoration: InputDecoration(
     hintText: 'ابحث عن موضوع أو فيديو علمي...', prefixIcon: const Icon(Icons.search),
