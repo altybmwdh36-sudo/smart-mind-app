@@ -15,6 +15,7 @@ class _AccountScreenState extends State<AccountScreen> {
   String? _message;
   int? _subscriberCount;
   String _role = 'member';
+  String _subscriptionStatus = 'active';
   String? _savedName;
 
   SupabaseClient get _client => Supabase.instance.client;
@@ -40,7 +41,7 @@ class _AccountScreenState extends State<AccountScreen> {
       Map<String, dynamic>? profile;
       if (_user != null) {
         profile = await _client.from('profiles')
-            .select('username,role')
+            .select('username,role,subscription_status')
             .eq('id', _user!.id)
             .maybeSingle();
       }
@@ -48,6 +49,8 @@ class _AccountScreenState extends State<AccountScreen> {
       setState(() {
         _savedName = profile?['username']?.toString();
         _role = (profile?['role'] ?? 'member').toString();
+        _subscriptionStatus =
+            (profile?['subscription_status'] ?? 'active').toString();
         _subscriberCount = (count as num).toInt();
         if ((_savedName ?? '').isNotEmpty) _name.text = _savedName!;
       });
@@ -73,17 +76,15 @@ class _AccountScreenState extends State<AccountScreen> {
     }
     setState(() { _saving = true; _message = null; });
     try {
-      if (_user == null) {
-        await _client.auth.signInAnonymously();
-      }
+      if (_user == null) await _client.auth.signInAnonymously();
       final user = _client.auth.currentUser;
       if (user == null) throw const AuthException('تعذر إنشاء جلسة المستخدم.');
-      await _client.from('profiles').update({
-        'username': username,
-      }).eq('id', user.id);
+      await _client.from('profiles')
+          .update({'username': username}).eq('id', user.id);
       if (!mounted) return;
       setState(() {
         _savedName = username;
+        _subscriptionStatus = 'active';
         _message = 'تم الاشتراك والدخول المجاني بنجاح.';
       });
       await _loadAccount();
@@ -116,6 +117,62 @@ class _AccountScreenState extends State<AccountScreen> {
       }
     }
   }
+
+  Future<void> _setSubscriptionStatus(String userId, String status) async {
+    try {
+      await _client.rpc('set_smart_mind_subscription_status', params: {
+        'p_user_id': userId,
+        'p_status': status,
+      });
+      if (!mounted) return;
+      setState(() => _message = status == 'active'
+          ? 'تم تفعيل الاشتراك.'
+          : 'تم إيقاف الاشتراك.');
+    } catch (_) {
+      if (mounted) {
+        setState(() => _message = 'تعذر تعديل الاشتراك. تأكد من صلاحيات المدير.');
+      }
+    }
+  }
+
+  Widget _adminSubscribers() => FutureBuilder<List<Map<String, dynamic>>>(
+    future: _client.from('profiles')
+        .select('id,username,subscription_status,created_at')
+        .eq('role', 'member')
+        .order('created_at', ascending: false),
+    builder: (context, snapshot) {
+      if (snapshot.connectionState == ConnectionState.waiting) {
+        return const Center(child: CircularProgressIndicator());
+      }
+      if (snapshot.hasError) return const Text('تعذر تحميل قائمة المشتركين.');
+      final rows = snapshot.data ?? [];
+      if (rows.isEmpty) return const Text('لا يوجد مشتركون مسجلون بعد.');
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 12),
+            child: Text('إدارة الاشتراكات',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+          ),
+          ...rows.map((row) {
+            final active = row['subscription_status'] == 'active';
+            return Card(
+              child: ListTile(
+                title: Text((row['username'] ?? 'مشترك جديد').toString()),
+                subtitle: Text(active ? 'اشتراك مجاني نشط' : 'الاشتراك موقوف'),
+                trailing: TextButton(
+                  onPressed: () => _setSubscriptionStatus(
+                    row['id'].toString(), active ? 'inactive' : 'active'),
+                  child: Text(active ? 'إيقاف' : 'تفعيل'),
+                ),
+              ),
+            );
+          }),
+        ],
+      );
+    },
+  );
 
   Widget _adminQueue() => FutureBuilder<List<Map<String, dynamic>>>(
     future: _client.from('video_submissions')
@@ -192,7 +249,7 @@ class _AccountScreenState extends State<AccountScreen> {
         Card(
           child: ListTile(
             leading: const Icon(Icons.people_alt_outlined),
-            title: const Text('عدد المشتركين'),
+            title: const Text('عدد المشتركين النشطين'),
             trailing: Row(mainAxisSize: MainAxisSize.min, children: [
               Text(_subscriberCount?.toString() ?? '—',
                   style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
@@ -234,7 +291,9 @@ class _AccountScreenState extends State<AccountScreen> {
             child: ListTile(
               leading: const Icon(Icons.account_circle_outlined),
               title: Text(_savedName!),
-              subtitle: const Text('العضوية المجانية نشطة'),
+              subtitle: Text(_subscriptionStatus == 'active'
+                  ? 'العضوية المجانية نشطة'
+                  : 'الاشتراك موقوف حالياً'),
             ),
           ),
           if (_role == 'admin') ...[
@@ -242,9 +301,10 @@ class _AccountScreenState extends State<AccountScreen> {
               child: ListTile(
                 leading: Icon(Icons.admin_panel_settings),
                 title: Text('لوحة تحكم المدير'),
-                subtitle: Text('إدارة طلبات النشر ومراجعتها قبل ظهورها للمشتركين.'),
+                subtitle: Text('إدارة المشتركين ومراجعة طلبات النشر.'),
               ),
             ),
+            _adminSubscribers(),
             _adminQueue(),
           ],
         ],
