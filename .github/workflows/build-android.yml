@@ -26,13 +26,6 @@ jobs:
           fi
           echo "YouTube API secret is configured."
 
-      - name: Verify Supabase configuration
-        run: |
-          if [ -z "$SUPABASE_ANON_KEY" ]; then
-            echo "SUPABASE_ANON_KEY secret is missing. Add the Supabase publishable/anon key in GitHub Actions secrets."
-            exit 1
-          fi
-          echo "Supabase configuration is available."
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
@@ -48,6 +41,13 @@ jobs:
         run: flutter analyze --no-pub --no-fatal-infos
       - name: Run unit tests
         run: flutter test --no-pub
+      - name: Verify Supabase configuration
+        run: |
+          if [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "SUPABASE_ANON_KEY secret is missing. Add the Supabase publishable/anon key in GitHub Actions secrets."
+            exit 1
+          fi
+          echo "Supabase configuration is available."
       - name: Build release APK
         run: flutter build apk --release --dart-define=YOUTUBE_API_KEY="$YOUTUBE_API_KEY" --dart-define=SUPABASE_URL="$SUPABASE_URL" --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
       - name: Upload APK
