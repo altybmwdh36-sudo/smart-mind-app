@@ -41,8 +41,42 @@ class VideoService {
   late final VideoDiscoveryService _discovery;
   String? _lastSearchTerm;
 
+  static final _arabicText = RegExp(r'[\u0600-\u06FF]');
+  static const _priorityTerms = <String>[
+    'تعليم', 'تعلم', 'دراسة', 'طلاب', 'مدرسة', 'نجاح', 'تفوق',
+    'قرآن', 'إسلام', 'أخلاق', 'قيم', 'عفة', 'حشمة', 'حياء',
+    'تربية', 'تزكية', 'أسرة', 'أبناء', 'طفل', 'تواصل',
+    'شخصية', 'تطوير الذات', 'قيادة', 'مهارات الحياة', 'أهداف',
+    'مستقبل', 'علوم', 'فضاء', 'اختراعات',
+  ];
+
+  bool _isClearlyUnsuitable(SmartVideo video) {
+    final text = '${video.title} ${video.description}'.toLowerCase();
+    const blockedTerms = <String>[
+      'pornography', 'pornographic', 'xxx video', 'erotic video',
+      'explicit nudity', 'graphic gore', 'beheading video',
+      'إباحية صريحة', 'مواد إباحية', 'تعري فاضح', 'مشاهد جنسية صريحة',
+      'مشاهد دموية صادمة', 'قطع الرؤوس',
+    ];
+    return blockedTerms.any(text.contains);
+  }
+
+  int _recommendationScore(SmartVideo video) {
+    final titleHasArabic = _arabicText.hasMatch(video.title);
+    final descriptionHasArabic = _arabicText.hasMatch(video.description);
+    final text = '${video.title} ${video.description}'.toLowerCase();
+    var score = titleHasArabic ? 100 : 0;
+    if (descriptionHasArabic) score += 25;
+    for (final term in _priorityTerms) {
+      if (text.contains(term)) score += 3;
+    }
+    return score;
+  }
+
   Future<List<SmartVideo>> search(String query) async {
-    final term = query.trim().isEmpty ? 'science education' : query.trim();
+    final term = query.trim().isEmpty
+        ? 'التعليم والتحفيز الدراسي والنجاح'
+        : query.trim();
     _lastSearchTerm = term;
     final report = await _discovery.searchAll(term, limitPerEngine: 50);
     if (report.videos.isEmpty && report.engineErrors.isNotEmpty) {
@@ -93,7 +127,10 @@ class VideoService {
         // Public discovery remains available if the approved-submissions query is unavailable.
       }
     }
-    return List.unmodifiable(discovered);
+
+    final suitable = discovered.where((video) => !_isClearlyUnsuitable(video)).toList();
+    suitable.sort((a, b) => _recommendationScore(b).compareTo(_recommendationScore(a)));
+    return List.unmodifiable(suitable);
   }
 
   bool get hasMoreYouTube => _youtubeEngine?.hasMore ?? false;
@@ -102,7 +139,10 @@ class VideoService {
     final engine = _youtubeEngine;
     if (engine == null || !engine.hasMore || _lastSearchTerm == null) return const [];
     final page = await engine.loadMore(limit: 50);
-    return List.unmodifiable(page.map(_toSmartVideo));
+    final videos = page.map(_toSmartVideo)
+        .where((video) => !_isClearlyUnsuitable(video)).toList();
+    videos.sort((a, b) => _recommendationScore(b).compareTo(_recommendationScore(a)));
+    return List.unmodifiable(videos);
   }
 
   SmartVideo _toSmartVideo(VideoResult video) => SmartVideo(
