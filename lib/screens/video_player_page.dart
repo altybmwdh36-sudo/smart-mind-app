@@ -39,6 +39,8 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
           params: const YoutubePlayerParams(
             showControls: true, showFullscreenButton: true,
             interfaceLanguage: 'ar', strictRelatedVideos: true,
+            // Match the privacy-enhanced iframe host to avoid Android WebView origin errors.
+            origin: 'https://www.youtube-nocookie.com',
           ),
         );
         if (!mounted || token != _loadToken) { controller.close(); return; }
