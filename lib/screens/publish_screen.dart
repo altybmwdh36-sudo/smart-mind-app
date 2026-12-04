@@ -49,15 +49,19 @@ class _PublishScreenState extends State<PublishScreen> {
     setState(() { _saving = true; _message = null; });
     try {
       final profile = await client.from('profiles')
-          .select('username,subscription_status')
+          .select('username')
           .eq('id', user.id)
+          .maybeSingle();
+      final subscription = await client.from('subscriptions')
+          .select('status')
+          .eq('user_id', user.id)
           .maybeSingle();
       if (profile == null ||
           (profile['username'] ?? '').toString().trim().length < 2) {
         setState(() => _message = 'أكمل الاشتراك المجاني باسم المستخدم أولاً.');
         return;
       }
-      if (profile['subscription_status'] != 'active') {
+      if (subscription == null || subscription['status'] != 'active') {
         setState(() => _message = 'اشتراكك غير نشط حالياً. راجع إدارة التطبيق.');
         return;
       }
@@ -91,7 +95,7 @@ class _PublishScreenState extends State<PublishScreen> {
     if (!SmartMindBackend.initialized) {
       return ListView(
         padding: const EdgeInsets.all(20),
-        children: [Text('يلزم ربط Supabase وتطبيق ملف SQL قبل استقبال الفيديوهات.')],
+        children: const [Text('يلزم ربط Supabase وتطبيق ملف SQL قبل استقبال الفيديوهات.')],
       );
     }
     return ListView(
