@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../services/backend.dart';
 import 'admin_video_panel.dart';
+import 'channels_screen.dart';
+import 'settings_screen.dart';
 
 class AccountScreen extends StatefulWidget {
   const AccountScreen({super.key});
@@ -125,6 +127,28 @@ class _AccountScreenState extends State<AccountScreen> {
             leading: Icon(Icons.verified_user_outlined),
             title: Text('مالك التطبيق'),
             subtitle: Text('أبو الطيب معوضه'),
+          ),
+        ),
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.video_library_outlined),
+            title: const Text('إنشاء قناتي'),
+            subtitle: const Text('أنشئ قناة خاصة وانشر فيديوهاتك فيها. متاحة لكل مشترك نشط.'),
+            trailing: const Icon(Icons.chevron_left),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const ChannelsScreen()),
+            ),
+          ),
+        ),
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.settings_outlined),
+            title: const Text('الإعدادات'),
+            subtitle: const Text('المظهر ومعلومات التطبيق'),
+            trailing: const Icon(Icons.chevron_left),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const SettingsScreen()),
+            ),
           ),
         ),
         Card(
