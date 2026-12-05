@@ -65,9 +65,9 @@ class VideoService {
           final storagePath = (row['storage_path'] ?? '').toString();
           if (storagePath.isNotEmpty) {
             try {
-              url = await Supabase.instance.client.storage
+              url = Supabase.instance.client.storage
                   .from('member-videos')
-                  .createSignedUrl(storagePath, 3600);
+                  .getPublicUrl(storagePath);
             } catch (_) {
               continue;
             }
