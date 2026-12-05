@@ -88,6 +88,7 @@ class _ChannelsScreenState extends State<ChannelsScreen> {
       return;
     }
 
+    final creating = _channel == null;
     setState(() { _saving = true; _message = null; });
     try {
       final subscription = await _client.from('subscriptions')
@@ -116,7 +117,7 @@ class _ChannelsScreenState extends State<ChannelsScreen> {
       if (!mounted) return;
       setState(() {
         _channel = row;
-        _message = _channel == null ? 'تم إنشاء القناة.' : 'تم حفظ بيانات القناة.';
+        _message = creating ? 'تم إنشاء القناة.' : 'تم حفظ بيانات القناة.';
       });
     } on PostgrestException catch (error) {
       if (mounted) setState(() => _message = 'تعذر حفظ القناة: ${error.message}');
