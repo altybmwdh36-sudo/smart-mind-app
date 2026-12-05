@@ -3,6 +3,10 @@ import 'package:video_player/video_player.dart';
 import 'package:youtube_player_iframe/youtube_player_iframe.dart';
 import '../services/video_service.dart';
 
+const _screenNavy = Color(0xFF0B1426);
+const _pink = Color(0xFFE96AA8);
+const _turquoise = Color(0xFF35C9C5);
+
 class VideoPlayerPage extends StatefulWidget {
   const VideoPlayerPage({super.key, required this.videos, required this.initialIndex});
   final List<SmartVideo> videos;
@@ -97,17 +101,102 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
         child: Text(_error!, style: const TextStyle(color: Colors.white), textAlign: TextAlign.center),
       ));
     }
-    if (_loading) return const Center(child: CircularProgressIndicator(color: Colors.white));
+    if (_loading) {
+      return const Center(child: CircularProgressIndicator(color: _turquoise));
+    }
     if (_isYoutube && _youtubeController != null) {
       return YoutubePlayer(controller: _youtubeController!, aspectRatio: 16 / 9);
     }
     final controller = _fileController;
     if (controller == null || !controller.value.isInitialized) {
-      return const Center(child: CircularProgressIndicator(color: Colors.white));
+      return const Center(child: CircularProgressIndicator(color: _turquoise));
     }
     return AspectRatio(
       aspectRatio: controller.value.aspectRatio,
-      child: VideoPlayer(controller),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(10),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            VideoPlayer(controller),
+            ValueListenableBuilder<VideoPlayerValue>(
+              valueListenable: controller,
+              builder: (context, value, child) => AnimatedOpacity(
+                opacity: value.isPlaying ? 0 : 1,
+                duration: const Duration(milliseconds: 180),
+                child: IgnorePointer(
+                  ignoring: value.isPlaying,
+                  child: IconButton.filled(
+                    style: IconButton.styleFrom(
+                      backgroundColor: Colors.black.withValues(alpha: .58),
+                      foregroundColor: Colors.white,
+                      iconSize: 42,
+                    ),
+                    onPressed: controller.play,
+                    icon: const Icon(Icons.play_arrow_rounded),
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              left: 10,
+              right: 10,
+              bottom: 8,
+              child: VideoProgressIndicator(
+                controller,
+                allowScrubbing: true,
+                colors: const VideoProgressColors(
+                  playedColor: _turquoise,
+                  bufferedColor: Colors.white38,
+                  backgroundColor: Colors.white24,
+                ),
+              ),
+            ),
+            Positioned(
+              right: 8,
+              bottom: 18,
+              child: ValueListenableBuilder<VideoPlayerValue>(
+                valueListenable: controller,
+                builder: (context, value, child) => IconButton(
+                  tooltip: value.isPlaying ? 'إيقاف مؤقت' : 'تشغيل',
+                  onPressed: () => value.isPlaying ? controller.pause() : controller.play(),
+                  color: Colors.white,
+                  icon: Icon(value.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _framedPlayer() {
+    return LayoutBuilder(
+      builder: (context, constraints) => Center(
+        child: Container(
+          constraints: BoxConstraints(
+            maxWidth: constraints.maxWidth,
+            maxHeight: constraints.maxHeight,
+          ),
+          padding: const EdgeInsets.all(1.4),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(13),
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [_pink, _turquoise],
+            ),
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(11),
+            child: ColoredBox(
+              color: Colors.black,
+              child: Center(child: _player()),
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -115,63 +204,89 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     final video = widget.videos[pageIndex];
     final isCurrent = pageIndex == _index;
     return Container(
-      color: Colors.black,
+      color: _screenNavy,
       child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 10, 14, 18),
-          child: Column(
-            children: [
-              Expanded(
-                child: Center(
-                  child: isCurrent
-                      ? _player()
-                      : const CircularProgressIndicator(color: Colors.white),
-                ),
-              ),
-              const SizedBox(height: 18),
-              Align(
-                alignment: Alignment.centerRight,
-                child: Text(
-                  video.title,
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.bold),
-                  textDirection: TextDirection.rtl,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Align(
-                alignment: Alignment.centerRight,
-                child: Text(
-                  '${video.sourceName} • ${pageIndex + 1} من ${widget.videos.length}',
-                  style: const TextStyle(color: Colors.white70, fontSize: 13),
-                  textDirection: TextDirection.rtl,
-                ),
-              ),
-              if (video.description.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: Text(
-                    video.description,
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Colors.white70, fontSize: 12),
-                    textDirection: TextDirection.rtl,
-                  ),
-                ),
-              ],
-              const SizedBox(height: 12),
-              const Row(
-                mainAxisAlignment: MainAxisAlignment.center,
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 2, 8, 8),
+              child: Row(
                 children: [
-                  Icon(Icons.keyboard_arrow_up, color: Colors.white70),
-                  SizedBox(width: 4),
-                  Text('اسحب للأعلى أو للأسفل لتبديل الفيديو', style: TextStyle(color: Colors.white70, fontSize: 12)),
+                  IconButton(
+                    tooltip: 'رجوع',
+                    onPressed: () => Navigator.of(context).maybePop(),
+                    icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
+                  ),
+                  const Expanded(
+                    child: Text(
+                      'SMART MIND',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w800, letterSpacing: 1.1),
+                    ),
+                  ),
+                  SizedBox(
+                    width: 44,
+                    child: Center(
+                      child: Text(
+                        '${pageIndex + 1}/${widget.videos.length}',
+                        style: const TextStyle(color: Colors.white70, fontSize: 11),
+                      ),
+                    ),
+                  ),
                 ],
               ),
-            ],
-          ),
+            ),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
+                child: isCurrent
+                    ? _framedPlayer()
+                    : const Center(child: CircularProgressIndicator(color: _turquoise)),
+              ),
+            ),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0x000B1426), Color(0xFF101D32)],
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    video.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.right,
+                    style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold, height: 1.35),
+                    textDirection: TextDirection.rtl,
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    '${video.sourceName}  •  اسحب للتنقل بين الفيديوهات',
+                    style: const TextStyle(color: Colors.white70, fontSize: 11),
+                    textDirection: TextDirection.rtl,
+                  ),
+                  if (video.description.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      video.description,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.right,
+                      style: const TextStyle(color: Color(0xFFD5DCE8), fontSize: 12, height: 1.35),
+                      textDirection: TextDirection.rtl,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -179,12 +294,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: Colors.black,
-    appBar: AppBar(
-      backgroundColor: Colors.black,
-      foregroundColor: Colors.white,
-      title: const Text('شاهد الفيديوهات'),
-    ),
+    backgroundColor: _screenNavy,
     body: PageView.builder(
       controller: _pageController,
       scrollDirection: Axis.vertical,
