@@ -53,6 +53,31 @@ jobs:
           cache: true
       - name: Generate Android platform files
         run: flutter create --platforms=android --project-name=smart_mind_app --org=com.smartmind .
+      - name: Set Android compile SDK to 36 for video picker dependencies
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          candidates = [Path("android/app/build.gradle"), Path("android/app/build.gradle.kts")]
+          app_gradle = next((p for p in candidates if p.exists()), None)
+          if app_gradle is None:
+              raise SystemExit("Android app Gradle file was not generated.")
+          source = app_gradle.read_text()
+          replacements = [
+              ("compileSdk = flutter.compileSdkVersion", "compileSdk = 36"),
+              ("compileSdkVersion flutter.compileSdkVersion", "compileSdkVersion 36"),
+          ]
+          updated = source
+          for old, new in replacements:
+              updated = updated.replace(old, new)
+          if updated == source:
+              import re
+              updated, count = re.subn(r"compileSdk(?:Version)?\\s*(?:=\\s*)?\\d+", "compileSdk = 36", source, count=1)
+              if count == 0:
+                  raise SystemExit("Could not locate compileSdk setting in generated Gradle file.")
+          app_gradle.write_text(updated)
+          print(f"Configured compile SDK 36 in {app_gradle}")
+          PY
       - name: Enable Android internet and microphone permissions
         run: sed -i '/<manifest/a\    <uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />' android/app/src/main/AndroidManifest.xml
       - name: Install dependencies
