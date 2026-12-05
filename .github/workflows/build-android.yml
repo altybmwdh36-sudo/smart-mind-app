@@ -76,7 +76,28 @@ jobs:
               if count == 0:
                   raise SystemExit("Could not locate compileSdk setting in generated Gradle file.")
           app_gradle.write_text(updated)
-          print(f"Configured compile SDK 36 in {app_gradle}")
+          print(f"Configured app compile SDK 36 in {app_gradle}")
+
+          # Android plugins are separate Gradle subprojects. Raise their compile SDK too,
+          # otherwise file_picker can remain on Flutter's default API 34.
+          root_gradle = Path("android/build.gradle")
+          if not root_gradle.exists():
+              raise SystemExit("Android root Gradle file was not generated.")
+          root_source = root_gradle.read_text()
+          override = """
+          // Keep Android plugins aligned with the app compile SDK.
+          subprojects {
+              afterEvaluate { project ->
+                  def androidExtension = project.extensions.findByName("android")
+                  if (androidExtension != null) {
+                      androidExtension.compileSdkVersion(36)
+                  }
+              }
+          }
+          """
+          if "androidExtension.compileSdkVersion(36)" not in root_source:
+              root_gradle.write_text(root_source + "\\n" + override + "\\n")
+          print("Configured Android subprojects to compile against API 36")
           PY
       - name: Enable Android internet and microphone permissions
         run: sed -i '/<manifest/a\    <uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />' android/app/src/main/AndroidManifest.xml
