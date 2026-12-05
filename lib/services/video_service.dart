@@ -90,13 +90,23 @@ class VideoService {
       try {
         final rows = await Supabase.instance.client
             .from('video_submissions')
-            .select('id,title,video_url,description')
+            .select('id,title,video_url,storage_path,description')
             .eq('status', 'approved')
             .order('created_at', ascending: false)
             .limit(50);
         final known = discovered.map((video) => video.id).toSet();
         for (final row in rows) {
-          final url = (row['video_url'] ?? '').toString();
+          var url = (row['video_url'] ?? '').toString();
+          final storagePath = (row['storage_path'] ?? '').toString();
+          if (storagePath.isNotEmpty) {
+            try {
+              url = await Supabase.instance.client.storage
+                  .from('member-videos')
+                  .createSignedUrl(storagePath, 3600);
+            } catch (_) {
+              continue;
+            }
+          }
           final uri = Uri.tryParse(url);
           if (uri == null || !{'http', 'https'}.contains(uri.scheme) || uri.host.isEmpty) continue;
           final host = uri.host.toLowerCase();
