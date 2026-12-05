@@ -34,10 +34,18 @@ jobs:
           HTTP_CODE="$(curl --silent --show-error --get --output /tmp/youtube-api-check.json --write-out '%{http_code}' 'https://youtube.googleapis.com/youtube/v3/search' --data-urlencode "part=snippet" --data-urlencode "type=video" --data-urlencode "maxResults=1" --data-urlencode "q=تعليم" --data-urlencode "safeSearch=strict" --data-urlencode "key=$KEY_CLEAN")"
           if [ "$HTTP_CODE" != "200" ]; then
             REASON="$(python3 -c 'import json; d=json.load(open("/tmp/youtube-api-check.json")); e=d.get("error",{}); print(e.get("errors",[{}])[0].get("reason", e.get("status","unknown")))' 2>/dev/null || echo unknown)"
-            echo "YouTube Data API v3 rejected the configured key (HTTP $HTTP_CODE; reason: $REASON). The key value was not printed."
-            exit 1
+            case "$REASON" in
+              rateLimitExceeded|userRateLimitExceeded|quotaExceeded|dailyLimitExceeded)
+                echo "::warning::YouTube key was reached but its request quota/rate limit is currently exhausted (HTTP $HTTP_CODE; reason: $REASON). Continue building; this is not proof of an invalid key."
+                ;;
+              *)
+                echo "YouTube Data API v3 rejected the configured key (HTTP $HTTP_CODE; reason: $REASON). The key value was not printed."
+                exit 1
+                ;;
+            esac
+          else
+            echo "YouTube Data API v3 accepted the configured key."
           fi
-          echo "YouTube Data API v3 accepted the configured key."
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
