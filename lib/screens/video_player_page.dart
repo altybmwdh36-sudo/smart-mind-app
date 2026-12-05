@@ -112,13 +112,26 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
               : 16 / 9;
           return SizedBox.expand(
             child: ClipRect(
-               return ClipRect(
+              child: YoutubePlayer(
+                controller: _youtubeController!,
+                aspectRatio: ratio,
+              ),
+            ),
+          );
+        },
+      );
+    }
+    final controller = _fileController;
+    if (controller == null || !controller.value.isInitialized) {
+      return const Center(child: CircularProgressIndicator(color: _turquoise));
+    }
+    return ClipRect(
       child: Stack(
         fit: StackFit.expand,
         alignment: Alignment.center,
         children: [
           // Cover the full frame while preserving the source aspect ratio.
-          // Only excess side edges are cropped; letterbox bars are removed.
+          // Only excess edges are cropped, removing letterbox bars.
           FittedBox(
             fit: BoxFit.cover,
             clipBehavior: Clip.hardEdge,
@@ -175,16 +188,6 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
             ),
           ),
         ],
-      ),
-    );   tooltip: value.isPlaying ? 'إيقاف مؤقت' : 'تشغيل',
-                  onPressed: () => value.isPlaying ? controller.pause() : controller.play(),
-                  color: Colors.white,
-                  icon: Icon(value.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded),
-                ),
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }
