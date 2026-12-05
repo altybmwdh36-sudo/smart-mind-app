@@ -80,12 +80,26 @@ jobs:
 
           # Android plugins are separate Gradle subprojects. Raise their compile SDK too,
           # otherwise file_picker can remain on Flutter's default API 34.
-          root_gradle = Path("android/build.gradle")
-          if not root_gradle.exists():
+          root_candidates = [Path("android/build.gradle"), Path("android/build.gradle.kts")]
+          root_gradle = next((p for p in root_candidates if p.exists()), None)
+          if root_gradle is None:
               raise SystemExit("Android root Gradle file was not generated.")
-          root_source = root_gradle.read_text()
-          override = """
-          // Keep Android plugins aligned with the app compile SDK.
+          if root_gradle.suffix == ".kts":
+              override = """
+          // Keep Android plugin subprojects aligned with the app compile SDK.
+          subprojects {
+              afterEvaluate {
+                  extensions.findByName("android")?.let { androidExtension ->
+                      androidExtension.javaClass.methods
+                          .firstOrNull { it.name == "setCompileSdkVersion" && it.parameterCount == 1 }
+                          ?.invoke(androidExtension, 36)
+                  }
+              }
+          }
+          """
+          else:
+              override = """
+          // Keep Android plugin subprojects aligned with the app compile SDK.
           subprojects {
               afterEvaluate { project ->
                   def androidExtension = project.extensions.findByName("android")
@@ -95,9 +109,9 @@ jobs:
               }
           }
           """
-          if "androidExtension.compileSdkVersion(36)" not in root_source:
-              root_gradle.write_text(root_source + "\\n" + override + "\\n")
-          print("Configured Android subprojects to compile against API 36")
+          if "setCompileSdkVersion" not in root_gradle.read_text() and "androidExtension.compileSdkVersion(36)" not in root_gradle.read_text():
+              root_gradle.write_text(root_gradle.read_text() + "\\n" + override + "\\n")
+          print(f"Configured Android subprojects to compile against API 36 in {root_gradle}")
           PY
       - name: Enable Android internet and microphone permissions
         run: sed -i '/<manifest/a\    <uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />' android/app/src/main/AndroidManifest.xml
