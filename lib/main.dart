@@ -37,6 +37,7 @@ class _HomePageState extends State<HomePage> {
   bool _loading = false;
   String? _error;
   int _tab = 0;
+  final GlobalKey<PublishScreenState> _publishKey = GlobalKey<PublishScreenState>();
   int _searchRequestId = 0;
   final _categories = const [('العلوم والفضاء', Icons.rocket_launch_rounded), ('التعليم والدروس', Icons.school_rounded), ('الرياضيات', Icons.calculate_rounded), ('الاختراعات', Icons.lightbulb_rounded), ('التحفيز والنجاح', Icons.emoji_events_rounded), ('تنظيم الوقت', Icons.schedule_rounded)];
 
@@ -78,8 +79,8 @@ class _HomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context) => Directionality(textDirection: TextDirection.rtl, child: Scaffold(
     appBar: AppBar(title: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('الذكاء العقلي', style: TextStyle(fontWeight: FontWeight.w800)), Text('SMART MIND', style: TextStyle(fontSize: 10, letterSpacing: 2, color: gold))])),
-    body: IndexedStack(index: _tab, children: [_home(), _discover(), const PublishScreen(), _simple(Icons.bookmark_border, 'المحفوظات', 'ميزة حفظ الفيديوهات ستضاف لاحقاً.'), const AccountScreen()]),
-    bottomNavigationBar: NavigationBar(selectedIndex: _tab, onDestinationSelected: (v) => setState(() => _tab = v), destinations: const [
+    body: IndexedStack(index: _tab, children: [_home(), _discover(), PublishScreen(key: _publishKey), _simple(Icons.bookmark_border, 'المحفوظات', 'ميزة حفظ الفيديوهات ستضاف لاحقاً.'), const AccountScreen()]),
+    bottomNavigationBar: NavigationBar(selectedIndex: _tab, onDestinationSelected: (v) { setState(() => _tab = v); if (v == 2) _publishKey.currentState?.openGallery(); }, destinations: const [
       NavigationDestination(icon: Icon(Icons.home_rounded), label: 'الرئيسية'),
       NavigationDestination(icon: Icon(Icons.explore_outlined), label: 'اكتشف'),
       NavigationDestination(icon: Icon(Icons.add_circle_outline), label: 'نشر'),
