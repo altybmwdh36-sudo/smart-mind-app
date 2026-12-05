@@ -2,7 +2,7 @@ name: Build SMART MIND Android APK
 
 on:
   push:
-    branches: [main, feature/independent-video-engines, integration/video-engines-on-current-main, feature/youtube-api-integration]
+    branches: [main, feature/independent-video-engines, integration/video-engines-on-current-main, feature/youtube-api-integration, feature/smart-mind-icon-and-splash]
   workflow_dispatch:
 
 permissions:
@@ -32,9 +32,13 @@ jobs:
       - name: Generate Android platform files
         run: flutter create --platforms=android --project-name=smart_mind_app --org=com.smartmind .
       - name: Enable Android internet access
-        run: sed -i '/<manifest/a\    <uses-permission android:name="android.permission.INTERNET" />' android/app/src/main/AndroidManifest.xml
+        run: sed -i '/<manifest/a\\    <uses-permission android:name="android.permission.INTERNET" />' android/app/src/main/AndroidManifest.xml
       - name: Install dependencies
         run: flutter pub get
+      - name: Generate app launcher icon
+        run: dart run flutter_launcher_icons
+      - name: Generate native splash screen
+        run: dart run flutter_native_splash:create
       - name: Analyze Dart code
         run: flutter analyze --no-pub --no-fatal-infos
       - name: Run unit tests
