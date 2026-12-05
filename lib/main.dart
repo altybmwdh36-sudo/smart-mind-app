@@ -9,7 +9,7 @@ import 'services/backend.dart';
 import 'services/video_service.dart';
 
 Future<void> main() async { WidgetsFlutterBinding.ensureInitialized(); await SmartMindBackend.initialize(); runApp(const SmartMindApp()); }
-const navy = Color(0xFF24113F), teal = Color(0xFF51258A), gold = Color(0xFFFFD36A), page = Color(0xFFF8F5FC), violet = Color(0xFF8152C7);
+const navy = Color(0xFF0B1426), teal = Color(0xFF25BFC0), gold = Color(0xFF35C9C5), page = Color(0xFFF5F7FB), violet = Color(0xFFE96AA8);
 
 class SmartMindApp extends StatelessWidget {
   const SmartMindApp({super.key});
@@ -173,7 +173,7 @@ class _HomePageState extends State<HomePage> {
     ),
     bottomNavigationBar: NavigationBar(selectedIndex: _tab, onDestinationSelected: (v) => setState(() => _tab = v), destinations: const [
       NavigationDestination(icon: Icon(Icons.home_rounded), label: 'الرئيسية'),
-      NavigationDestination(icon: Icon(Icons.grid_view_rounded), label: 'المزيد'),
+      NavigationDestination(icon: Icon(Icons.grid_view_rounded), label: 'اكتشف'),
       NavigationDestination(icon: Icon(Icons.add_circle_outline), label: 'نشر'),
       NavigationDestination(icon: Icon(Icons.bookmark_border), label: 'المحفوظات'),
       NavigationDestination(icon: Icon(Icons.person_outline), label: 'حسابي'),
