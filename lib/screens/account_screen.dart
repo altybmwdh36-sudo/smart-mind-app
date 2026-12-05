@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../services/backend.dart';
+import 'admin_video_panel.dart';
 
 class AccountScreen extends StatefulWidget {
   const AccountScreen({super.key});
@@ -143,6 +144,8 @@ class _AccountScreenState extends State<AccountScreen> {
             ),
           ),
           _adminSubscribers(),
+          const SizedBox(height: 18),
+          const AdminVideoPanel(),
         ],
         if (_message != null)
           Padding(
