@@ -113,7 +113,7 @@ class _HomePageState extends State<HomePage> {
         }
         return false;
       },
-      child: IndexedStack(index: _tab, children: [_home(), _discover(), _simple(Icons.add_circle_outline, 'نشر فيديو', 'سيُضاف النشر بعد تجهيز المراجعة والإشراف.'), _simple(Icons.bookmark_border, 'المحفوظات', 'ميزة حفظ الفيديوهات ستضاف لاحقاً.'), _simple(Icons.person_outline, 'حسابي', 'إعدادات الحساب ستضاف لاحقاً.')]),
+      child: IndexedStack(index: _tab, children: [_home(), _discover(), _simple(Icons.add_circle_outline, 'نشر فيديو', 'سيُضاف النشر بعد تجهيز المراجعة والإشراف.'), _simple(Icons.bookmark_border, 'المحفوظات', 'ميزة حفظ الفيديوهات ستضاف لاحقاً.'), _accountPage()]),
     ),
     bottomNavigationBar: NavigationBar(selectedIndex: _tab, onDestinationSelected: (v) => setState(() => _tab = v), destinations: const [
       NavigationDestination(icon: Icon(Icons.home_rounded), label: 'الرئيسية'),
@@ -173,4 +173,43 @@ class _HomePageState extends State<HomePage> {
     Text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: navy)),
     const SizedBox(height: 8), Text(subtitle, textAlign: TextAlign.center, style: const TextStyle(color: Colors.black54)),
   ])));
+
+  Widget _accountPage() => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: const [
+              Icon(Icons.workspace_premium_rounded, color: gold, size: 48),
+              SizedBox(height: 14),
+              Text(
+                'مالك ومطوّر التطبيق',
+                style: TextStyle(fontSize: 16, color: Colors.black54),
+              ),
+              SizedBox(height: 8),
+              Text(
+                'أبو الطيب معوضه',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 23,
+                  fontWeight: FontWeight.bold,
+                  color: navy,
+                ),
+              ),
+              SizedBox(height: 16),
+              Text(
+                'SMART MIND © جميع الحقوق محفوظة',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 12, color: Colors.black45),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+
 }
