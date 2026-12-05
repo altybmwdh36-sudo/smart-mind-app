@@ -120,6 +120,13 @@ class _AccountScreenState extends State<AccountScreen> {
         const Text('حسابي',
             style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
         const SizedBox(height: 12),
+        const Card(
+          child: ListTile(
+            leading: Icon(Icons.verified_user_outlined),
+            title: Text('مالك التطبيق'),
+            subtitle: Text('أبو الطيب معوضه'),
+          ),
+        ),
         Card(
           child: ListTile(
             leading: const Icon(Icons.people_alt_outlined),
