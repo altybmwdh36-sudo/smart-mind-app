@@ -105,60 +105,78 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
       return const Center(child: CircularProgressIndicator(color: _turquoise));
     }
     if (_isYoutube && _youtubeController != null) {
-      return YoutubePlayer(controller: _youtubeController!, aspectRatio: 16 / 9);
-    }
-    final controller = _fileController;
-    if (controller == null || !controller.value.isInitialized) {
-      return const Center(child: CircularProgressIndicator(color: _turquoise));
-    }
-    return AspectRatio(
-      aspectRatio: controller.value.aspectRatio,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(10),
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            VideoPlayer(controller),
-            ValueListenableBuilder<VideoPlayerValue>(
-              valueListenable: controller,
-              builder: (context, value, child) => AnimatedOpacity(
-                opacity: value.isPlaying ? 0 : 1,
-                duration: const Duration(milliseconds: 180),
-                child: IgnorePointer(
-                  ignoring: value.isPlaying,
-                  child: IconButton.filled(
-                    style: IconButton.styleFrom(
-                      backgroundColor: Colors.black.withValues(alpha: .58),
-                      foregroundColor: Colors.white,
-                      iconSize: 42,
-                    ),
-                    onPressed: controller.play,
-                    icon: const Icon(Icons.play_arrow_rounded),
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          final ratio = constraints.maxHeight > 0
+              ? constraints.maxWidth / constraints.maxHeight
+              : 16 / 9;
+          return SizedBox.expand(
+            child: ClipRect(
+               return ClipRect(
+      child: Stack(
+        fit: StackFit.expand,
+        alignment: Alignment.center,
+        children: [
+          // Cover the full frame while preserving the source aspect ratio.
+          // Only excess side edges are cropped; letterbox bars are removed.
+          FittedBox(
+            fit: BoxFit.cover,
+            clipBehavior: Clip.hardEdge,
+            child: SizedBox(
+              width: controller.value.size.width,
+              height: controller.value.size.height,
+              child: VideoPlayer(controller),
+            ),
+          ),
+          ValueListenableBuilder<VideoPlayerValue>(
+            valueListenable: controller,
+            builder: (context, value, child) => AnimatedOpacity(
+              opacity: value.isPlaying ? 0 : 1,
+              duration: const Duration(milliseconds: 180),
+              child: IgnorePointer(
+                ignoring: value.isPlaying,
+                child: IconButton.filled(
+                  style: IconButton.styleFrom(
+                    backgroundColor: Colors.black.withValues(alpha: .58),
+                    foregroundColor: Colors.white,
+                    iconSize: 42,
                   ),
+                  onPressed: controller.play,
+                  icon: const Icon(Icons.play_arrow_rounded),
                 ),
               ),
             ),
-            Positioned(
-              left: 10,
-              right: 10,
-              bottom: 8,
-              child: VideoProgressIndicator(
-                controller,
-                allowScrubbing: true,
-                colors: const VideoProgressColors(
-                  playedColor: _turquoise,
-                  bufferedColor: Colors.white38,
-                  backgroundColor: Colors.white24,
-                ),
+          ),
+          Positioned(
+            left: 10,
+            right: 10,
+            bottom: 8,
+            child: VideoProgressIndicator(
+              controller,
+              allowScrubbing: true,
+              colors: const VideoProgressColors(
+                playedColor: _turquoise,
+                bufferedColor: Colors.white38,
+                backgroundColor: Colors.white24,
               ),
             ),
-            Positioned(
-              right: 8,
-              bottom: 18,
-              child: ValueListenableBuilder<VideoPlayerValue>(
-                valueListenable: controller,
-                builder: (context, value, child) => IconButton(
-                  tooltip: value.isPlaying ? 'إيقاف مؤقت' : 'تشغيل',
+          ),
+          Positioned(
+            right: 8,
+            bottom: 18,
+            child: ValueListenableBuilder<VideoPlayerValue>(
+              valueListenable: controller,
+              builder: (context, value, child) => IconButton(
+                tooltip: value.isPlaying ? 'إيقاف مؤقت' : 'تشغيل',
+                onPressed: () => value.isPlaying ? controller.pause() : controller.play(),
+                color: Colors.white,
+                icon: Icon(value.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );   tooltip: value.isPlaying ? 'إيقاف مؤقت' : 'تشغيل',
                   onPressed: () => value.isPlaying ? controller.pause() : controller.play(),
                   color: Colors.white,
                   icon: Icon(value.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded),
@@ -173,12 +191,10 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
 
   Widget _framedPlayer() {
     return LayoutBuilder(
-      builder: (context, constraints) => Center(
+      builder: (context, constraints) => SizedBox(
+        width: constraints.maxWidth,
+        height: constraints.maxHeight,
         child: Container(
-          constraints: BoxConstraints(
-            maxWidth: constraints.maxWidth,
-            maxHeight: constraints.maxHeight,
-          ),
           padding: const EdgeInsets.all(1.4),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(13),
@@ -192,7 +208,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
             borderRadius: BorderRadius.circular(11),
             child: ColoredBox(
               color: Colors.black,
-              child: Center(child: _player()),
+              child: _player(),
             ),
           ),
         ),
