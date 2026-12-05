@@ -65,8 +65,13 @@ class _PublishScreenState extends State<PublishScreen> {
         setState(() => _message = 'اشتراكك غير نشط حالياً. راجع إدارة التطبيق.');
         return;
       }
+      final channel = await client.from('channels')
+          .select('id')
+          .eq('owner_id', user.id)
+          .maybeSingle();
       await client.from('video_submissions').insert({
         'user_id': user.id,
+        'channel_id': channel?['id'],
         'title': title,
         'video_url': videoUrl,
         'description': _description.text.trim(),
