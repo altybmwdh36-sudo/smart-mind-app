@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -39,6 +40,8 @@ class _HomePageState extends State<HomePage> {
   String? _error;
   int _tab = 0;
   int _searchRequestId = 0;
+  final Random _recommendationRandom = Random();
+  String? _lastRecommendationTopic;
   final _categories = const [
     ('التعليم والتحفيز الدراسي والنجاح', Icons.school_rounded),
     ('حلقات الأطفال التعليمية', Icons.child_care_rounded),
@@ -60,7 +63,16 @@ class _HomePageState extends State<HomePage> {
   ];
 
   @override
-  void initState() { super.initState(); _search('التعليم والتحفيز الدراسي والنجاح'); }
+  void initState() { super.initState(); _refreshRecommendations(); }
+
+  Future<void> _refreshRecommendations() async {
+    final topics = _categories.map((category) => category.$1).toList()
+      ..remove(_lastRecommendationTopic)
+      ..shuffle(_recommendationRandom);
+    final topic = topics.isEmpty ? 'التعليم والتحفيز الدراسي والنجاح' : topics.first;
+    _lastRecommendationTopic = topic;
+    await _search(topic, updateSearchField: false);
+  }
   @override
   void dispose() { _speech.stop(); _searchController.dispose(); _videoService.dispose(); super.dispose(); }
 
@@ -114,10 +126,11 @@ class _HomePageState extends State<HomePage> {
     return query;
   }
 
-  Future<void> _search(String query) async {
+  Future<void> _search(String query, {bool updateSearchField = true}) async {
     final requestId = ++_searchRequestId;
     final rawTerm = query.trim().isEmpty ? 'التعليم والتحفيز الدراسي والنجاح' : query.trim();
     final term = _expandedSearchTerm(rawTerm);
+    if (updateSearchField) _searchController.text = rawTerm;
     setState(() { _loading = true; _error = null; });
     try {
       final results = await _videoService.search(term);
@@ -181,7 +194,7 @@ class _HomePageState extends State<HomePage> {
   ));
 
   Widget _home() => RefreshIndicator(
-    onRefresh: () => _search(_searchController.text.isEmpty ? 'التعليم والتحفيز الدراسي والنجاح' : _searchController.text),
+    onRefresh: () => _searchController.text.trim().isEmpty ? _refreshRecommendations() : _search(_searchController.text),
     child: ListView(padding: const EdgeInsets.fromLTRB(12, 9, 12, 12), children: [
       Container(
         padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 11),
