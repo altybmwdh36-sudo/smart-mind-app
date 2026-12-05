@@ -34,6 +34,7 @@ class _HomePageState extends State<HomePage> {
   bool _loadingMore = false;
   String? _error;
   int _tab = 0;
+  final GlobalKey<PublishScreenState> _publishKey = GlobalKey<PublishScreenState>();
   int _searchRequestId = 0;
   final _categories = const [
     ('التعليم والتحفيز الدراسي والنجاح', Icons.school_rounded),
@@ -117,9 +118,9 @@ class _HomePageState extends State<HomePage> {
         }
         return false;
       },
-      child: IndexedStack(index: _tab, children: [_home(), _discover(), const PublishScreen(), _simple(Icons.bookmark_border, 'المحفوظات', 'ميزة حفظ الفيديوهات ستضاف لاحقاً.'), const AccountScreen()]),
+      child: IndexedStack(index: _tab, children: [_home(), _discover(), PublishScreen(key: _publishKey), _simple(Icons.bookmark_border, 'المحفوظات', 'ميزة حفظ الفيديوهات ستضاف لاحقاً.'), const AccountScreen()]),
     ),
-    bottomNavigationBar: NavigationBar(selectedIndex: _tab, onDestinationSelected: (v) => setState(() => _tab = v), destinations: const [
+    bottomNavigationBar: NavigationBar(selectedIndex: _tab, onDestinationSelected: (v) { setState(() => _tab = v); if (v == 2) _publishKey.currentState?.openGallery(); }, destinations: const [
       NavigationDestination(icon: Icon(Icons.home_rounded), label: 'الرئيسية'),
       NavigationDestination(icon: Icon(Icons.explore_outlined), label: 'اكتشف'),
       NavigationDestination(icon: Icon(Icons.add_circle_outline), label: 'نشر'),
