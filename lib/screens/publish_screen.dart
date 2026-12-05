@@ -89,7 +89,7 @@ class PublishScreenState extends State<PublishScreen> {
       await client.from('video_submissions').insert({
         'user_id': user.id,
         'title': filename.trim().isEmpty ? 'فيديو منشور' : filename.trim(),
-        'video_url': null,
+        'video_url': client.storage.from('member-videos').getPublicUrl(uploadedPath),
         'storage_path': uploadedPath,
         'description': '',
         'status': 'approved',
