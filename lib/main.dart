@@ -200,24 +200,13 @@ class _HomePageState extends State<HomePage> {
 
   Widget _home() => RefreshIndicator(
     onRefresh: () => _searchController.text.trim().isEmpty ? _refreshRecommendations() : _search(_searchController.text),
-    child: ListView(padding: const EdgeInsets.fromLTRB(12, 9, 12, 12), children: [
-      Container(
-        padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 11),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(colors: [navy, teal, violet], begin: Alignment.topRight, end: Alignment.bottomLeft),
-          borderRadius: BorderRadius.circular(18),
-        ),
-        child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('شاهد، تعلّم، فكّر، وأبدع', style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold)),
-          SizedBox(height: 3),
-          Text('محتوى علمي ومعرفي من مصادر عامة', style: TextStyle(color: Colors.white70, fontSize: 11)),
-        ]),
-      ),
-      const SizedBox(height: 10),
-      _searchBox(),
-      const SizedBox(height: 11),
-      _videoResults(),
+    child: ListView(padding: const EdgeInsets.fromLTRB(12, 10, 12, 18), children: [
+      _heroBanner(),
       const SizedBox(height: 13),
+      _searchBox(),
+      const SizedBox(height: 15),
+      _videoResults(),
+      const SizedBox(height: 16),
       Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
         const Text('استكشف المجالات', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: navy)),
         TextButton(
@@ -239,6 +228,102 @@ class _HomePageState extends State<HomePage> {
         itemBuilder: (context, index) => _categoryCard(index),
       ),
     ]),
+  );
+
+  Widget _heroBanner() => Container(
+    padding: const EdgeInsets.fromLTRB(17, 17, 17, 16),
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(23),
+      gradient: const LinearGradient(
+        begin: Alignment.topRight,
+        end: Alignment.bottomLeft,
+        colors: [Color(0xFF180B4B), Color(0xFF34208A), Color(0xFF741B91)],
+      ),
+      boxShadow: [
+        BoxShadow(color: const Color(0xFF5225A5).withValues(alpha: .22),
+            blurRadius: 16, offset: const Offset(0, 7)),
+      ],
+      border: Border.all(color: const Color(0xFFB98BFF).withValues(alpha: .65), width: 1.2),
+    ),
+    child: Stack(
+      children: [
+        const Positioned(
+          left: 0, top: 2,
+          child: Icon(Icons.auto_awesome, color: Color(0xFFFFD66B), size: 22),
+        ),
+        const Positioned(
+          left: 8, bottom: 2,
+          child: Icon(Icons.rocket_launch_rounded, color: Color(0xFF8DEBFF), size: 34),
+        ),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('الذكاء العقلي', style: TextStyle(
+                        color: Color(0xFFFFD66B), fontSize: 23,
+                        fontWeight: FontWeight.w900,
+                      )),
+                      SizedBox(height: 3),
+                      Text('SMART MIND', style: TextStyle(
+                        color: Colors.white70, fontSize: 11,
+                        fontWeight: FontWeight.w800, letterSpacing: 1.7,
+                      )),
+                    ],
+                  ),
+                ),
+                Container(
+                  width: 66, height: 66,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Colors.white.withValues(alpha: .09),
+                    border: Border.all(color: const Color(0xFF7DEBFF), width: 1.4),
+                  ),
+                  child: const Icon(Icons.psychology_alt_rounded,
+                    color: Color(0xFFFFD66B), size: 43),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            const Text('شاهد، تعلّم، فكّر، وأبدع',
+              style: TextStyle(color: Colors.white, fontSize: 19,
+                fontWeight: FontWeight.w900, height: 1.35)),
+            const SizedBox(height: 5),
+            const Text('نبني العقل.. ونرتقي بالإنسان',
+              style: TextStyle(color: Color(0xFFE8DFFF), fontSize: 13,
+                fontWeight: FontWeight.w600)),
+            const SizedBox(height: 14),
+            Align(
+              alignment: Alignment.centerRight,
+              child: FilledButton.icon(
+                onPressed: () {
+                  if (_videos.isNotEmpty) {
+                    Navigator.of(context).push(MaterialPageRoute(
+                      builder: (_) => VideoPlayerPage(videos: _videos, initialIndex: 0),
+                    ));
+                  } else {
+                    _refreshRecommendations();
+                  }
+                },
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFFFFD45C),
+                  foregroundColor: const Color(0xFF24105E),
+                  padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 10),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+                ),
+                icon: const Icon(Icons.play_arrow_rounded, size: 21),
+                label: const Text('ابدأ الاستكشاف',
+                  style: TextStyle(fontWeight: FontWeight.w900)),
+              ),
+            ),
+          ],
+        ),
+      ],
+    ),
   );
 
   Widget _categoryCard(int index) {
