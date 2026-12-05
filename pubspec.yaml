@@ -17,6 +17,7 @@ dependencies:
   youtube_player_iframe: ^5.2.2
   supabase_flutter: ^2.13.0
   speech_to_text: ^7.0.0
+  file_picker: ^8.1.7
 
 dev_dependencies:
   flutter_test:
