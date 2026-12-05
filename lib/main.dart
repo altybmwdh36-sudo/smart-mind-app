@@ -7,6 +7,7 @@ import 'screens/account_screen.dart';
 import 'screens/publish_screen.dart';
 import 'screens/registration_gate.dart';
 import 'services/backend.dart';
+import 'services/app_settings.dart';
 import 'services/video_service.dart';
 
 Future<void> main() async { WidgetsFlutterBinding.ensureInitialized(); await SmartMindBackend.initialize(); runApp(const SmartMindApp()); }
@@ -15,13 +16,17 @@ const navy = Color(0xFF0B1426), teal = Color(0xFF25BFC0), gold = Color(0xFF35C9C
 class SmartMindApp extends StatelessWidget {
   const SmartMindApp({super.key});
   @override
-  Widget build(BuildContext context) => MaterialApp(
+  Widget build(BuildContext context) => ValueListenableBuilder<ThemeMode>(
+    valueListenable: smartMindThemeMode,
+    builder: (context, mode, _) => MaterialApp(
     debugShowCheckedModeBanner: false, title: 'الذكاء العقلي', locale: const Locale('ar'),
     supportedLocales: const [Locale('ar'), Locale('en')],
     localizationsDelegates: GlobalMaterialLocalizations.delegates,
     theme: ThemeData(useMaterial3: true, scaffoldBackgroundColor: page, colorScheme: ColorScheme.fromSeed(seedColor: teal), fontFamily: 'Arial', appBarTheme: const AppBarTheme(backgroundColor: navy, foregroundColor: Colors.white, elevation: 0)),
+    darkTheme: ThemeData(useMaterial3: true, brightness: Brightness.dark, colorScheme: ColorScheme.fromSeed(seedColor: teal, brightness: Brightness.dark), fontFamily: 'Arial'),
+    themeMode: mode,
     home: const RegistrationGate(child: HomePage()),
-  );
+  ));
 }
 
 class HomePage extends StatefulWidget {
