@@ -167,6 +167,13 @@ class _AccountScreenState extends State<AccountScreen> {
     },
   );
 
+  String _dateLabel(dynamic value) {
+    if (value == null) return 'غير متوفر';
+    final date = DateTime.tryParse(value.toString())?.toLocal();
+    if (date == null) return 'غير متوفر';
+    return '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
+  }
+
   Widget _adminSubscribers() => FutureBuilder<List<Map<String, dynamic>>>(
     future: _client.rpc('get_smart_mind_admin_subscribers').then(
       (rows) => List<Map<String, dynamic>>.from(rows as List),
@@ -175,7 +182,7 @@ class _AccountScreenState extends State<AccountScreen> {
       if (snapshot.connectionState == ConnectionState.waiting) {
         return const Center(child: CircularProgressIndicator());
       }
-      if (snapshot.hasError) return const Text('تعذر تحميل قائمة المشتركين.');
+      if (snapshot.hasError) return const Text('تعذر تحميل بيانات المشتركين. تأكد من تطبيق تحديث قاعدة البيانات.');
       final rows = snapshot.data ?? [];
       if (rows.isEmpty) return const Text('لا يوجد مشتركون مسجلون بعد.');
       return Column(
@@ -183,15 +190,27 @@ class _AccountScreenState extends State<AccountScreen> {
         children: [
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 12),
-            child: Text('إدارة الاشتراكات',
+            child: Text('سجل المشتركين ونشاطهم',
                 style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+          ),
+          const Padding(
+            padding: EdgeInsets.only(bottom: 8),
+            child: Text('المعروض هو اسم الحساب الذي سجله العضو، وليس إثباتاً لهويته القانونية.',
+                style: TextStyle(fontSize: 11, color: Colors.black54)),
           ),
           ...rows.map((row) {
             final active = row['status'] == 'active';
+            final videos = (row['published_video_count'] as num?)?.toInt() ?? 0;
             return Card(
               child: ListTile(
+                isThreeLine: true,
+                leading: const CircleAvatar(child: Icon(Icons.person_outline)),
                 title: Text((row['username'] ?? 'مشترك').toString()),
-                subtitle: Text(active ? 'اشتراك مجاني نشط' : 'الاشتراك موقوف'),
+                subtitle: Text(
+                  '${active ? 'اشتراك مجاني نشط' : 'الاشتراك موقوف'}'
+                  '\nتاريخ التسجيل: ${_dateLabel(row['created_at'])}'
+                  '\nآخر نشاط: ${_dateLabel(row['last_seen_at'])} • الفيديوهات المنشورة: $videos',
+                ),
                 trailing: TextButton(
                   onPressed: () => _setSubscriptionStatus(
                     row['user_id'].toString(), active ? 'cancelled' : 'active'),
@@ -267,7 +286,7 @@ class _AccountScreenState extends State<AccountScreen> {
               subtitle: Text(_role == 'owner' ? 'التحكم الرئيسي وإدارة المشتركين والفيديوهات.' : 'إدارة المشتركين والفيديوهات وفق الصلاحيات الممنوحة.'),
             ),
           ),
-          _adminSubscribers(),
+          if (_role == 'owner') _adminSubscribers(),
           const SizedBox(height: 18),
           const AdminVideoPanel(),
         ],
