@@ -37,19 +37,33 @@ class VideoService {
   final http.Client? _client;
   late final YouTubeDataEngine? _youtubeEngine;
   late final VideoDiscoveryService _discovery;
+  final Map<String, List<SmartVideo>> _searchCache = {};
   String? _lastSearchTerm;
 
   Future<List<SmartVideo>> search(String query) async {
     final term = query.trim().isEmpty ? 'science education' : query.trim();
     _lastSearchTerm = term;
+    final cached = _searchCache[term];
+    if (cached != null) return cached;
+
     final report = await _discovery.searchAll(term, limitPerEngine: 50);
     if (report.videos.isEmpty && report.engineErrors.isNotEmpty) {
-      final details = report.engineErrors.entries
-          .map((entry) => '${entry.key}: ${entry.value}')
-          .join(' | ');
-      throw VideoSearchException('فشل البحث في مصادر الفيديو: $details');
+      final messages = report.engineErrors.values.join(' ').toLowerCase();
+      if (messages.contains('quotaexceeded') ||
+          messages.contains('dailylimitexceeded') ||
+          messages.contains('http 429')) {
+        throw const VideoSearchException(
+          'حصة البحث اليومية في يوتيوب انتهت مؤقتاً. سيواصل التطبيق استخدام المصادر البديلة عند توفر الاتصال، وتتجدد حصة يوتيوب تلقائياً حسب توقيت Google.',
+        );
+      }
+      throw const VideoSearchException(
+        'تعذّر الوصول إلى مصادر الفيديو حالياً. تحقق من اتصال الإنترنت أو DNS ثم أعد المحاولة. لم يتم تغيير إعدادات حسابك.',
+      );
     }
-    return List.unmodifiable(report.videos.map(_toSmartVideo));
+
+    final results = List<SmartVideo>.unmodifiable(report.videos.map(_toSmartVideo));
+    if (results.isNotEmpty) _searchCache[term] = results;
+    return results;
   }
 
   bool get hasMoreYouTube => _youtubeEngine?.hasMore ?? false;
@@ -58,7 +72,15 @@ class VideoService {
     final engine = _youtubeEngine;
     if (engine == null || !engine.hasMore || _lastSearchTerm == null) return const [];
     final page = await engine.loadMore(limit: 50);
-    return List.unmodifiable(page.map(_toSmartVideo));
+    final converted = List<SmartVideo>.unmodifiable(page.map(_toSmartVideo));
+    if (converted.isNotEmpty) {
+      _searchCache.update(
+        _lastSearchTerm!,
+        (existing) => List<SmartVideo>.unmodifiable([...existing, ...converted]),
+        ifAbsent: () => converted,
+      );
+    }
+    return converted;
   }
 
   SmartVideo _toSmartVideo(VideoResult video) => SmartVideo(
