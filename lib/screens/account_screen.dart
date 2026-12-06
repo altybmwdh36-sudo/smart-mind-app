@@ -130,6 +130,43 @@ class _AccountScreenState extends State<AccountScreen> {
     }
   }
 
+
+  Widget _adminManagerCandidates() => FutureBuilder<List<Map<String, dynamic>>>(
+    future: _client.rpc('get_smart_mind_manager_candidates').then(
+      (rows) => List<Map<String, dynamic>>.from(rows as List),
+    ),
+    builder: (context, snapshot) {
+      if (snapshot.connectionState == ConnectionState.waiting) {
+        return const Center(child: CircularProgressIndicator());
+      }
+      if (snapshot.hasError) {
+        return const Text('تعذر تحميل قائمة المرشحين للإدارة.');
+      }
+      final rows = snapshot.data ?? [];
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 12),
+            child: Text('تعيين مدير مساعد',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+          ),
+          if (rows.isEmpty)
+            const Text('لا يوجد أعضاء مؤهلون لتعيينهم حالياً.'),
+          ...rows.map((row) => Card(
+            child: ListTile(
+              title: Text((row['username'] ?? 'مشترك').toString()),
+              trailing: TextButton(
+                onPressed: () => _setAdminRole(row['user_id'].toString(), true),
+                child: const Text('تعيين مدير'),
+              ),
+            ),
+          )),
+        ],
+      );
+    },
+  );
+
   Widget _adminSubscribers() => FutureBuilder<List<Map<String, dynamic>>>(
     future: _client.rpc('get_smart_mind_admin_subscribers').then(
       (rows) => List<Map<String, dynamic>>.from(rows as List),
@@ -221,7 +258,7 @@ class _AccountScreenState extends State<AccountScreen> {
             ]),
           ),
         ),
-        if (_role == 'owner') _adminManagers(),
+        if (_role == 'owner') ...[_adminManagers(), _adminManagerCandidates()],
         if (_hasAdminAccess) ...[
           const Card(
             child: ListTile(
