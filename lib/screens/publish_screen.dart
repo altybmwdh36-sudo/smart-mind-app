@@ -142,13 +142,27 @@ class _PublishScreenState extends State<PublishScreen> {
       }
 
       setState(() => _message = 'اكتمل الرفع، جارٍ نشر الفيديو...');
-      await client.from('video_submissions').insert({
+      String? channelId;
+      // Associate the upload with the member's channel when one exists.
+      // If the channels table is unavailable, publishing still proceeds.
+      try {
+        final channel = await client.from('channels')
+            .select('id')
+            .eq('owner_id', user.id)
+            .maybeSingle();
+        channelId = channel?['id']?.toString();
+      } catch (_) {
+        channelId = null;
+      }
+      final submission = <String, dynamic>{
         'user_id': user.id,
-                'title': title,
+        'title': title,
         'video_url': videoUrl,
         'description': _description.text.trim(),
         'status': 'approved',
-      });
+        if (channelId != null) 'channel_id': channelId,
+      };
+      await client.from('video_submissions').insert(submission);
       if (!mounted) return;
       _title.clear();
       _url.clear();
