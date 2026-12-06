@@ -64,7 +64,7 @@ class _PublishScreenState extends State<PublishScreen> {
   Future<void> _submit() async {
     if (!SmartMindBackend.initialized) {
       setState(() => _message =
-          'خدمة النشر غير مربوطة بعد. أضف إعدادات Supabase وطبّق ملفات SQL أولاً.');
+          'خدمة النشر غير مربوطة بعد. تحقق من إعدادات Supabase.');
       return;
     }
     final client = Supabase.instance.client;
@@ -112,11 +112,9 @@ class _PublishScreenState extends State<PublishScreen> {
         setState(() => _message = 'اشتراكك غير نشط حالياً. راجع إدارة التطبيق.');
         return;
       }
-      final channel = await client.from('channels')
-          .select('id')
-          .eq('owner_id', user.id)
-          .maybeSingle();
 
+      // Channels are not part of the current deployed schema.
+      // Keep the submission independent from the optional channel relation.
       var videoUrl = externalUrl;
       if (hasFile) {
         final selected = _selectedVideo!;
@@ -148,7 +146,6 @@ class _PublishScreenState extends State<PublishScreen> {
       setState(() => _message = 'اكتمل الرفع، جارٍ نشر الفيديو...');
       await client.from('video_submissions').insert({
         'user_id': user.id,
-        'channel_id': channel?['id'],
         'title': title,
         'video_url': videoUrl,
         'description': _description.text.trim(),
