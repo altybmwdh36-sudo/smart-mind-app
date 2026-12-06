@@ -1,6 +1,28 @@
 -- SMART MIND: owner-only subscriber directory and member activity.
 -- Apply this migration to the SMART MIND Supabase project only.
 
+-- Ensure the owner role and its authorization helper exist even when the
+-- previous hardening migration was not yet applied to an existing project.
+alter table public.profiles drop constraint if exists profiles_role_check;
+alter table public.profiles
+  add constraint profiles_role_check
+  check (role in ('member', 'admin', 'owner'));
+
+create or replace function public.is_smart_mind_owner()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $
+  select exists (
+    select 1 from public.profiles p
+    where p.id = auth.uid() and p.role = 'owner'
+  );
+$;
+revoke all on function public.is_smart_mind_owner() from public, anon;
+grant execute on function public.is_smart_mind_owner() to authenticated;
+
 alter table public.profiles
   add column if not exists last_seen_at timestamptz;
 
