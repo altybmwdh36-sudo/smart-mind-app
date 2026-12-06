@@ -30,7 +30,12 @@ create table if not exists public.channel_subscriptions (
 create index if not exists channel_subscriptions_subscriber_idx on public.channel_subscriptions(subscriber_id);
 alter table public.channel_subscriptions enable row level security;
 drop policy if exists "public read channel subscription counts" on public.channel_subscriptions;
-create policy "public read channel subscription counts" on public.channel_subscriptions for select to anon, authenticated using (true);
+drop policy if exists "members read own channel subscriptions" on public.channel_subscriptions;
+create policy "members read own channel subscriptions" on public.channel_subscriptions for select to authenticated
+using (
+  subscriber_id = auth.uid()
+  or exists (select 1 from public.channels c where c.id = channel_id and c.owner_id = auth.uid())
+);
 drop policy if exists "members subscribe themselves" on public.channel_subscriptions;
 create policy "members subscribe themselves" on public.channel_subscriptions for insert to authenticated
 with check (subscriber_id = auth.uid() and public.is_smart_mind_member_active());
@@ -39,6 +44,14 @@ create policy "members unsubscribe themselves" on public.channel_subscriptions f
 using (subscriber_id = auth.uid());
 grant select on public.channel_subscriptions to anon, authenticated;
 grant insert, delete on public.channel_subscriptions to authenticated;
+
+create or replace function public.get_smart_mind_channel_subscriber_count(p_channel_id uuid)
+returns bigint language sql stable security definer set search_path = ''
+as $
+  select count(*) from public.channel_subscriptions s where s.channel_id = p_channel_id;
+$;
+revoke all on function public.get_smart_mind_channel_subscriber_count(uuid) from public;
+grant execute on function public.get_smart_mind_channel_subscriber_count(uuid) to anon, authenticated;
 
 create table if not exists public.channel_notification_preferences (
   channel_id uuid not null references public.channels(id) on delete cascade,
