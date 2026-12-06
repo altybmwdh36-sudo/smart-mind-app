@@ -76,6 +76,60 @@ class _AccountScreenState extends State<AccountScreen> {
     }
   }
 
+
+  Widget _adminManagers() => FutureBuilder<List<Map<String, dynamic>>>(
+    future: _client.rpc('get_smart_mind_admin_users').then(
+      (rows) => List<Map<String, dynamic>>.from(rows as List),
+    ),
+    builder: (context, snapshot) {
+      if (snapshot.connectionState == ConnectionState.waiting) {
+        return const Center(child: CircularProgressIndicator());
+      }
+      if (snapshot.hasError) {
+        return const Text('تعذر تحميل قائمة المديرين المساعدين.');
+      }
+      final rows = snapshot.data ?? [];
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 12),
+            child: Text('إدارة المديرين المساعدين',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+          ),
+          if (rows.isEmpty)
+            const Text('لا يوجد مديرون مساعدون حالياً.'),
+          ...rows.map((row) => Card(
+            child: ListTile(
+              title: Text((row['username'] ?? 'مدير مساعد').toString()),
+              subtitle: const Text('صلاحيات إدارة محدودة'),
+              trailing: TextButton(
+                onPressed: () => _setAdminRole(row['user_id'].toString(), false),
+                child: const Text('سحب الصلاحية'),
+              ),
+            ),
+          )),
+        ],
+      );
+    },
+  );
+
+  Future<void> _setAdminRole(String userId, bool makeAdmin) async {
+    try {
+      await _client.rpc('set_smart_mind_admin_role', params: {
+        'p_user_id': userId,
+        'p_make_admin': makeAdmin,
+      });
+      if (!mounted) return;
+      setState(() => _message = makeAdmin
+          ? 'تم منح صلاحية المدير المساعد.'
+          : 'تم سحب صلاحية المدير المساعد.');
+    } catch (_) {
+      if (mounted) setState(() =>
+          _message = 'تعذر تعديل الصلاحية. هذه العملية متاحة للمالك فقط.');
+    }
+  }
+
   Widget _adminSubscribers() => FutureBuilder<List<Map<String, dynamic>>>(
     future: _client.rpc('get_smart_mind_admin_subscribers').then(
       (rows) => List<Map<String, dynamic>>.from(rows as List),
@@ -167,6 +221,7 @@ class _AccountScreenState extends State<AccountScreen> {
             ]),
           ),
         ),
+        if (_role == 'owner') _adminManagers(),
         if (_hasAdminAccess) ...[
           const Card(
             child: ListTile(
