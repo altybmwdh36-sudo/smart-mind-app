@@ -14,6 +14,7 @@ class AccountScreen extends StatefulWidget {
 class _AccountScreenState extends State<AccountScreen> {
   int? _subscriberCount;
   String _role = 'member';
+  String _username = '';
   bool get _hasAdminAccess => _role == 'admin' || _role == 'owner';
   bool _loading = true;
   String? _message;
@@ -41,10 +42,11 @@ class _AccountScreenState extends State<AccountScreen> {
       String role = 'member';
       if (_user != null) {
         final profile = await _client.from('profiles')
-            .select('role')
+            .select('role,username')
             .eq('id', _user!.id)
             .maybeSingle();
         role = (profile?['role'] ?? 'member').toString();
+        _username = (profile?['username'] ?? '').toString();
       }
       if (!mounted) return;
       setState(() {
@@ -70,9 +72,10 @@ class _AccountScreenState extends State<AccountScreen> {
       setState(() => _message = status == 'active'
           ? 'تم تفعيل الاشتراك.'
           : 'تم إيقاف الاشتراك.');
+      await _loadAccount();
     } catch (_) {
       if (mounted) setState(() =>
-          _message = 'تعذر تعديل الاشتراك. تحقق من صلاحيات المدير.');
+          _message = 'تعذر تعديل الاشتراك. هذه الصلاحية متاحة للمالك فقط.');
     }
   }
 
@@ -124,6 +127,7 @@ class _AccountScreenState extends State<AccountScreen> {
       setState(() => _message = makeAdmin
           ? 'تم منح صلاحية المدير المساعد.'
           : 'تم سحب صلاحية المدير المساعد.');
+      await _loadAccount();
     } catch (_) {
       if (mounted) setState(() =>
           _message = 'تعذر تعديل الصلاحية. هذه العملية متاحة للمالك فقط.');
@@ -233,11 +237,21 @@ class _AccountScreenState extends State<AccountScreen> {
         const Text('حسابي',
             style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
         const SizedBox(height: 12),
-        const Card(
+        Card(
           child: ListTile(
-            leading: Icon(Icons.verified_user_outlined),
-            title: Text('مالك التطبيق'),
-            subtitle: Text('أبو الطيب معوضه'),
+            leading: Icon(_role == 'owner'
+                ? Icons.verified_user_outlined
+                : _role == 'admin'
+                    ? Icons.admin_panel_settings_outlined
+                    : Icons.person_outline),
+            title: Text(_role == 'owner'
+                ? 'مالك التطبيق'
+                : _role == 'admin'
+                    ? 'مدير مساعد'
+                    : 'حساب المشترك'),
+            subtitle: Text(_username.isEmpty
+                ? 'لم يتم العثور على اسم الحساب'
+                : _username),
           ),
         ),
         Card(
@@ -283,7 +297,7 @@ class _AccountScreenState extends State<AccountScreen> {
             child: ListTile(
               leading: const Icon(Icons.admin_panel_settings),
               title: Text(_role == 'owner' ? 'لوحة تحكم المالك الرئيسي' : 'لوحة تحكم المدير'),
-              subtitle: Text(_role == 'owner' ? 'التحكم الرئيسي وإدارة المشتركين والفيديوهات.' : 'إدارة المشتركين والفيديوهات وفق الصلاحيات الممنوحة.'),
+              subtitle: Text(_role == 'owner' ? 'إدارة المالك والمشتركين والمديرين والفيديوهات.' : 'إدارة الفيديوهات فقط. لا يمكن للمدير الاطلاع على بيانات المشتركين أو تعيين مديرين.'),
             ),
           ),
           if (_role == 'owner') _adminSubscribers(),
