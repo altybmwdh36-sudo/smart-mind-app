@@ -66,7 +66,7 @@ class _RegistrationGateState extends State<RegistrationGate> {
 
       if (!mounted) return;
       setState(() {
-        _allowed = username.length >= 2 && (active || role == 'admin');
+        _allowed = username.length >= 2 && (active || role == 'admin' || role == 'owner');
         _checking = false;
         if (!_allowed && username.length >= 2) {
           _message = 'اشتراك هذا الحساب غير نشط. لا يمكن فتح التطبيق قبل تفعيل الاشتراك.';
@@ -121,7 +121,7 @@ class _RegistrationGateState extends State<RegistrationGate> {
           .maybeSingle();
       final active = (subscription?['status'] ?? '') == 'active';
 
-      if (savedName.length < 2 || !(active || role == 'admin')) {
+      if (savedName.length < 2 || !(active || role == 'admin' || role == 'owner')) {
         throw const AuthException('لم يتم تفعيل الاشتراك المجاني في قاعدة البيانات. تحقق من تطبيق ملف SQL الخاص بالحسابات.');
       }
       if (mounted) setState(() => _allowed = true);
