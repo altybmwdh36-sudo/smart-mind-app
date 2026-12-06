@@ -1,0 +1,131 @@
+import 'package:flutter/material.dart';
+import 'package:webview_flutter/webview_flutter.dart';
+
+class SearchBrowserPage extends StatefulWidget {
+  const SearchBrowserPage({super.key, this.initialQuery = ''});
+  final String initialQuery;
+
+  @override
+  State<SearchBrowserPage> createState() => _SearchBrowserPageState();
+}
+
+class _SearchBrowserPageState extends State<SearchBrowserPage> {
+  late final WebViewController _web;
+  late final TextEditingController _query;
+  int _mode = 0;
+  bool _loading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _query = TextEditingController(text: widget.initialQuery);
+    _web = WebViewController()
+      ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..setNavigationDelegate(NavigationDelegate(
+        onPageStarted: (_) { if (mounted) setState(() { _loading = true; _error = null; }); },
+        onPageFinished: (_) { if (mounted) setState(() => _loading = false); },
+        onWebResourceError: (error) {
+          if (error.isForMainFrame == true && mounted) {
+            setState(() { _loading = false; _error = 'تعذّر تحميل الصفحة. تحقق من اتصال الإنترنت ثم أعد المحاولة.'; });
+          }
+        },
+      ));
+    if (_query.text.trim().isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _search());
+    } else {
+      _web.loadRequest(Uri.https('www.google.com', '/'));
+    }
+  }
+
+  Uri _searchUri(String term) {
+    final params = <String, String>{'q': term, 'hl': 'ar'};
+    if (_mode == 1) params['tbm'] = 'isch';
+    if (_mode == 2) params['tbm'] = 'vid';
+    return Uri.https('www.google.com', '/search', params);
+  }
+
+  void _search() {
+    final term = _query.text.trim();
+    if (term.isEmpty) return;
+    FocusScope.of(context).unfocus();
+    _web.loadRequest(_searchUri(term));
+  }
+
+  void _setMode(int mode) {
+    setState(() => _mode = mode);
+    if (_query.text.trim().isNotEmpty) _search();
+  }
+
+  @override
+  void dispose() {
+    _query.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Directionality(
+    textDirection: TextDirection.rtl,
+    child: Scaffold(
+      appBar: AppBar(
+        title: const Text('بحث Google والمتصفح'),
+        actions: [
+          IconButton(
+            tooltip: 'رجوع',
+            onPressed: () async { if (await _web.canGoBack()) _web.goBack(); },
+            icon: const Icon(Icons.arrow_back),
+          ),
+          IconButton(
+            tooltip: 'تحديث',
+            onPressed: () => _web.reload(),
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
+      ),
+      body: Column(children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+          child: TextField(
+            controller: _query,
+            textInputAction: TextInputAction.search,
+            onSubmitted: (_) => _search(),
+            decoration: InputDecoration(
+              hintText: 'ابحث عن أي موضوع عام ومسموح...',
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: IconButton(onPressed: _search, icon: const Icon(Icons.arrow_forward)),
+              filled: true,
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          child: Row(children: [
+            _modeButton('الكل', 0, Icons.public),
+            const SizedBox(width: 8),
+            _modeButton('صور', 1, Icons.image_outlined),
+            const SizedBox(width: 8),
+            _modeButton('فيديو', 2, Icons.play_circle_outline),
+          ]),
+        ),
+        if (_loading) const LinearProgressIndicator(minHeight: 2),
+        if (_error != null)
+          Padding(padding: const EdgeInsets.all(10), child: Text(_error!, textAlign: TextAlign.center)),
+        Expanded(child: WebViewWidget(controller: _web)),
+      ]),
+    ),
+  );
+
+  Widget _modeButton(String label, int mode, IconData icon) => Expanded(
+    child: OutlinedButton.icon(
+      onPressed: () => _setMode(mode),
+      icon: Icon(icon, size: 18),
+      label: Text(label),
+      style: OutlinedButton.styleFrom(
+        backgroundColor: _mode == mode ? const Color(0xFFE0F7F6) : null,
+        foregroundColor: _mode == mode ? const Color(0xFF087F80) : null,
+        padding: const EdgeInsets.symmetric(vertical: 9),
+      ),
+    ),
+  );
+}
