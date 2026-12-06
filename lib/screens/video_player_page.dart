@@ -107,14 +107,24 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     if (_isYoutube && _youtubeController != null) {
       return LayoutBuilder(
         builder: (context, constraints) {
-          final ratio = constraints.maxHeight > 0
-              ? constraints.maxWidth / constraints.maxHeight
-              : 16 / 9;
-          return SizedBox.expand(
-            child: ClipRect(
-              child: YoutubePlayer(
-                controller: _youtubeController!,
-                aspectRatio: ratio,
+          // Fill the available portrait/landscape viewport without letterboxing.
+          // Keep the YouTube frame at 16:9 and crop only the overflow, like BoxFit.cover.
+          const videoRatio = 16 / 9;
+          final viewportWidth = constraints.maxWidth;
+          final viewportHeight = constraints.maxHeight;
+          final playerWidth = viewportWidth > viewportHeight * videoRatio
+              ? viewportWidth
+              : viewportHeight * videoRatio;
+          final playerHeight = playerWidth / videoRatio;
+          return ClipRect(
+            child: Center(
+              child: SizedBox(
+                width: playerWidth,
+                height: playerHeight,
+                child: YoutubePlayer(
+                  controller: _youtubeController!,
+                  aspectRatio: videoRatio,
+                ),
               ),
             ),
           );
