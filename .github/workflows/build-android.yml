@@ -57,6 +57,8 @@ jobs:
         run: sed -i '/<manifest/a\    <uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />' android/app/src/main/AndroidManifest.xml
       - name: Install dependencies
         run: flutter pub get
+      - name: Generate SMART MIND launcher icons
+        run: dart run flutter_launcher_icons
       - name: Set Android compile SDK 36 for app and video picker plugins
         shell: bash
         run: |
