@@ -287,7 +287,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                   ),
                   const SizedBox(height: 5),
                   Text(
-                    '${video.sourceName}  •  اسحب للتنقل بين الفيديوهات',
+                    'اسحب للتنقل بين الفيديوهات',
                     style: const TextStyle(color: Colors.white70, fontSize: 11),
                     textDirection: TextDirection.rtl,
                   ),
