@@ -40,7 +40,7 @@ end;
 $$;
 create or replace function public.handle_smart_mind_profile_subscription()
 returns trigger language plpgsql security definer set search_path = ''
-as $
+as $$
 begin
   if new.username is not null and char_length(trim(new.username)) >= 2
      and new.phone is not null and new.phone <> '' then

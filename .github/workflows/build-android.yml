@@ -3,7 +3,7 @@ name: Build SMART MIND Android APK
 
 on:
   push:
-    branches: [main, feature/independent-video-engines, integration/video-engines-on-current-main, feature/youtube-api-integration, feature/enable-publish-subscribers-vertical-feed, feature/visual-video-cards-kids-from-178, feature/registration-gate-before-home, feature/home-visual-category-cards, feature/fix-video-discovery-and-youtube-validation, feature/admin-video-safety-review, feature/smart-mind-252-owner-icon-update]
+    branches: [main, feature/independent-video-engines, integration/video-engines-on-current-main, feature/youtube-api-integration, feature/enable-publish-subscribers-vertical-feed, feature/visual-video-cards-kids-from-178, feature/registration-gate-before-home, feature/home-visual-category-cards, feature/fix-video-discovery-and-youtube-validation, feature/admin-video-safety-review, feature/smart-mind-252-owner-icon-update, fix/admin-permissions-latest-20261206]
   workflow_dispatch:
 
 permissions:

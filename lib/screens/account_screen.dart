@@ -14,6 +14,7 @@ class AccountScreen extends StatefulWidget {
 class _AccountScreenState extends State<AccountScreen> {
   int? _subscriberCount;
   String _role = 'member';
+  bool get _hasAdminAccess => _role == 'admin' || _role == 'owner';
   bool _loading = true;
   String? _message;
 
@@ -74,6 +75,97 @@ class _AccountScreenState extends State<AccountScreen> {
           _message = 'تعذر تعديل الاشتراك. تحقق من صلاحيات المدير.');
     }
   }
+
+
+  Widget _adminManagers() => FutureBuilder<List<Map<String, dynamic>>>(
+    future: _client.rpc('get_smart_mind_admin_users').then(
+      (rows) => List<Map<String, dynamic>>.from(rows as List),
+    ),
+    builder: (context, snapshot) {
+      if (snapshot.connectionState == ConnectionState.waiting) {
+        return const Center(child: CircularProgressIndicator());
+      }
+      if (snapshot.hasError) {
+        return const Text('تعذر تحميل قائمة المديرين المساعدين.');
+      }
+      final rows = snapshot.data ?? [];
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 12),
+            child: Text('إدارة المديرين المساعدين',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+          ),
+          if (rows.isEmpty)
+            const Text('لا يوجد مديرون مساعدون حالياً.'),
+          ...rows.map((row) => Card(
+            child: ListTile(
+              title: Text((row['username'] ?? 'مدير مساعد').toString()),
+              subtitle: const Text('صلاحيات إدارة محدودة'),
+              trailing: TextButton(
+                onPressed: () => _setAdminRole(row['user_id'].toString(), false),
+                child: const Text('سحب الصلاحية'),
+              ),
+            ),
+          )),
+        ],
+      );
+    },
+  );
+
+  Future<void> _setAdminRole(String userId, bool makeAdmin) async {
+    try {
+      await _client.rpc('set_smart_mind_admin_role', params: {
+        'p_user_id': userId,
+        'p_make_admin': makeAdmin,
+      });
+      if (!mounted) return;
+      setState(() => _message = makeAdmin
+          ? 'تم منح صلاحية المدير المساعد.'
+          : 'تم سحب صلاحية المدير المساعد.');
+    } catch (_) {
+      if (mounted) setState(() =>
+          _message = 'تعذر تعديل الصلاحية. هذه العملية متاحة للمالك فقط.');
+    }
+  }
+
+
+  Widget _adminManagerCandidates() => FutureBuilder<List<Map<String, dynamic>>>(
+    future: _client.rpc('get_smart_mind_manager_candidates').then(
+      (rows) => List<Map<String, dynamic>>.from(rows as List),
+    ),
+    builder: (context, snapshot) {
+      if (snapshot.connectionState == ConnectionState.waiting) {
+        return const Center(child: CircularProgressIndicator());
+      }
+      if (snapshot.hasError) {
+        return const Text('تعذر تحميل قائمة المرشحين للإدارة.');
+      }
+      final rows = snapshot.data ?? [];
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 12),
+            child: Text('تعيين مدير مساعد',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+          ),
+          if (rows.isEmpty)
+            const Text('لا يوجد أعضاء مؤهلون لتعيينهم حالياً.'),
+          ...rows.map((row) => Card(
+            child: ListTile(
+              title: Text((row['username'] ?? 'مشترك').toString()),
+              trailing: TextButton(
+                onPressed: () => _setAdminRole(row['user_id'].toString(), true),
+                child: const Text('تعيين مدير'),
+              ),
+            ),
+          )),
+        ],
+      );
+    },
+  );
 
   Widget _adminSubscribers() => FutureBuilder<List<Map<String, dynamic>>>(
     future: _client.rpc('get_smart_mind_admin_subscribers').then(
@@ -166,12 +258,13 @@ class _AccountScreenState extends State<AccountScreen> {
             ]),
           ),
         ),
-        if (_role == 'admin') ...[
-          const Card(
+        if (_role == 'owner') ...[_adminManagers(), _adminManagerCandidates()],
+        if (_hasAdminAccess) ...[
+          Card(
             child: ListTile(
-              leading: Icon(Icons.admin_panel_settings),
-              title: Text('لوحة تحكم المدير'),
-              subtitle: Text('إدارة المشتركين.'),
+              leading: const Icon(Icons.admin_panel_settings),
+              title: Text(_role == 'owner' ? 'لوحة تحكم المالك الرئيسي' : 'لوحة تحكم المدير'),
+              subtitle: Text(_role == 'owner' ? 'التحكم الرئيسي وإدارة المشتركين والفيديوهات.' : 'إدارة المشتركين والفيديوهات وفق الصلاحيات الممنوحة.'),
             ),
           ),
           _adminSubscribers(),
