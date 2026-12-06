@@ -13,6 +13,7 @@ class _SearchBrowserPageState extends State<SearchBrowserPage> {
   late final WebViewController _web;
   late final TextEditingController _query;
   int _mode = 0;
+  bool _facebookSource = false;
   bool _loading = true;
   String? _error;
 
@@ -39,6 +40,10 @@ class _SearchBrowserPageState extends State<SearchBrowserPage> {
   }
 
   Uri _searchUri(String term) {
+    if (_facebookSource) {
+      final path = _mode == 1 ? '/search/photos/' : (_mode == 2 ? '/search/videos/' : '/search/top/');
+      return Uri.https('www.facebook.com', path, {'q': term});
+    }
     final params = <String, String>{'q': term, 'hl': 'ar'};
     if (_mode == 1) params['tbm'] = 'isch';
     if (_mode == 2) params['tbm'] = 'vid';
@@ -98,6 +103,24 @@ class _SearchBrowserPageState extends State<SearchBrowserPage> {
             ),
           ),
         ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          child: Row(children: [
+            Expanded(child: OutlinedButton.icon(
+              onPressed: () { setState(() => _facebookSource = false); if (_query.text.trim().isNotEmpty) _search(); },
+              icon: const Icon(Icons.travel_explore, size: 18), label: const Text('Google'),
+              style: OutlinedButton.styleFrom(backgroundColor: !_facebookSource ? const Color(0xFFE0F7F6) : null),
+            )),
+            const SizedBox(width: 8),
+            Expanded(child: OutlinedButton.icon(
+              onPressed: () { setState(() => _facebookSource = true); if (_query.text.trim().isNotEmpty) _search(); },
+              icon: const Icon(Icons.facebook, size: 18), label: const Text('Facebook'),
+              style: OutlinedButton.styleFrom(backgroundColor: _facebookSource ? const Color(0xFFE0F7F6) : null),
+            )),
+          ]),
+        ),
+        if (_facebookSource)
+          const Padding(padding: EdgeInsets.symmetric(horizontal: 14, vertical: 2), child: Text('قد يتطلب عرض نتائج Facebook تسجيل الدخول، وتخضع النتائج لصلاحيات المنصة.', style: TextStyle(fontSize: 11, color: Colors.black54))),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
           child: Row(children: [
