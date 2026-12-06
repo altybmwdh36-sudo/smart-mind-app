@@ -57,8 +57,10 @@ class _VideoSocialActionsState extends State<VideoSocialActions> {
     try {
       final channelId = widget.channelId!;
       final userId = _db.auth.currentUser!.id;
-      final rows = await _db.from('channel_subscriptions')
-          .select('subscriber_id').eq('channel_id', channelId);
+      final count = await _db.rpc(
+        'get_smart_mind_channel_subscriber_count',
+        params: {'p_channel_id': channelId},
+      );
       final mine = await _db.from('channel_subscriptions')
           .select('subscriber_id')
           .eq('channel_id', channelId)
@@ -69,7 +71,7 @@ class _VideoSocialActionsState extends State<VideoSocialActions> {
           .eq('user_id', userId).maybeSingle();
       if (!mounted) return;
       setState(() {
-        _subscriberCount = (rows as List).length;
+        _subscriberCount = (count as num).toInt();
         _subscribed = mine != null;
         _alertsEnabled = preference == null ? true : preference['enabled'] == true;
       });
