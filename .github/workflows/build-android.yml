@@ -86,9 +86,16 @@ jobs:
               raise SystemExit("Android root Gradle file was not generated.")
           if root_gradle.suffix == ".kts":
               override = """
-          // Keep Android plugin subprojects aligned with the app compile SDK.
+          // Set compile SDK as soon as each Android plugin is applied.
           subprojects {
-              afterEvaluate {
+              plugins.withId("com.android.library") {
+                  extensions.findByName("android")?.let { androidExtension ->
+                      androidExtension.javaClass.methods
+                          .firstOrNull { it.name == "setCompileSdkVersion" && it.parameterCount == 1 }
+                          ?.invoke(androidExtension, 36)
+                  }
+              }
+              plugins.withId("com.android.application") {
                   extensions.findByName("android")?.let { androidExtension ->
                       androidExtension.javaClass.methods
                           .firstOrNull { it.name == "setCompileSdkVersion" && it.parameterCount == 1 }
@@ -99,17 +106,19 @@ jobs:
           """
           else:
               override = """
-          // Keep Android plugin subprojects aligned with the app compile SDK.
+          // Set compile SDK as soon as each Android plugin is applied.
           subprojects {
-              afterEvaluate { project ->
-                  def androidExtension = project.extensions.findByName("android")
-                  if (androidExtension != null) {
-                      androidExtension.compileSdkVersion(36)
-                  }
+              plugins.withId("com.android.library") {
+                  def androidExtension = extensions.findByName("android")
+                  androidExtension?.compileSdkVersion(36)
+              }
+              plugins.withId("com.android.application") {
+                  def androidExtension = extensions.findByName("android")
+                  androidExtension?.compileSdkVersion(36)
               }
           }
           """
-          if "setCompileSdkVersion" not in root_gradle.read_text() and "androidExtension.compileSdkVersion(36)" not in root_gradle.read_text():
+          if "plugins.withId(\"com.android.library\")" not in root_gradle.read_text():
               root_gradle.write_text(root_gradle.read_text() + chr(10) + override + chr(10))
           print(f"Configured Android subprojects to compile against API 36 in {root_gradle}")
           PY
