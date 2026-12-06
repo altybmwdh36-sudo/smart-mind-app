@@ -14,6 +14,7 @@ class AccountScreen extends StatefulWidget {
 class _AccountScreenState extends State<AccountScreen> {
   int? _subscriberCount;
   String _role = 'member';
+  bool get _hasAdminAccess => _role == 'admin' || _role == 'owner';
   bool _loading = true;
   String? _message;
 
@@ -166,12 +167,12 @@ class _AccountScreenState extends State<AccountScreen> {
             ]),
           ),
         ),
-        if (_role == 'admin') ...[
+        if (_hasAdminAccess) ...[
           const Card(
             child: ListTile(
               leading: Icon(Icons.admin_panel_settings),
-              title: Text('لوحة تحكم المدير'),
-              subtitle: Text('إدارة المشتركين.'),
+              title: Text(_role == 'owner' ? 'لوحة تحكم المالك الرئيسي' : 'لوحة تحكم المدير'),
+              subtitle: Text(_role == 'owner' ? 'التحكم الرئيسي وإدارة المشتركين والفيديوهات.' : 'إدارة المشتركين والفيديوهات وفق الصلاحيات الممنوحة.'),
             ),
           ),
           _adminSubscribers(),
