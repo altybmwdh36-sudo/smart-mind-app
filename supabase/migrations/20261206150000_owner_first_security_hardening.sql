@@ -107,13 +107,13 @@ language sql
 stable
 security definer
 set search_path = ''
-as $
+as $$
   select p.id, p.username, p.created_at
   from public.profiles p
   where p.role = 'admin'
     and public.is_smart_mind_owner()
   order by p.created_at asc;
-$;
+$$;
 
 create or replace function public.get_smart_mind_manager_candidates()
 returns table(user_id uuid, username text, created_at timestamptz)
@@ -121,14 +121,14 @@ language sql
 stable
 security definer
 set search_path = ''
-as $
+as $$
   select p.id, p.username, p.created_at
   from public.profiles p
   where p.role = 'member'
     and char_length(trim(coalesce(p.username, ''))) >= 2
     and public.is_smart_mind_owner()
   order by p.created_at asc;
-$;
+$$;
 revoke all on function public.get_smart_mind_manager_candidates() from public, anon;
 grant execute on function public.get_smart_mind_manager_candidates() to authenticated;
 
