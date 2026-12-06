@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 import 'package:youtube_player_iframe/youtube_player_iframe.dart';
 import '../services/video_service.dart';
+import '../widgets/video_social_actions.dart';
 
 const _screenNavy = Color(0xFF0B1426);
 const _pink = Color(0xFFE96AA8);
@@ -312,6 +313,15 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                       textDirection: TextDirection.rtl,
                     ),
                   ],
+                  const SizedBox(height: 8),
+                  VideoSocialActions(
+                    videoKey: video.id,
+                    videoTitle: video.title,
+                    videoUrl: video.videoUrl,
+                    downloadable: video.sourceName == 'SMART MIND',
+                    channelId: video.channelId,
+                    channelName: video.channelName,
+                  ),
                 ],
               ),
             ),

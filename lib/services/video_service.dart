@@ -14,9 +14,12 @@ class SmartVideo {
     required this.id, required this.title, required this.description,
     required this.videoUrl, required this.sourceUrl, required this.sourceName,
     this.thumbnailUrl,
+    this.submissionId,
+    this.channelId,
+    this.channelName,
   });
   final String id, title, description, videoUrl, sourceUrl, sourceName;
-  final String? thumbnailUrl;
+  final String? thumbnailUrl, submissionId, channelId, channelName;
 }
 
 class VideoSearchException implements Exception {
@@ -92,7 +95,7 @@ class VideoService {
       try {
         final rows = await Supabase.instance.client
             .from('video_submissions')
-            .select('id,title,video_url,description')
+            .select('id,title,video_url,description,channel_id,channels(id,name)')
             .eq('status', 'approved')
             .order('created_at', ascending: false)
             .limit(50);
@@ -116,6 +119,8 @@ class VideoService {
               ? 'YouTube:' + youtubeId
               : 'submitted:' + (row['id'] ?? '').toString();
           if (!known.add(id)) continue;
+          final channelData = row['channels'];
+          final channel = channelData is Map ? channelData : null;
           discovered.add(SmartVideo(
             id: id,
             title: (row['title'] ?? 'فيديو منشور').toString(),
@@ -123,6 +128,9 @@ class VideoService {
             videoUrl: url,
             sourceUrl: url,
             sourceName: youtubeId != null && youtubeId.isNotEmpty ? 'YouTube' : 'SMART MIND',
+            submissionId: (row['id'] ?? '').toString(),
+            channelId: row['channel_id']?.toString(),
+            channelName: channel?['name']?.toString(),
           ));
         }
       } catch (_) {
