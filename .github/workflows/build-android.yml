@@ -57,63 +57,55 @@ jobs:
         run: sed -i '/<manifest/a\    <uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />' android/app/src/main/AndroidManifest.xml
       - name: Install dependencies
         run: flutter pub get
-      - name: Set Android compile SDK 36 for app and video picker plugins
+- name: Set Android compile SDK 36 for app and video picker plugins
         shell: bash
         run: |
           python3 - <<'PY'
           from pathlib import Path
+          import os
           import re
 
-          def set_sdk(path):
+          pattern = re.compile(
+              r'(?m)^(\\s*compileSdk(?:Version)?\\s*(?:=\\s*|\\s+))(?:flutter\\.compileSdkVersion|[0-9]+)\\b'
+          )
+
+          def patch(path, required=True):
               source = path.read_text()
-              updated = source
-              updated = re.sub(
-                  r'(?m)^(\s*compileSdk\s*=\s*)(?:flutter\.compileSdkVersion|[0-9]+)\b',
-                  r'\g<1>36',
-                  updated,
-              )
-              updated = re.sub(
-                  r'(?m)^(\s*compileSdkVersion\s+)(?:flutter\.compileSdkVersion|[0-9]+)\b',
-                  r'\g<1>36',
-                  updated,
-              )
-              if updated != source:
+              updated, count = pattern.subn(r'\\g<1>36', source)
+              if count:
                   path.write_text(updated)
-                  print(f"Set compile SDK 36: {path}")
-                  return True
-              return False
+                  print(f"Configured compile SDK 36 in {path} ({count} setting(s))")
+                  return count
+              if required:
+                  raise SystemExit(f"No compileSdk setting found in {path}")
+              return 0
 
-          app_files = [Path("android/app/build.gradle"), Path("android/app/build.gradle.kts")]
-          app_gradle = next((p for p in app_files if p.is_file()), None)
-          if app_gradle is None or not set_sdk(app_gradle):
-              raise SystemExit("Could not safely set compile SDK 36 in the generated Android app Gradle file.")
+          root = Path.cwd()
+          app_candidates = [root / "android/app/build.gradle", root / "android/app/build.gradle.kts"]
+          app_gradle = next((p for p in app_candidates if p.is_file()), None)
+          if app_gradle is None:
+              raise SystemExit("Generated Android app Gradle file not found.")
+          patch(app_gradle)
 
-          plugin_dir = Path.home() / ".pub-cache/hosted/pub.dev"
-          lifecycle_dirs = list(plugin_dir.glob("flutter_plugin_android_lifecycle-*/android"))
-          if not lifecycle_dirs:
-              raise SystemExit("flutter_plugin_android_lifecycle Android Gradle project was not found after pub get.")
+          pub_cache = Path(os.environ.get("PUB_CACHE", str(Path.home() / ".pub-cache")))
+          picker_dirs = list((pub_cache / "hosted").glob("*/file_picker-*/android"))
+          if not picker_dirs:
+              raise SystemExit(f"file_picker Android Gradle project not found under {pub_cache}")
+          picker_files = []
+          for directory in picker_dirs:
+              picker_files.extend(directory.glob("build.gradle"))
+              picker_files.extend(directory.glob("build.gradle.kts"))
+          if not picker_files:
+              raise SystemExit("file_picker Gradle build file not found.")
+          for gradle_file in picker_files:
+              patch(gradle_file)
 
-          gradle_files = []
-          for android_dir in plugin_dir.glob("*/android"):
-              gradle_files.extend(android_dir.glob("build.gradle"))
-              gradle_files.extend(android_dir.glob("build.gradle.kts"))
-
-          changed = 0
-          for gradle_file in gradle_files:
-              changed += int(set_sdk(gradle_file))
-
-          lifecycle_files = []
-          for android_dir in lifecycle_dirs:
-              lifecycle_files.extend(android_dir.glob("build.gradle"))
-              lifecycle_files.extend(android_dir.glob("build.gradle.kts"))
-          if not lifecycle_files:
-              raise SystemExit("flutter_plugin_android_lifecycle Gradle file is missing.")
-          if not any(re.search(r'(?m)^\s*compileSdk(?:Version)?\s*(?:=\s*)?36\b', p.read_text()) for p in lifecycle_files):
-              raise SystemExit("flutter_plugin_android_lifecycle compile SDK was not updated to 36.")
-
-          print(f"Android app configured for API 36; updated {changed} cached plugin Gradle file(s).")
+          lifecycle_dirs = list((pub_cache / "hosted").glob("*/flutter_plugin_android_lifecycle-*/android"))
+          for directory in lifecycle_dirs:
+              for gradle_file in (*directory.glob("build.gradle"), *directory.glob("build.gradle.kts")):
+                  patch(gradle_file, required=False)
           PY
-      - name: Analyze Dart code
+              - name: Analyze Dart code
         run: flutter analyze --no-pub --no-fatal-infos
       - name: Run unit tests
         run: flutter test --no-pub
