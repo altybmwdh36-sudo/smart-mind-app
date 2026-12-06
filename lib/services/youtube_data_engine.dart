@@ -12,8 +12,10 @@ class YouTubeDataEngine implements VideoEngine {
   final String _apiKey;
   String? _nextPageToken;
   String? _lastQuery;
+  bool _quotaExceeded = false;
 
-  bool get hasMore => _nextPageToken != null && _nextPageToken!.isNotEmpty;
+  bool get hasMore => !_quotaExceeded && _nextPageToken != null && _nextPageToken!.isNotEmpty;
+  bool get isQuotaExceeded => _quotaExceeded;
 
   @override
   String get name => 'YouTube';
@@ -22,13 +24,14 @@ class YouTubeDataEngine implements VideoEngine {
   Future<List<VideoResult>> search(String query, {int limit = 50}) async {
     _lastQuery = query.trim();
     _nextPageToken = null;
+    if (_quotaExceeded) return const [];
     return _fetchPage(_lastQuery!, limit: limit, pageToken: null);
   }
 
   Future<List<VideoResult>> loadMore({int limit = 50}) async {
     final term = _lastQuery;
     final token = _nextPageToken;
-    if (term == null || term.isEmpty || token == null || token.isEmpty) return [];
+    if (_quotaExceeded || term == null || term.isEmpty || token == null || token.isEmpty) return [];
     return _fetchPage(term, limit: limit, pageToken: token);
   }
 
@@ -58,6 +61,14 @@ class YouTubeDataEngine implements VideoEngine {
         }
       } catch (_) {
         reason = response.body.length > 240 ? response.body.substring(0, 240) : response.body;
+      }
+      final normalizedReason = reason.toLowerCase();
+      if (response.statusCode == 429 ||
+          normalizedReason.contains('quotaexceeded') ||
+          normalizedReason.contains('dailylimitexceeded')) {
+        // Stop spending more Search.list quota for this app session.
+        _quotaExceeded = true;
+        _nextPageToken = null;
       }
       throw Exception('YouTube API HTTP ${response.statusCode}${reason.isEmpty ? '' : ': $reason'}');
     }
