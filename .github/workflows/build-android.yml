@@ -68,13 +68,13 @@ jobs:
               source = path.read_text()
               updated = source
               updated = re.sub(
-                  r'(?m)^(\\s*compileSdk\\s*=\\s*)(?:flutter\\.compileSdkVersion|[0-9]+)\\b',
-                  r'\\g<1>36',
+                  r'(?m)^(\s*compileSdk\s*=\s*)(?:flutter\.compileSdkVersion|[0-9]+)\b',
+                  r'\g<1>36',
                   updated,
               )
               updated = re.sub(
-                  r'(?m)^(\\s*compileSdkVersion\\s+)(?:flutter\\.compileSdkVersion|[0-9]+)\\b',
-                  r'\\g<1>36',
+                  r'(?m)^(\s*compileSdkVersion\s+)(?:flutter\.compileSdkVersion|[0-9]+)\b',
+                  r'\g<1>36',
                   updated,
               )
               if updated != source:
@@ -108,7 +108,7 @@ jobs:
               lifecycle_files.extend(android_dir.glob("build.gradle.kts"))
           if not lifecycle_files:
               raise SystemExit("flutter_plugin_android_lifecycle Gradle file is missing.")
-          if not any(re.search(r'(?m)^\\s*compileSdk(?:Version)?\\s*(?:=\\s*)?36\\b', p.read_text()) for p in lifecycle_files):
+          if not any(re.search(r'(?m)^\s*compileSdk(?:Version)?\s*(?:=\s*)?36\b', p.read_text()) for p in lifecycle_files):
               raise SystemExit("flutter_plugin_android_lifecycle compile SDK was not updated to 36.")
 
           print(f"Android app configured for API 36; updated {changed} cached plugin Gradle file(s).")
