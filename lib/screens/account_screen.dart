@@ -260,9 +260,9 @@ class _AccountScreenState extends State<AccountScreen> {
         ),
         if (_role == 'owner') ...[_adminManagers(), _adminManagerCandidates()],
         if (_hasAdminAccess) ...[
-          const Card(
+          Card(
             child: ListTile(
-              leading: Icon(Icons.admin_panel_settings),
+              leading: const Icon(Icons.admin_panel_settings),
               title: Text(_role == 'owner' ? 'لوحة تحكم المالك الرئيسي' : 'لوحة تحكم المدير'),
               subtitle: Text(_role == 'owner' ? 'التحكم الرئيسي وإدارة المشتركين والفيديوهات.' : 'إدارة المشتركين والفيديوهات وفق الصلاحيات الممنوحة.'),
             ),
