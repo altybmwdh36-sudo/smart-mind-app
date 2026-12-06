@@ -14,12 +14,12 @@ language sql
 stable
 security definer
 set search_path = ''
-as $
+as $$
   select exists (
     select 1 from public.profiles p
     where p.id = auth.uid() and p.role = 'owner'
   );
-$;
+$$;
 revoke all on function public.is_smart_mind_owner() from public, anon;
 grant execute on function public.is_smart_mind_owner() to authenticated;
 
