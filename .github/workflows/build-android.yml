@@ -57,7 +57,7 @@ jobs:
         run: sed -i '/<manifest/a\    <uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />' android/app/src/main/AndroidManifest.xml
       - name: Install dependencies
         run: flutter pub get
-- name: Set Android compile SDK 36 for app and video picker plugins
+      - name: Set Android compile SDK 36 for app and video picker plugins
         shell: bash
         run: |
           python3 - <<'PY'
@@ -66,12 +66,12 @@ jobs:
           import re
 
           pattern = re.compile(
-              r'(?m)^(\\s*compileSdk(?:Version)?\\s*(?:=\\s*|\\s+))(?:flutter\\.compileSdkVersion|[0-9]+)\\b'
+              r'(?m)^(\s*compileSdk(?:Version)?\s*(?:=\s*|\s+))(?:flutter\.compileSdkVersion|[0-9]+)\b'
           )
 
           def patch(path, required=True):
               source = path.read_text()
-              updated, count = pattern.subn(r'\\g<1>36', source)
+              updated, count = pattern.subn(r'\g<1>36', source)
               if count:
                   path.write_text(updated)
                   print(f"Configured compile SDK 36 in {path} ({count} setting(s))")
@@ -105,7 +105,7 @@ jobs:
               for gradle_file in (*directory.glob("build.gradle"), *directory.glob("build.gradle.kts")):
                   patch(gradle_file, required=False)
           PY
-              - name: Analyze Dart code
+      - name: Analyze Dart code
         run: flutter analyze --no-pub --no-fatal-infos
       - name: Run unit tests
         run: flutter test --no-pub
