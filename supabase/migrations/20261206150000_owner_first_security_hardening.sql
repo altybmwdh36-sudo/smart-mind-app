@@ -99,6 +99,24 @@ grant execute on function public.is_smart_mind_owner() to authenticated;
 grant execute on function public.is_smart_mind_member_active() to authenticated;
 grant execute on function public.set_smart_mind_admin_role(uuid, boolean) to authenticated;
 
+
+-- Owner-only manager directory. It does not expose member records to admins.
+create or replace function public.get_smart_mind_admin_users()
+returns table(user_id uuid, username text, created_at timestamptz)
+language sql
+stable
+security definer
+set search_path = ''
+as $
+  select p.id, p.username, p.created_at
+  from public.profiles p
+  where p.role = 'admin'
+    and public.is_smart_mind_owner()
+  order by p.created_at asc;
+$;
+revoke all on function public.get_smart_mind_admin_users() from public, anon;
+grant execute on function public.get_smart_mind_admin_users() to authenticated;
+
 -- Profiles: members read their own row and may change only their username.
 alter table public.profiles enable row level security;
 drop policy if exists "members read own profile" on public.profiles;
