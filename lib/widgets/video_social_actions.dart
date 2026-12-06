@@ -76,7 +76,7 @@ class _VideoSocialActionsState extends State<VideoSocialActions> {
         _alertsEnabled = preference == null ? true : preference['enabled'] == true;
       });
     } catch (_) {
-      if (mounted) setState(() => _channelLoaded = true);
+      // Keep the video actions available if channel metadata is unavailable.
     }
   }
 
