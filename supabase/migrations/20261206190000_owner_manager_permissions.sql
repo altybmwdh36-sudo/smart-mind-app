@@ -49,6 +49,15 @@ revoke all on function public.is_smart_mind_owner() from public, anon;
 grant execute on function public.is_smart_mind_admin() to authenticated;
 grant execute on function public.is_smart_mind_owner() to authenticated;
 
+-- Assistant managers must not read the subscriber directory or subscription rows.
+-- Members retain access to their own subscription only; the owner can read all.
+alter table public.subscriptions enable row level security;
+drop policy if exists "admins read subscriptions" on public.subscriptions;
+drop policy if exists "owner reads all subscriptions" on public.subscriptions;
+create policy "owner reads all subscriptions"
+on public.subscriptions for select to authenticated
+using (public.is_smart_mind_owner());
+
 -- Only a verified owner may appoint or revoke an assistant manager.
 -- The owner role is never assignable through this RPC.
 create or replace function public.set_smart_mind_admin_role(
