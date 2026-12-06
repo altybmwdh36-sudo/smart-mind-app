@@ -34,7 +34,6 @@ class _VideoSocialActionsState extends State<VideoSocialActions> {
   bool _subscribed = false;
   bool _alertsEnabled = true;
   int _subscriberCount = 0;
-  bool _channelLoaded = false;
 
   SupabaseClient get _db => Supabase.instance.client;
   bool get _hasChannel => widget.channelId != null && widget.channelId!.isNotEmpty;
@@ -53,7 +52,6 @@ class _VideoSocialActionsState extends State<VideoSocialActions> {
 
   Future<void> _loadChannelState() async {
     if (!_hasChannel || _db.auth.currentUser == null) {
-      if (mounted) setState(() => _channelLoaded = true);
       return;
     }
     try {
@@ -74,7 +72,6 @@ class _VideoSocialActionsState extends State<VideoSocialActions> {
         _subscriberCount = (rows as List).length;
         _subscribed = mine != null;
         _alertsEnabled = preference == null ? true : preference['enabled'] == true;
-        _channelLoaded = true;
       });
     } catch (_) {
       if (mounted) setState(() => _channelLoaded = true);
@@ -167,7 +164,6 @@ class _VideoSocialActionsState extends State<VideoSocialActions> {
         name: safeName.isEmpty ? 'smart_mind_video' : safeName,
         bytes: Uint8List.fromList(response.bodyBytes),
         ext: 'mp4',
-        mimeType: MimeType.mp4,
       );
       _message('تم تجهيز الفيديو وحفظه على الهاتف.');
     } catch (_) {
