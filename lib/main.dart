@@ -6,6 +6,7 @@ import 'screens/video_player_page.dart';
 import 'screens/account_screen.dart';
 import 'screens/publish_screen.dart';
 import 'screens/registration_gate.dart';
+import 'screens/search_browser_page.dart';
 import 'services/backend.dart';
 import 'services/app_settings.dart';
 import 'services/video_service.dart';
@@ -409,6 +410,13 @@ class _HomePageState extends State<HomePage> {
         icon: Icon(_voiceListening ? Icons.mic : Icons.mic_none_rounded, color: _voiceListening ? Colors.red : teal),
       ),
       IconButton(onPressed: () => _search(_searchController.text), icon: const Icon(Icons.arrow_forward)),
+      IconButton(
+        tooltip: 'بحث Google والمتصفح',
+        onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+          builder: (_) => SearchBrowserPage(initialQuery: _searchController.text.trim()),
+        )),
+        icon: const Icon(Icons.travel_explore_rounded, color: teal),
+      ),
     ]),
     filled: true, fillColor: Colors.white, border: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: BorderSide.none),
   ));
