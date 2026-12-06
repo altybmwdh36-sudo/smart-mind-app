@@ -68,7 +68,7 @@ class _HomePageState extends State<HomePage> {
   ];
 
   @override
-  void initState() { super.initState(); _refreshRecommendations(); }
+  void initState() { super.initState(); SmartMindBackend.recordActivity(); _refreshRecommendations(); }
 
   Future<void> _refreshRecommendations() async {
     final topics = _categories.map((category) => category.$1).toList()

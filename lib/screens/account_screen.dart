@@ -14,6 +14,7 @@ class AccountScreen extends StatefulWidget {
 class _AccountScreenState extends State<AccountScreen> {
   int? _subscriberCount;
   String _role = 'member';
+  String _username = '';
   bool get _hasAdminAccess => _role == 'admin' || _role == 'owner';
   bool _loading = true;
   String? _message;
@@ -41,10 +42,11 @@ class _AccountScreenState extends State<AccountScreen> {
       String role = 'member';
       if (_user != null) {
         final profile = await _client.from('profiles')
-            .select('role')
+            .select('role,username')
             .eq('id', _user!.id)
             .maybeSingle();
         role = (profile?['role'] ?? 'member').toString();
+        _username = (profile?['username'] ?? '').toString();
       }
       if (!mounted) return;
       setState(() {
@@ -70,9 +72,10 @@ class _AccountScreenState extends State<AccountScreen> {
       setState(() => _message = status == 'active'
           ? 'تم تفعيل الاشتراك.'
           : 'تم إيقاف الاشتراك.');
+      await _loadAccount();
     } catch (_) {
       if (mounted) setState(() =>
-          _message = 'تعذر تعديل الاشتراك. تحقق من صلاحيات المدير.');
+          _message = 'تعذر تعديل الاشتراك. هذه الصلاحية متاحة للمالك فقط.');
     }
   }
 
@@ -124,6 +127,7 @@ class _AccountScreenState extends State<AccountScreen> {
       setState(() => _message = makeAdmin
           ? 'تم منح صلاحية المدير المساعد.'
           : 'تم سحب صلاحية المدير المساعد.');
+      await _loadAccount();
     } catch (_) {
       if (mounted) setState(() =>
           _message = 'تعذر تعديل الصلاحية. هذه العملية متاحة للمالك فقط.');
@@ -167,6 +171,13 @@ class _AccountScreenState extends State<AccountScreen> {
     },
   );
 
+  String _dateLabel(dynamic value) {
+    if (value == null) return 'غير متوفر';
+    final date = DateTime.tryParse(value.toString())?.toLocal();
+    if (date == null) return 'غير متوفر';
+    return '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
+  }
+
   Widget _adminSubscribers() => FutureBuilder<List<Map<String, dynamic>>>(
     future: _client.rpc('get_smart_mind_admin_subscribers').then(
       (rows) => List<Map<String, dynamic>>.from(rows as List),
@@ -175,7 +186,7 @@ class _AccountScreenState extends State<AccountScreen> {
       if (snapshot.connectionState == ConnectionState.waiting) {
         return const Center(child: CircularProgressIndicator());
       }
-      if (snapshot.hasError) return const Text('تعذر تحميل قائمة المشتركين.');
+      if (snapshot.hasError) return const Text('تعذر تحميل بيانات المشتركين. تأكد من تطبيق تحديث قاعدة البيانات.');
       final rows = snapshot.data ?? [];
       if (rows.isEmpty) return const Text('لا يوجد مشتركون مسجلون بعد.');
       return Column(
@@ -183,15 +194,27 @@ class _AccountScreenState extends State<AccountScreen> {
         children: [
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 12),
-            child: Text('إدارة الاشتراكات',
+            child: Text('سجل المشتركين ونشاطهم',
                 style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+          ),
+          const Padding(
+            padding: EdgeInsets.only(bottom: 8),
+            child: Text('المعروض هو اسم الحساب الذي سجله العضو، وليس إثباتاً لهويته القانونية.',
+                style: TextStyle(fontSize: 11, color: Colors.black54)),
           ),
           ...rows.map((row) {
             final active = row['status'] == 'active';
+            final videos = (row['published_video_count'] as num?)?.toInt() ?? 0;
             return Card(
               child: ListTile(
+                isThreeLine: true,
+                leading: const CircleAvatar(child: Icon(Icons.person_outline)),
                 title: Text((row['username'] ?? 'مشترك').toString()),
-                subtitle: Text(active ? 'اشتراك مجاني نشط' : 'الاشتراك موقوف'),
+                subtitle: Text(
+                  '${active ? 'اشتراك مجاني نشط' : 'الاشتراك موقوف'}'
+                  '\nتاريخ التسجيل: ${_dateLabel(row['created_at'])}'
+                  '\nآخر نشاط: ${_dateLabel(row['last_seen_at'])} • الفيديوهات المنشورة: $videos',
+                ),
                 trailing: TextButton(
                   onPressed: () => _setSubscriptionStatus(
                     row['user_id'].toString(), active ? 'cancelled' : 'active'),
@@ -214,11 +237,21 @@ class _AccountScreenState extends State<AccountScreen> {
         const Text('حسابي',
             style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
         const SizedBox(height: 12),
-        const Card(
+        Card(
           child: ListTile(
-            leading: Icon(Icons.verified_user_outlined),
-            title: Text('مالك التطبيق'),
-            subtitle: Text('أبو الطيب معوضه'),
+            leading: Icon(_role == 'owner'
+                ? Icons.verified_user_outlined
+                : _role == 'admin'
+                    ? Icons.admin_panel_settings_outlined
+                    : Icons.person_outline),
+            title: Text(_role == 'owner'
+                ? 'مالك التطبيق'
+                : _role == 'admin'
+                    ? 'مدير مساعد'
+                    : 'حساب المشترك'),
+            subtitle: Text(_username.isEmpty
+                ? 'لم يتم العثور على اسم الحساب'
+                : _username),
           ),
         ),
         Card(
@@ -264,10 +297,10 @@ class _AccountScreenState extends State<AccountScreen> {
             child: ListTile(
               leading: const Icon(Icons.admin_panel_settings),
               title: Text(_role == 'owner' ? 'لوحة تحكم المالك الرئيسي' : 'لوحة تحكم المدير'),
-              subtitle: Text(_role == 'owner' ? 'التحكم الرئيسي وإدارة المشتركين والفيديوهات.' : 'إدارة المشتركين والفيديوهات وفق الصلاحيات الممنوحة.'),
+              subtitle: Text(_role == 'owner' ? 'إدارة المالك والمشتركين والمديرين والفيديوهات.' : 'إدارة الفيديوهات فقط. لا يمكن للمدير الاطلاع على بيانات المشتركين أو تعيين مديرين.'),
             ),
           ),
-          _adminSubscribers(),
+          if (_role == 'owner') _adminSubscribers(),
           const SizedBox(height: 18),
           const AdminVideoPanel(),
         ],
