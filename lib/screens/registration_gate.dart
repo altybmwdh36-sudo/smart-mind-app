@@ -244,17 +244,31 @@ class _RegistrationGateState extends State<RegistrationGate> {
       _notice = null;
     });
     try {
-      // Leave any temporary identity before signing into the existing owner email.
-      if (_client.auth.currentUser != null) {
-        await _client.auth.signOut();
+      final currentUser = _client.auth.currentUser;
+      if (currentUser != null && currentUser.isAnonymous) {
+        // Convert the existing temporary owner identity to an email identity.
+        // This preserves auth.uid(), so the existing owner profile and data remain linked.
+        await _client.auth.updateUser(
+          UserAttributes(email: email),
+          emailRedirectTo: _redirectUrl,
+        );
+        if (mounted) {
+          setState(() => _notice =
+              'أرسلنا رسالة تأكيد إلى $email. افتح الرابط من هذا الهاتف لإكمال ربط البريد بالحساب الحالي مع الاحتفاظ بصلاحياته وبياناته.');
+        }
+      } else {
+        // For a signed-out user, sign in only to an already-existing email account.
+        // Never sign out an active session here or silently create a new account.
+        await _client.auth.signInWithOtp(
+          email: email,
+          emailRedirectTo: _redirectUrl,
+          shouldCreateUser: false,
+        );
+        if (mounted) {
+          setState(() => _notice =
+              'أرسلنا رابط الدخول إلى $email. افتحه من الهاتف نفسه لإكمال تسجيل الدخول.');
+        }
       }
-      await _client.auth.signInWithOtp(
-        email: email,
-        emailRedirectTo: _redirectUrl,
-        shouldCreateUser: false,
-      );
-      if (mounted) setState(() => _notice =
-          'أرسلنا رابط الدخول إلى $email. افتحه من الهاتف نفسه للدخول بالحساب الأصلي.');
     } catch (e) {
       if (mounted) setState(() => _message = 'تعذر إرسال رسالة البريد: ${e.toString()}');
     } finally {
