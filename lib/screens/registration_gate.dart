@@ -29,7 +29,7 @@ class _RegistrationGateState extends State<RegistrationGate> {
   SupabaseClient get _client => Supabase.instance.client;
 
   bool _isThreePartName(String value) =>
-      value.trim().split(RegExp(r'\\s+')).where((part) => part.isNotEmpty).length >= 3;
+      value.trim().split(RegExp(r'\s+')).where((part) => part.isNotEmpty).length >= 3;
 
   @override
   void initState() {
@@ -136,7 +136,7 @@ class _RegistrationGateState extends State<RegistrationGate> {
   }
 
   Future<void> _saveFullName() async {
-    final fullName = _fullName.text.trim().replaceAll(RegExp(r'\\s+'), ' ');
+    final fullName = _fullName.text.trim().replaceAll(RegExp(r'\s+'), ' ');
     if (!_isThreePartName(fullName) || fullName.length > 80) {
       setState(() => _message = 'يرجى كتابة الاسم الثلاثي الحقيقي، بثلاث كلمات على الأقل.');
       return;
@@ -212,12 +212,10 @@ class _RegistrationGateState extends State<RegistrationGate> {
           ? await _client.auth.signInWithOAuth(
               provider,
               redirectTo: _redirectUrl,
-              authScreenLaunchMode: LaunchMode.externalApplication,
             )
           : await _client.auth.linkIdentity(
               provider,
               redirectTo: _redirectUrl,
-              authScreenLaunchMode: LaunchMode.externalApplication,
             );
       if (!started) {
         throw const AuthException('لم يبدأ تسجيل الدخول. تحقق من إعدادات مزود الخدمة.');
@@ -236,7 +234,7 @@ class _RegistrationGateState extends State<RegistrationGate> {
 
   Future<void> _continueWithEmail() async {
     final email = _email.text.trim();
-    if (!RegExp(r'^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$').hasMatch(email)) {
+    if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email)) {
       setState(() => _message = 'أدخل بريداً إلكترونياً صحيحاً.');
       return;
     }
