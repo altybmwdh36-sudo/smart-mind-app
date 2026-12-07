@@ -1,11 +1,13 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+import 'package:file_saver/file_saver.dart';
+import 'package:http/http.dart' as http;
 import 'package:video_player/video_player.dart';
 import 'package:youtube_player_iframe/youtube_player_iframe.dart';
 import '../services/video_service.dart';
-import '../widgets/video_social_actions.dart';
 
 const _screenNavy = Color(0xFF0B1426);
-const _pink = Color(0xFFE96AA8);
 const _turquoise = Color(0xFF35C9C5);
 
 class VideoPlayerPage extends StatefulWidget {
@@ -23,10 +25,90 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
   late final PageController _pageController;
   String? _error;
   bool _loading = true;
+  bool _downloading = false;
   int _loadToken = 0;
 
   SmartVideo get _video => widget.videos[_index];
   bool get _isYoutube => _video.sourceName == 'YouTube';
+
+  String? get _downloadExtension {
+    if (_isYoutube) return null;
+    final uri = Uri.tryParse(_video.videoUrl);
+    if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) return null;
+    final extension = uri.pathSegments.isEmpty
+        ? ''
+        : uri.pathSegments.last.split('.').last.toLowerCase();
+    const allowed = {'mp4', 'm4v', 'mov', 'webm', 'mpeg', 'mpg', '3gp'};
+    return allowed.contains(extension) ? extension : null;
+  }
+
+  Future<void> _downloadCurrentVideo() async {
+    final extension = _downloadExtension;
+    if (extension == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('هذا المصدر لا يوفّر رابط ملف فيديو مباشر قابلًا للتنزيل.')),
+      );
+      return;
+    }
+    if (_downloading) return;
+    setState(() => _downloading = true);
+    final client = http.Client();
+    try {
+      final uri = Uri.parse(_video.videoUrl);
+      final request = http.Request('GET', uri);
+      final streamed = await client.send(request).timeout(const Duration(seconds: 120));
+      if (streamed.statusCode != 200) {
+        throw Exception('تعذّر جلب ملف الفيديو (HTTP ${streamed.statusCode}).');
+      }
+      final contentType = (streamed.headers['content-type'] ?? '').toLowerCase();
+      if (!(contentType.startsWith('video/') ||
+          contentType.startsWith('application/octet-stream') ||
+          contentType.startsWith('application/mp4'))) {
+        throw Exception('الرابط لا يعيد ملف فيديو مباشرًا.');
+      }
+      const maxBytes = 250 * 1024 * 1024;
+      final declaredLength = streamed.contentLength;
+      if (declaredLength != null && declaredLength > maxBytes) {
+        throw Exception('حجم الفيديو أكبر من الحد المدعوم حاليًا (250 ميجابايت).');
+      }
+      final builder = BytesBuilder(copy: false);
+      var received = 0;
+      await for (final chunk in streamed.stream) {
+        received += chunk.length;
+        if (received > maxBytes) {
+          throw Exception('حجم الفيديو أكبر من الحد المدعوم حاليًا (250 ميجابايت).');
+        }
+        builder.add(chunk);
+      }
+      final safeName = _video.title
+          .replaceAll(RegExp(r'[^\w\u0600-\u06FF -]'), '')
+          .trim()
+          .replaceAll(RegExp(r'\s+'), '_');
+      final name = safeName.isEmpty ? 'smart_mind_video' : safeName;
+      final saved = await FileSaver.instance.saveAs(
+        name: name,
+        bytes: builder.takeBytes(),
+        ext: extension,
+        mimeType: extension == 'mp4' || extension == 'm4v'
+            ? MimeType.mp4Video
+            : MimeType.other,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(saved == null
+            ? 'تم إلغاء حفظ الفيديو.'
+            : 'تم حفظ الفيديو في الموقع الذي اخترته على الهاتف.')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('تعذّر تنزيل الفيديو: $error')),
+      );
+    } finally {
+      client.close();
+      if (mounted) setState(() => _downloading = false);
+    }
+  }
 
   @override
   void initState() {
@@ -203,130 +285,106 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     );
   }
 
-  Widget _framedPlayer() {
-    return LayoutBuilder(
-      builder: (context, constraints) => SizedBox(
-        width: constraints.maxWidth,
-        height: constraints.maxHeight,
-        child: Container(
-          padding: const EdgeInsets.all(1.4),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(13),
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [_pink, _turquoise],
-            ),
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(11),
-            child: ColoredBox(
-              color: Colors.black,
-              child: _player(),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _feedPage(int pageIndex) {
     final video = widget.videos[pageIndex];
     final isCurrent = pageIndex == _index;
-    return Container(
-      color: _screenNavy,
-      child: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(8, 2, 8, 8),
-              child: Row(
-                children: [
-                  IconButton(
-                    tooltip: 'رجوع',
-                    onPressed: () => Navigator.of(context).maybePop(),
-                    icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
-                  ),
-                  const Expanded(
-                    child: Text(
-                      'SMART MIND',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w800, letterSpacing: 1.1),
+    return ColoredBox(
+      color: Colors.black,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          // Immersive video surface: no card, border, SafeArea, or side padding.
+          if (isCurrent) _player()
+          else const Center(child: CircularProgressIndicator(color: _turquoise)),
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                child: Row(
+                  children: [
+                    IconButton.filledTonal(
+                      tooltip: 'رجوع',
+                      onPressed: () => Navigator.of(context).maybePop(),
+                      icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
+                      style: IconButton.styleFrom(backgroundColor: Colors.black45),
                     ),
-                  ),
-                  SizedBox(
-                    width: 44,
-                    child: Center(
-                      child: Text(
-                        '${pageIndex + 1}/${widget.videos.length}',
-                        style: const TextStyle(color: Colors.white70, fontSize: 11),
+                    const Spacer(),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: .58),
+                        borderRadius: BorderRadius.circular(22),
+                        border: Border.all(color: _turquoise.withValues(alpha: .8)),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.play_circle_fill_rounded, color: _turquoise, size: 18),
+                          const SizedBox(width: 6),
+                          Text(
+                            video.sourceName,
+                            style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800),
+                          ),
+                        ],
                       ),
                     ),
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
-                child: isCurrent
-                    ? _framedPlayer()
-                    : const Center(child: CircularProgressIndicator(color: _turquoise)),
-              ),
-            ),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [Color(0x000B1426), Color(0xFF101D32)],
-                ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    video.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.right,
-                    style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold, height: 1.35),
-                    textDirection: TextDirection.rtl,
-                  ),
-                  const SizedBox(height: 5),
-                  Text(
-                    'اسحب للتنقل بين الفيديوهات',
-                    style: const TextStyle(color: Colors.white70, fontSize: 11),
-                    textDirection: TextDirection.rtl,
-                  ),
-                  if (video.description.isNotEmpty) ...[
-                    const SizedBox(height: 6),
+                    const SizedBox(width: 8),
                     Text(
-                      video.description,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.right,
-                      style: const TextStyle(color: Color(0xFFD5DCE8), fontSize: 12, height: 1.35),
-                      textDirection: TextDirection.rtl,
+                      '${pageIndex + 1}/${widget.videos.length}',
+                      style: const TextStyle(color: Colors.white, fontSize: 11, shadows: [Shadow(color: Colors.black, blurRadius: 5)]),
+                    ),
+                    const SizedBox(width: 4),
+                    IconButton.filledTonal(
+                      tooltip: 'تنزيل الفيديو',
+                      onPressed: _downloading ? null : _downloadCurrentVideo,
+                      style: IconButton.styleFrom(backgroundColor: Colors.black45),
+                      icon: _downloading
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Icon(Icons.download_rounded, color: Colors.white),
                     ),
                   ],
-                  const SizedBox(height: 8),
-                  VideoSocialActions(
-                    videoKey: video.id,
-                    videoTitle: video.title,
-                    videoUrl: video.videoUrl,
-                    downloadable: video.sourceName == 'SMART MIND',
-                    channelId: video.channelId,
-                    channelName: video.channelName,
-                  ),
-                ],
+                ),
               ),
             ),
-          ],
-        ),
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: SafeArea(
+              top: false,
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(18, 34, 18, 12),
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Colors.transparent, Color(0xD9000000)],
+                  ),
+                ),
+                child: Text(
+                  video.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.right,
+                  textDirection: TextDirection.rtl,
+                  style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold, shadows: [Shadow(color: Colors.black87, blurRadius: 6)]),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

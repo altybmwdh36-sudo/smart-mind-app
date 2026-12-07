@@ -6,6 +6,7 @@ import 'screens/video_player_page.dart';
 import 'screens/account_screen.dart';
 import 'screens/publish_screen.dart';
 import 'screens/registration_gate.dart';
+import 'screens/search_browser_page.dart';
 import 'services/backend.dart';
 import 'services/app_settings.dart';
 import 'services/video_service.dart';
@@ -76,7 +77,7 @@ class _HomePageState extends State<HomePage> {
       ..shuffle(_recommendationRandom);
     final topic = topics.isEmpty ? 'التعليم والتحفيز الدراسي والنجاح' : topics.first;
     _lastRecommendationTopic = topic;
-    await _search(topic, updateSearchField: false);
+    await _searchVideos(topic, updateSearchField: false);
   }
   @override
   void dispose() { _speech.stop(); _searchController.dispose(); _videoService.dispose(); super.dispose(); }
@@ -111,7 +112,7 @@ class _HomePageState extends State<HomePage> {
           }
           if (result.finalResult) {
             _speech.stop();
-            if (words.isNotEmpty) _search(words);
+            if (words.isNotEmpty) _openGoogleSearch(words);
           }
         },
       );
@@ -125,13 +126,23 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
+  void _openGoogleSearch(String query) {
+    final term = query.trim();
+    if (term.isEmpty) return;
+    _searchController.text = term;
+    FocusScope.of(context).unfocus();
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => SearchBrowserPage(initialQuery: term),
+    ));
+  }
+
   String _expandedSearchTerm(String query) {
     // Keep the search query Arabic; the discovery service adds English
     // fallback searches only when Arabic results are limited.
     return query;
   }
 
-  Future<void> _search(String query, {bool updateSearchField = true}) async {
+  Future<void> _searchVideos(String query, {bool updateSearchField = true}) async {
     final requestId = ++_searchRequestId;
     final rawTerm = query.trim().isEmpty ? 'التعليم والتحفيز الدراسي والنجاح' : query.trim();
     final term = _expandedSearchTerm(rawTerm);
@@ -199,7 +210,7 @@ class _HomePageState extends State<HomePage> {
   ));
 
   Widget _home() => RefreshIndicator(
-    onRefresh: () => _searchController.text.trim().isEmpty ? _refreshRecommendations() : _search(_searchController.text),
+    onRefresh: _refreshRecommendations,
     child: ListView(padding: const EdgeInsets.fromLTRB(12, 10, 12, 18), children: [
       _heroBanner(),
       const SizedBox(height: 13),
@@ -339,7 +350,7 @@ class _HomePageState extends State<HomePage> {
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
-        onTap: () { if (index >= 6) setState(() => _tab = 0); _search(category.$1); },
+        onTap: () { if (index >= 6) setState(() => _tab = 0); _searchVideos(category.$1); },
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 10),
           child: Column(
@@ -393,7 +404,7 @@ class _HomePageState extends State<HomePage> {
     ),
   ]);
 
-  Widget _searchBox() => TextField(controller: _searchController, textInputAction: TextInputAction.search, onSubmitted: _search, decoration: InputDecoration(
+  Widget _searchBox() => TextField(controller: _searchController, textInputAction: TextInputAction.search, onSubmitted: _openGoogleSearch, decoration: InputDecoration(
     hintText: 'ابحث عن موضوع أو فيديو باللغة العربية...', prefixIcon: const Icon(Icons.search),
     suffixIcon: Row(mainAxisSize: MainAxisSize.min, children: [
       IconButton(
@@ -408,7 +419,14 @@ class _HomePageState extends State<HomePage> {
         },
         icon: Icon(_voiceListening ? Icons.mic : Icons.mic_none_rounded, color: _voiceListening ? Colors.red : teal),
       ),
-      IconButton(onPressed: () => _search(_searchController.text), icon: const Icon(Icons.arrow_forward)),
+      IconButton(onPressed: () => _openGoogleSearch(_searchController.text), icon: const Icon(Icons.arrow_forward)), 
+      IconButton(
+        tooltip: 'بحث Google والمتصفح',
+        onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+          builder: (_) => SearchBrowserPage(initialQuery: _searchController.text.trim()),
+        )),
+        icon: const Icon(Icons.travel_explore_rounded, color: teal),
+      ),
     ]),
     filled: true, fillColor: Colors.white, border: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: BorderSide.none),
   ));
@@ -418,7 +436,7 @@ class _HomePageState extends State<HomePage> {
     if (_error != null) return Card(color: Colors.white, child: Padding(padding: const EdgeInsets.all(18), child: Column(children: [
       const Icon(Icons.video_library_outlined, color: teal, size: 34), const SizedBox(height: 9),
       Text(_error!, textAlign: TextAlign.center), const SizedBox(height: 10),
-      OutlinedButton(onPressed: () => _search(_searchController.text), child: const Text('إعادة المحاولة')),
+      OutlinedButton(onPressed: () => _searchVideos(_searchController.text), child: const Text('إعادة المحاولة')),
     ])));
     if (_videos.isEmpty) return const Center(child: Text('لا توجد فيديوهات لعرضها حالياً.'));
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
