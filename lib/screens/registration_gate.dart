@@ -239,7 +239,391 @@ class _RegistrationGateState extends State<RegistrationGate> {
 
   Future<void> _continueWithEmail() async {
     final email = _email.text.trim();
-    if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+.hasMatch(email)) {
+    if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+
+      setState(() => _message = 'أدخل بريداً إلكترونياً صحيحاً.');
+      return;
+    }
+
+    setState(() {
+      _saving = true;
+      _message = null;
+      _notice = null;
+    });
+    try {
+      // Do not try to attach the owner's already-registered email to a fresh
+      // anonymous test account. Sign out of that temporary identity, then
+      // authenticate the existing email account without creating another user.
+      if (_client.auth.currentUser != null) {
+        await _client.auth.signOut();
+      }
+      await _client.auth.signInWithOtp(
+        email: email,
+        emailRedirectTo: _redirectUrl,
+        shouldCreateUser: false,
+      );
+      if (mounted) {
+        setState(() => _notice =
+            'أرسلنا رابط الدخول إلى $email. افتحه من الهاتف نفسه؛ سيدخل التطبيق بالحساب الأصلي وتُحمّل صلاحياته من قاعدة البيانات.');
+      }
+    } on AuthException catch (e) {
+      if (mounted) {
+        setState(() => _message =
+            'تعذر تسجيل الدخول بالبريد الحالي: ${e.message}. تأكد أن البريد موجود في Authentication → Users وأن إعداد رابط العودة smartmind://login-callback صحيح.');
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _message =
+            'تعذر إرسال رابط الدخول. تحقق من اتصال الإنترنت وإعدادات البريد ورابط العودة في Supabase.');
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_allowed) return widget.child;
+    if (_checking) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+
+    final user = SmartMindBackend.initialized ? _client.auth.currentUser : null;
+    final needsName = user != null && !_isThreePartName(_fullName.text.trim());
+
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        backgroundColor: const Color(0xFFF8F5FC),
+        body: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 440),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.psychology_alt_rounded, size: 76, color: Color(0xFF51258A)),
+                    const SizedBox(height: 12),
+                    const Text('الذكاء العقلي',
+                      style: TextStyle(fontSize: 29, fontWeight: FontWeight.w900, color: Color(0xFF24113F))),
+                    const SizedBox(height: 8),
+                    const Text('حساب واحد يحفظ اسمك واشتراكك ومنشوراتك حتى بعد إعادة تثبيت التطبيق.',
+                      textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: Colors.black87)),
+                    const SizedBox(height: 22),
+                    TextField(
+                      controller: _fullName,
+                      textCapitalization: TextCapitalization.words,
+                      maxLength: 80,
+                      decoration: const InputDecoration(
+                        labelText: 'الاسم الثلاثي الحقيقي',
+                        hintText: 'الاسم الأول والثاني والثالث',
+                        prefixIcon: Icon(Icons.person_outline),
+                        border: OutlineInputBorder(),
+                        filled: true,
+                        fillColor: Colors.white,
+                      ),
+                    ),
+                    if (needsName) ...[
+                      const SizedBox(height: 4),
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton(
+                          onPressed: _saving ? null : _saveFullName,
+                          style: FilledButton.styleFrom(backgroundColor: const Color(0xFF51258A), padding: const EdgeInsets.symmetric(vertical: 14)),
+                          child: Text(_saving ? 'جارٍ الحفظ...' : 'حفظ الاسم الثلاثي'),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      const Divider(),
+                      const Text('بعد حفظ الاسم، اربط حسابك بإحدى وسائل الدخول التالية:', textAlign: TextAlign.center),
+                    ] else if (user == null) ...[
+                      const SizedBox(height: 6),
+                      const Text('اختر وسيلة الدخول أو استعادة حسابك:', textAlign: TextAlign.center),
+                    ] else ...[
+                      const SizedBox(height: 6),
+                      const Text('اربط حسابك الآن حتى لا تفقده عند حذف التطبيق:', textAlign: TextAlign.center),
+                    ],
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: _saving ? null : () => _continueWithProvider(OAuthProvider.google),
+                        icon: const Icon(Icons.g_mobiledata, size: 28, color: Color(0xFF4285F4)),
+                        label: const Text('المتابعة باستخدام حساب Google'),
+                        style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14), backgroundColor: Colors.white),
+                      ),
+                    ),
+                    const SizedBox(height: 9),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: _saving ? null : () => _continueWithProvider(OAuthProvider.facebook),
+                        icon: const Icon(Icons.facebook, size: 23, color: Color(0xFF1877F2)),
+                        label: const Text('المتابعة باستخدام Facebook'),
+                        style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14), backgroundColor: Colors.white),
+                      ),
+                    ),
+                    const SizedBox(height: 9),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: _saving ? null : () => setState(() => _showEmailField = !_showEmailField),
+                        icon: const Icon(Icons.email_outlined, color: Color(0xFF51258A)),
+                        label: const Text('الدخول ببريد إلكتروني آخر'),
+                        style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14), backgroundColor: Colors.white),
+                      ),
+                    ),
+                    if (_showEmailField) ...[
+                      const SizedBox(height: 10),
+                      TextField(
+                        controller: _email,
+                        keyboardType: TextInputType.emailAddress,
+                        textDirection: TextDirection.ltr,
+                        decoration: const InputDecoration(
+                          labelText: 'البريد الإلكتروني',
+                          hintText: 'name@example.com',
+                          prefixIcon: Icon(Icons.alternate_email),
+                          border: OutlineInputBorder(),
+                          filled: true,
+                          fillColor: Colors.white,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton(
+                          onPressed: _saving ? null : _continueWithEmail,
+                          style: FilledButton.styleFrom(backgroundColor: const Color(0xFF51258A), padding: const EdgeInsets.symmetric(vertical: 14)),
+                          child: Text(_saving ? 'جارٍ الإرسال...' : 'إرسال رابط الدخول والتحقق'),
+                        ),
+                      ),
+                    ],
+                    if (_notice != null) ...[
+                      const SizedBox(height: 14),
+                      Text(_notice!, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF276749))),
+                    ],
+                    if (_message != null) ...[
+                      const SizedBox(height: 14),
+                      Text(_message!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.redAccent)),
+                      const SizedBox(height: 8),
+                      TextButton(
+                        onPressed: () {
+                          setState(() {
+                            _checking = true;
+                            _message = null;
+                          });
+                          _checkAccess();
+                        },
+                        child: const Text('إعادة المحاولة'),
+                      ),
+                    ],
+                    const SizedBox(height: 12),
+                    const Text('الاشتراك مجاني • لا نطلب رقم هاتف أو كلمة مرور',
+                      textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Colors.black54)),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+).hasMatch(email)) {
+      setState(() => _message = 'أدخل بريداً إلكترونياً صحيحاً.');
+      return;
+    }
+
+    setState(() {
+      _saving = true;
+      _message = null;
+      _notice = null;
+    });
+    try {
+      // Do not try to attach the owner's already-registered email to a fresh
+      // anonymous test account. Sign out of that temporary identity, then
+      // authenticate the existing email account without creating another user.
+      if (_client.auth.currentUser != null) {
+        await _client.auth.signOut();
+      }
+      await _client.auth.signInWithOtp(
+        email: email,
+        emailRedirectTo: _redirectUrl,
+        shouldCreateUser: false,
+      );
+      if (mounted) {
+        setState(() => _notice =
+            'أرسلنا رابط الدخول إلى $email. افتحه من الهاتف نفسه؛ سيدخل التطبيق بالحساب الأصلي وتُحمّل صلاحياته من قاعدة البيانات.');
+      }
+    } on AuthException catch (e) {
+      if (mounted) {
+        setState(() => _message =
+            'تعذر تسجيل الدخول بالبريد الحالي: ${e.message}. تأكد أن البريد موجود في Authentication → Users وأن إعداد رابط العودة smartmind://login-callback صحيح.');
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _message =
+            'تعذر إرسال رابط الدخول. تحقق من اتصال الإنترنت وإعدادات البريد ورابط العودة في Supabase.');
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_allowed) return widget.child;
+    if (_checking) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+
+    final user = SmartMindBackend.initialized ? _client.auth.currentUser : null;
+    final needsName = user != null && !_isThreePartName(_fullName.text.trim());
+
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        backgroundColor: const Color(0xFFF8F5FC),
+        body: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 440),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.psychology_alt_rounded, size: 76, color: Color(0xFF51258A)),
+                    const SizedBox(height: 12),
+                    const Text('الذكاء العقلي',
+                      style: TextStyle(fontSize: 29, fontWeight: FontWeight.w900, color: Color(0xFF24113F))),
+                    const SizedBox(height: 8),
+                    const Text('حساب واحد يحفظ اسمك واشتراكك ومنشوراتك حتى بعد إعادة تثبيت التطبيق.',
+                      textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: Colors.black87)),
+                    const SizedBox(height: 22),
+                    TextField(
+                      controller: _fullName,
+                      textCapitalization: TextCapitalization.words,
+                      maxLength: 80,
+                      decoration: const InputDecoration(
+                        labelText: 'الاسم الثلاثي الحقيقي',
+                        hintText: 'الاسم الأول والثاني والثالث',
+                        prefixIcon: Icon(Icons.person_outline),
+                        border: OutlineInputBorder(),
+                        filled: true,
+                        fillColor: Colors.white,
+                      ),
+                    ),
+                    if (needsName) ...[
+                      const SizedBox(height: 4),
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton(
+                          onPressed: _saving ? null : _saveFullName,
+                          style: FilledButton.styleFrom(backgroundColor: const Color(0xFF51258A), padding: const EdgeInsets.symmetric(vertical: 14)),
+                          child: Text(_saving ? 'جارٍ الحفظ...' : 'حفظ الاسم الثلاثي'),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      const Divider(),
+                      const Text('بعد حفظ الاسم، اربط حسابك بإحدى وسائل الدخول التالية:', textAlign: TextAlign.center),
+                    ] else if (user == null) ...[
+                      const SizedBox(height: 6),
+                      const Text('اختر وسيلة الدخول أو استعادة حسابك:', textAlign: TextAlign.center),
+                    ] else ...[
+                      const SizedBox(height: 6),
+                      const Text('اربط حسابك الآن حتى لا تفقده عند حذف التطبيق:', textAlign: TextAlign.center),
+                    ],
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: _saving ? null : () => _continueWithProvider(OAuthProvider.google),
+                        icon: const Icon(Icons.g_mobiledata, size: 28, color: Color(0xFF4285F4)),
+                        label: const Text('المتابعة باستخدام حساب Google'),
+                        style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14), backgroundColor: Colors.white),
+                      ),
+                    ),
+                    const SizedBox(height: 9),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: _saving ? null : () => _continueWithProvider(OAuthProvider.facebook),
+                        icon: const Icon(Icons.facebook, size: 23, color: Color(0xFF1877F2)),
+                        label: const Text('المتابعة باستخدام Facebook'),
+                        style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14), backgroundColor: Colors.white),
+                      ),
+                    ),
+                    const SizedBox(height: 9),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: _saving ? null : () => setState(() => _showEmailField = !_showEmailField),
+                        icon: const Icon(Icons.email_outlined, color: Color(0xFF51258A)),
+                        label: const Text('الدخول ببريد إلكتروني آخر'),
+                        style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14), backgroundColor: Colors.white),
+                      ),
+                    ),
+                    if (_showEmailField) ...[
+                      const SizedBox(height: 10),
+                      TextField(
+                        controller: _email,
+                        keyboardType: TextInputType.emailAddress,
+                        textDirection: TextDirection.ltr,
+                        decoration: const InputDecoration(
+                          labelText: 'البريد الإلكتروني',
+                          hintText: 'name@example.com',
+                          prefixIcon: Icon(Icons.alternate_email),
+                          border: OutlineInputBorder(),
+                          filled: true,
+                          fillColor: Colors.white,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton(
+                          onPressed: _saving ? null : _continueWithEmail,
+                          style: FilledButton.styleFrom(backgroundColor: const Color(0xFF51258A), padding: const EdgeInsets.symmetric(vertical: 14)),
+                          child: Text(_saving ? 'جارٍ الإرسال...' : 'إرسال رابط الدخول والتحقق'),
+                        ),
+                      ),
+                    ],
+                    if (_notice != null) ...[
+                      const SizedBox(height: 14),
+                      Text(_notice!, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF276749))),
+                    ],
+                    if (_message != null) ...[
+                      const SizedBox(height: 14),
+                      Text(_message!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.redAccent)),
+                      const SizedBox(height: 8),
+                      TextButton(
+                        onPressed: () {
+                          setState(() {
+                            _checking = true;
+                            _message = null;
+                          });
+                          _checkAccess();
+                        },
+                        child: const Text('إعادة المحاولة'),
+                      ),
+                    ],
+                    const SizedBox(height: 12),
+                    const Text('الاشتراك مجاني • لا نطلب رقم هاتف أو كلمة مرور',
+                      textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Colors.black54)),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+).hasMatch(email)) {
       setState(() => _message = 'أدخل بريداً إلكترونياً صحيحاً.');
       return;
     }
