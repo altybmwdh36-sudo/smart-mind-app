@@ -53,6 +53,29 @@ jobs:
           cache: true
       - name: Generate Android platform files
         run: flutter create --platforms=android --project-name=smart_mind_app --org=com.smartmind .
+      - name: Configure SMART MIND authentication deep link
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          source = manifest.read_text()
+          marker = 'android:scheme="smartmind"'
+          if marker not in source:
+              callback = """          <intent-filter>
+                          <action android:name="android.intent.action.VIEW" />
+                          <category android:name="android.intent.category.DEFAULT" />
+                          <category android:name="android.intent.category.BROWSABLE" />
+                          <data android:scheme="smartmind" android:host="login-callback" />
+                      </intent-filter>
+              """
+              if "</activity>" not in source:
+                  raise SystemExit("Main Android activity was not found for the auth callback.")
+              source = source.replace("</activity>", callback + "\n        </activity>", 1)
+              manifest.write_text(source)
+          print("SMART MIND auth callback is registered in AndroidManifest.xml")
+          PY
       - name: Enable Android internet and microphone permissions
         run: sed -i '/<manifest/a\    <uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />' android/app/src/main/AndroidManifest.xml
       - name: Install dependencies
