@@ -1,4 +1,8 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+import 'package:file_saver/file_saver.dart';
+import 'package:http/http.dart' as http;
 import 'package:video_player/video_player.dart';
 import 'package:youtube_player_iframe/youtube_player_iframe.dart';
 import '../services/video_service.dart';
@@ -21,10 +25,78 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
   late final PageController _pageController;
   String? _error;
   bool _loading = true;
+  bool _downloading = false;
   int _loadToken = 0;
 
   SmartVideo get _video => widget.videos[_index];
   bool get _isYoutube => _video.sourceName == 'YouTube';
+
+  String? get _downloadExtension {
+    if (_isYoutube) return null;
+    final uri = Uri.tryParse(_video.videoUrl);
+    if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) return null;
+    final extension = uri.pathSegments.isEmpty
+        ? ''
+        : uri.pathSegments.last.split('.').last.toLowerCase();
+    const allowed = {'mp4', 'm4v', 'mov', 'webm', 'mpeg', 'mpg', '3gp'};
+    return allowed.contains(extension) ? extension : null;
+  }
+
+  Future<void> _downloadCurrentVideo() async {
+    final extension = _downloadExtension;
+    if (extension == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('هذا المصدر لا يوفّر رابط ملف فيديو مباشر قابلًا للتنزيل.')),
+      );
+      return;
+    }
+    if (_downloading) return;
+    setState(() => _downloading = true);
+    try {
+      final uri = Uri.parse(_video.videoUrl);
+      final response = await http.get(uri).timeout(const Duration(seconds: 120));
+      if (response.statusCode != 200) {
+        throw Exception('تعذّر جلب ملف الفيديو (HTTP ${response.statusCode}).');
+      }
+      const maxBytes = 250 * 1024 * 1024;
+      if (response.bodyBytes.length > maxBytes) {
+        throw Exception('حجم الفيديو أكبر من الحد المدعوم حاليًا (250 ميجابايت).');
+      }
+      final contentType = (response.headers['content-type'] ?? '').toLowerCase();
+      if (!(contentType.startsWith('video/') ||
+          contentType.startsWith('application/octet-stream') ||
+          contentType.startsWith('application/mp4'))) {
+        throw Exception('الرابط لا يعيد ملف فيديو مباشرًا.');
+      }
+      final safeName = _video.title
+          .replaceAll(RegExp(r'[^\\w\\u0600-\\u06FF -]'), '')
+          .trim()
+          .replaceAll(RegExp(r'\\s+'), '_');
+      final name = safeName.isEmpty ? 'smart_mind_video' : safeName;
+      final saved = await FileSaver.instance.saveAs(
+        name: name,
+        bytes: Uint8List.fromList(response.bodyBytes),
+        ext: extension,
+        mimeType: extension == 'mp4' || extension == 'm4v'
+            ? MimeType.mp4Video
+            : MimeType.other,
+        dialogTitle: 'حفظ الفيديو على الهاتف',
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(saved == null
+            ? 'تم إلغاء حفظ الفيديو.'
+            : 'تم تجهيز الفيديو للحفظ على الهاتف.')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('تعذّر تنزيل الفيديو: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _downloading = false);
+    }
+  }
 
   @override
   void initState() {
@@ -252,6 +324,22 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                     Text(
                       '${pageIndex + 1}/${widget.videos.length}',
                       style: const TextStyle(color: Colors.white, fontSize: 11, shadows: [Shadow(color: Colors.black, blurRadius: 5)]),
+                    ),
+                    const SizedBox(width: 4),
+                    IconButton.filledTonal(
+                      tooltip: 'تنزيل الفيديو',
+                      onPressed: _downloading ? null : _downloadCurrentVideo,
+                      style: IconButton.styleFrom(backgroundColor: Colors.black45),
+                      icon: _downloading
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Icon(Icons.download_rounded, color: Colors.white),
                     ),
                   ],
                 ),
