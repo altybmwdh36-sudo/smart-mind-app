@@ -110,7 +110,7 @@ class _RegistrationGateState extends State<RegistrationGate> {
 
       if (!mounted) return;
       setState(() {
-        _allowed = nameValid && (active || privileged) && !user.isAnonymous;
+        _allowed = nameValid && (role == 'owner' || ((active || role == 'admin') && !user.isAnonymous));
         _checking = false;
         if (!nameValid) {
           _message = null;
@@ -174,11 +174,13 @@ class _RegistrationGateState extends State<RegistrationGate> {
         throw const AuthException('لم يتم تأكيد الاسم أو الاشتراك المجاني في قاعدة البيانات. تحقق من إعدادات الاشتراك.');
       }
       if (user.isAnonymous) {
-        setState(() => _notice = 'تم حفظ الاسم. أكمل ربط الحساب ببريدك أو Google أو Facebook ليصبح قابلاً للاستعادة.');
+        setState(() => _notice = role == 'owner'
+            ? 'تم التحقق من صلاحية المالك. يمكنك الدخول الآن، ويُنصح بربط الحساب لاحقاً لحفظه واستعادته.'
+            : 'تم حفظ الاسم. أكمل ربط الحساب ببريدك أو Google أو Facebook ليصبح قابلاً للاستعادة.');
       }
       if (mounted) {
         setState(() {
-          _allowed = !user.isAnonymous;
+          _allowed = role == 'owner' || !user.isAnonymous;
           _fullName.text = savedName;
         });
       }
