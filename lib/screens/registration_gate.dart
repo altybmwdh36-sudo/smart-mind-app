@@ -182,7 +182,10 @@ class _RegistrationGateState extends State<RegistrationGate> {
       }
       if (mounted) {
         setState(() {
-          _allowed = !user.isAnonymous;
+          // A role read from this user's own database profile is the authority
+          // for legacy owner recovery; an anonymous session must not block its owner.
+          _allowed = role == 'owner' || role == 'super_admin' ||
+              (!user.isAnonymous && (active || privileged));
           _fullName.text = savedName;
         });
       }
