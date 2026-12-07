@@ -31,6 +31,9 @@ class _RegistrationGateState extends State<RegistrationGate> {
   bool _isThreePartName(String value) =>
       value.trim().split(RegExp(r'\s+')).where((part) => part.isNotEmpty).length >= 3;
 
+  bool _isPrivilegedRole(String role) =>
+      role == 'admin' || role == 'owner' || role == 'super_admin';
+
   @override
   void initState() {
     super.initState();
@@ -169,7 +172,7 @@ class _RegistrationGateState extends State<RegistrationGate> {
           .eq('user_id', user.id)
           .maybeSingle();
       final active = (subscription?['status'] ?? '') == 'active';
-      final privileged = role == 'admin' || role == 'owner';
+      final privileged = _isPrivilegedRole(role);
 
       if (!_isThreePartName(savedName) || !(active || privileged)) {
         throw const AuthException('لم يتم تأكيد الاسم أو الاشتراك المجاني في قاعدة البيانات. تحقق من إعدادات الاشتراك.');
