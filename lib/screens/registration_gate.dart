@@ -172,7 +172,7 @@ class _RegistrationGateState extends State<RegistrationGate> {
           .eq('user_id', user.id)
           .maybeSingle();
       final active = (subscription?['status'] ?? '') == 'active';
-      final privileged = role == 'admin' || role == 'owner';
+      final privileged = _isPrivilegedRole(role);
 
       if (!_isThreePartName(savedName) || !(active || privileged)) {
         throw StateError('لم يتم تأكيد الاسم أو الاشتراك المجاني في قاعدة البيانات. تحقق من إعدادات الاشتراك.');
@@ -189,9 +189,7 @@ class _RegistrationGateState extends State<RegistrationGate> {
     } on PostgrestException catch (e) {
       if (mounted) setState(() => _message = 'تعذر حفظ الاسم: ${e.toString()}');
     } catch (e) {
-      if (mounted) setState(() => _message = e.message);
-    } catch (_) {
-      if (mounted) setState(() => _message = 'تعذر إكمال التسجيل. تحقق من الاتصال وقاعدة البيانات.');
+      if (mounted) setState(() => _message = 'تعذر إكمال التسجيل: ${e.toString()}');
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -227,9 +225,7 @@ class _RegistrationGateState extends State<RegistrationGate> {
         setState(() => _notice = 'أكمل التحقق في صفحة ${provider == OAuthProvider.google ? 'Google' : 'Facebook'}، وسيعود التطبيق تلقائياً.');
       }
     } catch (e) {
-      if (mounted) setState(() => _message = '${e.toString()} إذا كان الحساب مرتبطاً بحساب آخر، سجّل الخروج ثم ادخل بالحساب الأصلي.');
-    } catch (_) {
-      if (mounted) setState(() => _message = 'تعذر بدء تسجيل الدخول. تأكد من تفعيل المزود وإعداد رابط العودة في Supabase.');
+      if (mounted) setState(() => _message = 'تعذر بدء تسجيل الدخول: ${e.toString()}');
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -260,9 +256,7 @@ class _RegistrationGateState extends State<RegistrationGate> {
       if (mounted) setState(() => _notice =
           'أرسلنا رابط الدخول إلى $email. افتحه من الهاتف نفسه للدخول بالحساب الأصلي.');
     } catch (e) {
-      if (mounted) setState(() => _message = '${e.toString()} إذا كان البريد مستخدماً بالفعل، استخدم خيار الدخول بالبريد نفسه بعد تسجيل الخروج من الحساب المؤقت.');
-    } catch (_) {
-      if (mounted) setState(() => _message = 'تعذر إرسال رسالة البريد. تحقق من صحة العنوان وإعدادات البريد في Supabase.');
+      if (mounted) setState(() => _message = 'تعذر إرسال رسالة البريد: ${e.toString()}');
     } finally {
       if (mounted) setState(() => _saving = false);
     }
