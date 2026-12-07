@@ -110,7 +110,9 @@ class _RegistrationGateState extends State<RegistrationGate> {
 
       if (!mounted) return;
       setState(() {
-        _allowed = nameValid && (active || privileged) && !user.isAnonymous;
+        // Preserve the legacy owner/admin session even when Supabase marks it anonymous.
+        // Regular members still need a permanent identity and an active subscription.
+        _allowed = nameValid && (privileged || (active && !user.isAnonymous));
         _checking = false;
         if (!nameValid) {
           _message = null;
@@ -178,7 +180,8 @@ class _RegistrationGateState extends State<RegistrationGate> {
       }
       if (mounted) {
         setState(() {
-          _allowed = !user.isAnonymous;
+          // A verified owner/admin role is sufficient for the legacy owner session.
+          _allowed = privileged || !user.isAnonymous;
           _fullName.text = savedName;
         });
       }
