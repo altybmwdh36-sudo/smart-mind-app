@@ -2,10 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 import 'package:youtube_player_iframe/youtube_player_iframe.dart';
 import '../services/video_service.dart';
-import '../widgets/video_social_actions.dart';
 
 const _screenNavy = Color(0xFF0B1426);
-const _pink = Color(0xFFE96AA8);
 const _turquoise = Color(0xFF35C9C5);
 
 class VideoPlayerPage extends StatefulWidget {
@@ -199,33 +197,6 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _framedPlayer() {
-    return LayoutBuilder(
-      builder: (context, constraints) => SizedBox(
-        width: constraints.maxWidth,
-        height: constraints.maxHeight,
-        child: Container(
-          padding: const EdgeInsets.all(1.4),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(13),
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [_pink, _turquoise],
-            ),
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(11),
-            child: ColoredBox(
-              color: Colors.black,
-              child: _player(),
-            ),
-          ),
-        ),
       ),
     );
   }
