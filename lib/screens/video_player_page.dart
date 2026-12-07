@@ -233,100 +233,87 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
   Widget _feedPage(int pageIndex) {
     final video = widget.videos[pageIndex];
     final isCurrent = pageIndex == _index;
-    return Container(
-      color: _screenNavy,
-      child: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(8, 2, 8, 8),
-              child: Row(
-                children: [
-                  IconButton(
-                    tooltip: 'رجوع',
-                    onPressed: () => Navigator.of(context).maybePop(),
-                    icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
-                  ),
-                  const Expanded(
-                    child: Text(
-                      'SMART MIND',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w800, letterSpacing: 1.1),
+    return ColoredBox(
+      color: Colors.black,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          // Immersive video surface: no card, border, SafeArea, or side padding.
+          if (isCurrent) _player()
+          else const Center(child: CircularProgressIndicator(color: _turquoise)),
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                child: Row(
+                  children: [
+                    IconButton.filledTonal(
+                      tooltip: 'رجوع',
+                      onPressed: () => Navigator.of(context).maybePop(),
+                      icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
+                      style: IconButton.styleFrom(backgroundColor: Colors.black45),
                     ),
-                  ),
-                  SizedBox(
-                    width: 44,
-                    child: Center(
-                      child: Text(
-                        '${pageIndex + 1}/${widget.videos.length}',
-                        style: const TextStyle(color: Colors.white70, fontSize: 11),
+                    const Spacer(),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: .58),
+                        borderRadius: BorderRadius.circular(22),
+                        border: Border.all(color: _turquoise.withValues(alpha: .8)),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.play_circle_fill_rounded, color: _turquoise, size: 18),
+                          const SizedBox(width: 6),
+                          Text(
+                            video.sourceName,
+                            style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800),
+                          ),
+                        ],
                       ),
                     ),
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
-                child: isCurrent
-                    ? _framedPlayer()
-                    : const Center(child: CircularProgressIndicator(color: _turquoise)),
-              ),
-            ),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [Color(0x000B1426), Color(0xFF101D32)],
-                ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    video.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.right,
-                    style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold, height: 1.35),
-                    textDirection: TextDirection.rtl,
-                  ),
-                  const SizedBox(height: 5),
-                  Text(
-                    'اسحب للتنقل بين الفيديوهات',
-                    style: const TextStyle(color: Colors.white70, fontSize: 11),
-                    textDirection: TextDirection.rtl,
-                  ),
-                  if (video.description.isNotEmpty) ...[
-                    const SizedBox(height: 6),
+                    const SizedBox(width: 8),
                     Text(
-                      video.description,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.right,
-                      style: const TextStyle(color: Color(0xFFD5DCE8), fontSize: 12, height: 1.35),
-                      textDirection: TextDirection.rtl,
+                      '${pageIndex + 1}/${widget.videos.length}',
+                      style: const TextStyle(color: Colors.white, fontSize: 11, shadows: [Shadow(color: Colors.black, blurRadius: 5)]),
                     ),
                   ],
-                  const SizedBox(height: 8),
-                  VideoSocialActions(
-                    videoKey: video.id,
-                    videoTitle: video.title,
-                    videoUrl: video.videoUrl,
-                    downloadable: video.sourceName == 'SMART MIND',
-                    channelId: video.channelId,
-                    channelName: video.channelName,
-                  ),
-                ],
+                ),
               ),
             ),
-          ],
-        ),
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: SafeArea(
+              top: false,
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(18, 34, 18, 12),
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Colors.transparent, Color(0xD9000000)],
+                  ),
+                ),
+                child: Text(
+                  video.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.right,
+                  textDirection: TextDirection.rtl,
+                  style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold, shadows: [Shadow(color: Colors.black87, blurRadius: 6)]),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
