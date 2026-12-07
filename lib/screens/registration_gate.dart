@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../services/backend.dart';
 
-/// Requires a permanent, recoverable identity and a verified three-part name.
+/// Free, no-OTP registration. Phone numbers are contact labels, not verified identities.
 class RegistrationGate extends StatefulWidget {
   const RegistrationGate({super.key, required this.child});
   final Widget child;
@@ -13,26 +13,19 @@ class RegistrationGate extends StatefulWidget {
 }
 
 class _RegistrationGateState extends State<RegistrationGate> {
-  static const _redirectUrl = 'smartmind://login-callback';
-
-  final _fullName = TextEditingController();
-  final _email = TextEditingController(text: 'altybmwdh36@gmail.com');
+  final _name = TextEditingController();
+  final _phone = TextEditingController();
   StreamSubscription<AuthState>? _authSubscription;
-
   bool _checking = true;
   bool _saving = false;
   bool _allowed = false;
-  bool _showEmailField = false;
   String? _message;
   String? _notice;
 
   SupabaseClient get _client => Supabase.instance.client;
 
-  bool _isPrivilegedRole(String role) =>
-      role == 'admin' || role == 'owner' || role == 'super_admin';
-
-  bool _isThreePartName(String value) =>
-      value.trim().split(RegExp(r'\s+')).where((part) => part.isNotEmpty).length >= 3;
+  bool _isOwner(String role) => role == 'owner' || role == 'super_admin';
+  bool _isAdmin(String role) => role == 'admin' || _isOwner(role);
 
   @override
   void initState() {
@@ -42,49 +35,37 @@ class _RegistrationGateState extends State<RegistrationGate> {
       _authSubscription = _client.auth.onAuthStateChange.listen((state) {
         if (state.event == AuthChangeEvent.signedIn ||
             state.event == AuthChangeEvent.userUpdated) {
-          _reloadAfterAuthentication();
+          _checkAccess();
         } else if (state.event == AuthChangeEvent.signedOut && mounted) {
           setState(() {
             _allowed = false;
             _checking = false;
-            _message = null;
           });
         }
       });
     }
   }
 
-  Future<void> _reloadAfterAuthentication() async {
-    try {
-      // Refresh after identity linking so RLS sees the permanent-user claim.
-      if (_client.auth.currentSession != null) {
-        await _client.auth.refreshSession();
-      }
-    } catch (_) {
-      // The normal access check below will display a useful recovery message.
-    }
-    await _checkAccess();
-  }
-
   @override
   void dispose() {
     _authSubscription?.cancel();
-    _fullName.dispose();
-    _email.dispose();
+    _name.dispose();
+    _phone.dispose();
     super.dispose();
   }
 
+  bool _validName(String value) => value.trim().length >= 2 && value.trim().length <= 80;
+  bool _validPhone(String value) =>
+      RegExp(r'^\+?[0-9٠-٩۰-۹][0-9٠-٩۰-۹ ()-]{5,19}$').hasMatch(value.trim());
+
   Future<void> _checkAccess() async {
     if (!SmartMindBackend.initialized) {
-      if (mounted) {
-        setState(() {
-          _checking = false;
-          _message = 'تعذر الاتصال بخدمة الحسابات. تحقق من إعداد الاتصال ثم أعد المحاولة.';
-        });
-      }
+      if (mounted) setState(() {
+        _checking = false;
+        _message = 'تعذر الاتصال بخدمة الحسابات. تحقق من إعداد الاتصال ثم أعد المحاولة.';
+      });
       return;
     }
-
     try {
       final user = _client.auth.currentUser;
       if (user == null) {
@@ -94,38 +75,29 @@ class _RegistrationGateState extends State<RegistrationGate> {
         });
         return;
       }
-
       final profile = await _client.from('profiles')
-          .select('username,role')
+          .select('username,phone,role')
           .eq('id', user.id)
           .maybeSingle();
-      final fullName = (profile?['username'] ?? '').toString().trim();
-      if (fullName.isNotEmpty) _fullName.text = fullName;
-
+      final name = (profile?['username'] ?? '').toString().trim();
+      final phone = (profile?['phone'] ?? '').toString().trim();
       final role = (profile?['role'] ?? 'member').toString();
+      if (name.isNotEmpty) _name.text = name;
+      if (phone.isNotEmpty) _phone.text = phone;
+
       final subscription = await _client.from('subscriptions')
           .select('status')
           .eq('user_id', user.id)
           .maybeSingle();
       final active = (subscription?['status'] ?? '') == 'active';
-      final privileged = _isPrivilegedRole(role);
-      final nameValid = _isThreePartName(fullName);
-
+      final owner = _isOwner(role);
       if (!mounted) return;
       setState(() {
-        _allowed = (role == 'owner' || role == 'super_admin') ||
-            (nameValid && (active || privileged) && !user.isAnonymous);
+        _allowed = owner || (name.length >= 2 && phone.isNotEmpty && active);
         _checking = false;
-        if (!nameValid) {
-          _message = null;
-          _notice = user.isAnonymous
-              ? 'اربط حسابك أولاً حتى لا تفقد بياناتك عند حذف التطبيق، ثم احفظ اسمك الثلاثي.'
-              : 'أكمل اسمك الثلاثي الحقيقي للمتابعة.';
-        } else if (!active && !privileged) {
-          _message = 'اشتراك هذا الحساب غير نشط. لا يمكن فتح التطبيق قبل تفعيل الاشتراك.';
-          _notice = null;
-        } else if (user.isAnonymous) {
-          _notice = 'هذا الحساب مؤقت. اربطه ببريدك أو Google أو Facebook لحفظه واستعادته بعد إعادة التثبيت.';
+        _message = null;
+        if (!_allowed && name.isNotEmpty && !active && !_isAdmin(role)) {
+          _notice = 'أكمل بياناتك واضغط «اشتراك مجاني» لتفعيل اشتراكك.';
         } else {
           _notice = null;
         }
@@ -133,20 +105,24 @@ class _RegistrationGateState extends State<RegistrationGate> {
     } catch (_) {
       if (mounted) setState(() {
         _checking = false;
-        _message = 'تعذر التحقق من الحساب والاشتراك. تحقق من الإنترنت وإعدادات قاعدة البيانات ثم أعد المحاولة.';
+        _message = 'تعذر التحقق من الحساب. تأكد من تطبيق تحديث قاعدة البيانات ثم أعد المحاولة.';
       });
     }
   }
 
-  Future<void> _saveFullName() async {
-    final fullName = _fullName.text.trim().replaceAll(RegExp(r'\s+'), ' ');
-    if (!_isThreePartName(fullName) || fullName.length > 80) {
-      setState(() => _message = 'يرجى كتابة الاسم الثلاثي الحقيقي، بثلاث كلمات على الأقل.');
+  Future<void> _subscribeFree() async {
+    final name = _name.text.trim().replaceAll(RegExp(r'\s+'), ' ');
+    final phone = _phone.text.trim();
+    if (!_validName(name)) {
+      setState(() => _message = 'اكتب اسم المشترك (حرفان على الأقل).');
       return;
     }
-    final user = _client.auth.currentUser;
-    if (user == null) {
-      setState(() => _message = 'ابدأ بتسجيل الدخول عبر Google أو Facebook أو البريد الإلكتروني أولاً.');
+    if (!_validPhone(phone)) {
+      setState(() => _message = 'أدخل رقم هاتف صحيحاً.');
+      return;
+    }
+    if (!SmartMindBackend.initialized) {
+      setState(() => _message = 'خدمة الحسابات غير متاحة حالياً.');
       return;
     }
 
@@ -155,125 +131,51 @@ class _RegistrationGateState extends State<RegistrationGate> {
       _message = null;
       _notice = null;
     });
-
     try {
-      await _client.from('profiles')
-          .update({'username': fullName})
-          .eq('id', user.id);
+      var user = _client.auth.currentUser;
+      if (user == null) {
+        // Anonymous Auth creates a private app session; no SMS/email/password is sent.
+        final response = await _client.auth.signInAnonymously();
+        user = response.user;
+      }
+      if (user == null) throw StateError('لم يتم إنشاء جلسة الحساب. تحقق من تفعيل Anonymous Sign-ins في Supabase.');
+
+      // The database trigger creates the free subscription after the username is saved.
+      // Phone is stored as unverified contact information only.
+      await _client.from('profiles').update({
+        'username': name,
+        'phone': phone,
+      }).eq('id', user.id);
 
       final profile = await _client.from('profiles')
-          .select('username,role')
+          .select('username,phone,role')
           .eq('id', user.id)
           .maybeSingle();
       final savedName = (profile?['username'] ?? '').toString().trim();
+      final savedPhone = (profile?['phone'] ?? '').toString().trim();
       final role = (profile?['role'] ?? 'member').toString();
       final subscription = await _client.from('subscriptions')
           .select('status')
           .eq('user_id', user.id)
           .maybeSingle();
       final active = (subscription?['status'] ?? '') == 'active';
-      final privileged = _isPrivilegedRole(role);
 
-      if (!_isThreePartName(savedName) || !(active || privileged)) {
-        throw StateError('لم يتم تأكيد الاسم أو الاشتراك المجاني في قاعدة البيانات. تحقق من إعدادات الاشتراك.');
+      if (savedName != name || savedPhone != phone || !(active || _isAdmin(role))) {
+        throw StateError('لم يتم تأكيد بيانات الاشتراك المجاني. تأكد من تطبيق تحديث قاعدة البيانات.');
       }
-      if (user.isAnonymous) {
-        setState(() => _notice = 'تم حفظ الاسم. أكمل ربط الحساب ببريدك أو Google أو Facebook ليصبح قابلاً للاستعادة.');
-      }
-      if (mounted) {
-        setState(() {
-          // A role read from this user's own database profile is the authority
-          // for legacy owner recovery; an anonymous session must not block its owner.
-          _allowed = role == 'owner' || role == 'super_admin' ||
-              (!user.isAnonymous && (active || privileged));
-          _fullName.text = savedName;
-        });
-      }
+      if (!mounted) return;
+      setState(() {
+        _allowed = _isOwner(role) || (active && savedName.length >= 2 && savedPhone.isNotEmpty);
+        _name.text = savedName;
+        _phone.text = savedPhone;
+        _notice = 'تم تفعيل اشتراكك المجاني. رقم الهاتف غير موثّق ولا يُستخدم للتحقق من الهوية.';
+      });
     } on PostgrestException catch (e) {
-      if (mounted) setState(() => _message = 'تعذر حفظ الاسم: ${e.toString()}');
+      if (mounted) setState(() => _message = e.code == '23505'
+          ? 'رقم الهاتف مسجل مسبقاً. استخدم رقماً آخر.'
+          : 'تعذر حفظ بيانات الاشتراك: ${e.message}');
     } catch (e) {
-      if (mounted) setState(() => _message = 'تعذر إكمال التسجيل: ${e.toString()}');
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
-  }
-
-  Future<void> _continueWithProvider(OAuthProvider provider) async {
-    if (!SmartMindBackend.initialized) return;
-    final user = _client.auth.currentUser;
-    if (user != null && !_isThreePartName(_fullName.text.trim())) {
-      setState(() => _message = 'اكتب اسمك الثلاثي واحفظه أولاً قبل ربط وسيلة الدخول.');
-      return;
-    }
-
-    setState(() {
-      _saving = true;
-      _message = null;
-      _notice = null;
-    });
-    try {
-      final started = user == null
-          ? await _client.auth.signInWithOAuth(
-              provider,
-              redirectTo: _redirectUrl,
-            )
-          : await _client.auth.linkIdentity(
-              provider,
-              redirectTo: _redirectUrl,
-            );
-      if (!started) {
-        throw StateError('لم يبدأ تسجيل الدخول. تحقق من إعدادات مزود الخدمة.');
-      }
-      if (mounted) {
-        setState(() => _notice = 'أكمل التحقق في صفحة ${provider == OAuthProvider.google ? 'Google' : 'Facebook'}، وسيعود التطبيق تلقائياً.');
-      }
-    } catch (e) {
-      if (mounted) setState(() => _message = 'تعذر بدء تسجيل الدخول: ${e.toString()}');
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
-  }
-
-  Future<void> _continueWithEmail() async {
-    final email = _email.text.trim();
-    if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email)) {
-      setState(() => _message = 'أدخل بريداً إلكترونياً صحيحاً.');
-      return;
-    }
-
-    setState(() {
-      _saving = true;
-      _message = null;
-      _notice = null;
-    });
-    try {
-      final currentUser = _client.auth.currentUser;
-      if (currentUser != null && currentUser.isAnonymous) {
-        // Convert the existing temporary owner identity to an email identity.
-        // This preserves auth.uid(), so the existing owner profile and data remain linked.
-        await _client.auth.updateUser(
-          UserAttributes(email: email),
-          emailRedirectTo: _redirectUrl,
-        );
-        if (mounted) {
-          setState(() => _notice =
-              'أرسلنا رسالة تأكيد إلى $email. افتح الرابط من هذا الهاتف لإكمال ربط البريد بالحساب الحالي مع الاحتفاظ بصلاحياته وبياناته.');
-        }
-      } else {
-        // For a signed-out user, sign in only to an already-existing email account.
-        // Never sign out an active session here or silently create a new account.
-        await _client.auth.signInWithOtp(
-          email: email,
-          emailRedirectTo: _redirectUrl,
-          shouldCreateUser: false,
-        );
-        if (mounted) {
-          setState(() => _notice =
-              'أرسلنا رابط الدخول إلى $email. افتحه من الهاتف نفسه لإكمال تسجيل الدخول.');
-        }
-      }
-    } catch (e) {
-      if (mounted) setState(() => _message = 'تعذر إرسال رسالة البريد: ${e.toString()}');
+      if (mounted) setState(() => _message = 'تعذر إكمال الاشتراك: ${e.toString()}');
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -285,9 +187,6 @@ class _RegistrationGateState extends State<RegistrationGate> {
     if (_checking) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
-
-    final user = SmartMindBackend.initialized ? _client.auth.currentUser : null;
-    final needsName = user != null && !_isThreePartName(_fullName.text.trim());
 
     return Directionality(
       textDirection: TextDirection.rtl,
@@ -307,97 +206,54 @@ class _RegistrationGateState extends State<RegistrationGate> {
                     const Text('الذكاء العقلي',
                       style: TextStyle(fontSize: 29, fontWeight: FontWeight.w900, color: Color(0xFF24113F))),
                     const SizedBox(height: 8),
-                    const Text('حساب واحد يحفظ اسمك واشتراكك ومنشوراتك حتى بعد إعادة تثبيت التطبيق.',
+                    const Text('سجّل بياناتك واشترك مجاناً للدخول إلى التطبيق.',
                       textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: Colors.black87)),
                     const SizedBox(height: 22),
                     TextField(
-                      controller: _fullName,
+                      controller: _name,
                       textCapitalization: TextCapitalization.words,
                       maxLength: 80,
                       decoration: const InputDecoration(
-                        labelText: 'الاسم الثلاثي الحقيقي',
-                        hintText: 'الاسم الأول والثاني والثالث',
+                        labelText: 'اسم المشترك',
+                        hintText: 'اكتب اسمك',
                         prefixIcon: Icon(Icons.person_outline),
                         border: OutlineInputBorder(),
                         filled: true,
                         fillColor: Colors.white,
                       ),
                     ),
-                    if (needsName) ...[
-                      const SizedBox(height: 4),
-                      SizedBox(
-                        width: double.infinity,
-                        child: FilledButton(
-                          onPressed: _saving ? null : _saveFullName,
-                          style: FilledButton.styleFrom(backgroundColor: const Color(0xFF51258A), padding: const EdgeInsets.symmetric(vertical: 14)),
-                          child: Text(_saving ? 'جارٍ الحفظ...' : 'حفظ الاسم الثلاثي'),
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      const Divider(),
-                      const Text('بعد حفظ الاسم، اربط حسابك بإحدى وسائل الدخول التالية:', textAlign: TextAlign.center),
-                    ] else if (user == null) ...[
-                      const SizedBox(height: 6),
-                      const Text('اختر وسيلة الدخول أو استعادة حسابك:', textAlign: TextAlign.center),
-                    ] else ...[
-                      const SizedBox(height: 6),
-                      const Text('اربط حسابك الآن حتى لا تفقده عند حذف التطبيق:', textAlign: TextAlign.center),
-                    ],
-                    const SizedBox(height: 12),
-                    SizedBox(
-                      width: double.infinity,
-                      child: OutlinedButton.icon(
-                        onPressed: _saving ? null : () => _continueWithProvider(OAuthProvider.google),
-                        icon: const Icon(Icons.g_mobiledata, size: 28, color: Color(0xFF4285F4)),
-                        label: const Text('المتابعة باستخدام حساب Google'),
-                        style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14), backgroundColor: Colors.white),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: _phone,
+                      keyboardType: TextInputType.phone,
+                      textDirection: TextDirection.ltr,
+                      decoration: const InputDecoration(
+                        labelText: 'رقم الهاتف',
+                        hintText: '+967...',
+                        prefixIcon: Icon(Icons.phone_outlined),
+                        border: OutlineInputBorder(),
+                        filled: true,
+                        fillColor: Colors.white,
                       ),
                     ),
-                    const SizedBox(height: 9),
+                    const SizedBox(height: 16),
                     SizedBox(
                       width: double.infinity,
-                      child: OutlinedButton.icon(
-                        onPressed: _saving ? null : () => _continueWithProvider(OAuthProvider.facebook),
-                        icon: const Icon(Icons.facebook, size: 23, color: Color(0xFF1877F2)),
-                        label: const Text('المتابعة باستخدام Facebook'),
-                        style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14), backgroundColor: Colors.white),
-                      ),
-                    ),
-                    const SizedBox(height: 9),
-                    SizedBox(
-                      width: double.infinity,
-                      child: OutlinedButton.icon(
-                        onPressed: _saving ? null : () => setState(() => _showEmailField = !_showEmailField),
-                        icon: const Icon(Icons.email_outlined, color: Color(0xFF51258A)),
-                        label: const Text('الدخول ببريد إلكتروني آخر'),
-                        style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14), backgroundColor: Colors.white),
-                      ),
-                    ),
-                    if (_showEmailField) ...[
-                      const SizedBox(height: 10),
-                      TextField(
-                        controller: _email,
-                        keyboardType: TextInputType.emailAddress,
-                        textDirection: TextDirection.ltr,
-                        decoration: const InputDecoration(
-                          labelText: 'البريد الإلكتروني',
-                          hintText: 'name@example.com',
-                          prefixIcon: Icon(Icons.alternate_email),
-                          border: OutlineInputBorder(),
-                          filled: true,
-                          fillColor: Colors.white,
+                      child: FilledButton.icon(
+                        onPressed: _saving ? null : _subscribeFree,
+                        icon: const Icon(Icons.check_circle_outline),
+                        label: Text(_saving ? 'جارٍ تفعيل الاشتراك...' : 'اشتراك مجاني'),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFF51258A),
+                          padding: const EdgeInsets.symmetric(vertical: 15),
                         ),
                       ),
-                      const SizedBox(height: 8),
-                      SizedBox(
-                        width: double.infinity,
-                        child: FilledButton(
-                          onPressed: _saving ? null : _continueWithEmail,
-                          style: FilledButton.styleFrom(backgroundColor: const Color(0xFF51258A), padding: const EdgeInsets.symmetric(vertical: 14)),
-                          child: Text(_saving ? 'جارٍ الإرسال...' : 'إرسال رابط الدخول والتحقق'),
-                        ),
-                      ),
-                    ],
+                    ),
+                    const SizedBox(height: 10),
+                    const Text('لا يوجد رمز تحقق أو بريد إلكتروني أو كلمة مرور.',
+                      textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Colors.black54)),
+                    const Text('رقم الهاتف غير موثّق، والحساب المؤقت مرتبط بهذا التثبيت ولا يمكن استعادته بمجرد الرقم.',
+                      textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: Colors.black54)),
                     if (_notice != null) ...[
                       const SizedBox(height: 14),
                       Text(_notice!, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF276749))),
@@ -417,9 +273,6 @@ class _RegistrationGateState extends State<RegistrationGate> {
                         child: const Text('إعادة المحاولة'),
                       ),
                     ],
-                    const SizedBox(height: 12),
-                    const Text('الاشتراك مجاني • لا نطلب رقم هاتف أو كلمة مرور',
-                      textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Colors.black54)),
                   ],
                 ),
               ),
