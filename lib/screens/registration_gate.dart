@@ -175,7 +175,7 @@ class _RegistrationGateState extends State<RegistrationGate> {
       final privileged = role == 'admin' || role == 'owner';
 
       if (!_isThreePartName(savedName) || !(active || privileged)) {
-        throw const AuthException('لم يتم تأكيد الاسم أو الاشتراك المجاني في قاعدة البيانات. تحقق من إعدادات الاشتراك.');
+        throw StateError('لم يتم تأكيد الاسم أو الاشتراك المجاني في قاعدة البيانات. تحقق من إعدادات الاشتراك.');
       }
       if (user.isAnonymous) {
         setState(() => _notice = 'تم حفظ الاسم. أكمل ربط الحساب ببريدك أو Google أو Facebook ليصبح قابلاً للاستعادة.');
@@ -187,8 +187,8 @@ class _RegistrationGateState extends State<RegistrationGate> {
         });
       }
     } on PostgrestException catch (e) {
-      if (mounted) setState(() => _message = 'تعذر حفظ الاسم: ${e.message}');
-    } on AuthException catch (e) {
+      if (mounted) setState(() => _message = 'تعذر حفظ الاسم: ${e.toString()}');
+    } catch (e) {
       if (mounted) setState(() => _message = e.message);
     } catch (_) {
       if (mounted) setState(() => _message = 'تعذر إكمال التسجيل. تحقق من الاتصال وقاعدة البيانات.');
@@ -221,13 +221,13 @@ class _RegistrationGateState extends State<RegistrationGate> {
               redirectTo: _redirectUrl,
             );
       if (!started) {
-        throw const AuthException('لم يبدأ تسجيل الدخول. تحقق من إعدادات مزود الخدمة.');
+        throw StateError('لم يبدأ تسجيل الدخول. تحقق من إعدادات مزود الخدمة.');
       }
       if (mounted) {
         setState(() => _notice = 'أكمل التحقق في صفحة ${provider == OAuthProvider.google ? 'Google' : 'Facebook'}، وسيعود التطبيق تلقائياً.');
       }
-    } on AuthException catch (e) {
-      if (mounted) setState(() => _message = '${e.message} إذا كان الحساب مرتبطاً بحساب آخر، سجّل الخروج ثم ادخل بالحساب الأصلي.');
+    } catch (e) {
+      if (mounted) setState(() => _message = '${e.toString()} إذا كان الحساب مرتبطاً بحساب آخر، سجّل الخروج ثم ادخل بالحساب الأصلي.');
     } catch (_) {
       if (mounted) setState(() => _message = 'تعذر بدء تسجيل الدخول. تأكد من تفعيل المزود وإعداد رابط العودة في Supabase.');
     } finally {
@@ -259,8 +259,8 @@ class _RegistrationGateState extends State<RegistrationGate> {
       );
       if (mounted) setState(() => _notice =
           'أرسلنا رابط الدخول إلى $email. افتحه من الهاتف نفسه للدخول بالحساب الأصلي.');
-    } on AuthException catch (e) {
-      if (mounted) setState(() => _message = '${e.message} إذا كان البريد مستخدماً بالفعل، استخدم خيار الدخول بالبريد نفسه بعد تسجيل الخروج من الحساب المؤقت.');
+    } catch (e) {
+      if (mounted) setState(() => _message = '${e.toString()} إذا كان البريد مستخدماً بالفعل، استخدم خيار الدخول بالبريد نفسه بعد تسجيل الخروج من الحساب المؤقت.');
     } catch (_) {
       if (mounted) setState(() => _message = 'تعذر إرسال رسالة البريد. تحقق من صحة العنوان وإعدادات البريد في Supabase.');
     } finally {
