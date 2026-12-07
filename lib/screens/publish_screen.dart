@@ -3,46 +3,90 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:video_player/video_player.dart';
+
 import '../services/backend.dart';
 
 class PublishScreen extends StatefulWidget {
   const PublishScreen({super.key});
+
   @override
   State<PublishScreen> createState() => _PublishScreenState();
 }
 
 class _PublishScreenState extends State<PublishScreen> {
-  final _title = TextEditingController();
-  final _url = TextEditingController();
-  final _description = TextEditingController();
   PlatformFile? _selectedVideo;
+  VideoPlayerController? _previewController;
   bool _saving = false;
+  bool _choosing = false;
   String? _message;
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _pickVideo();
+    });
+  }
+
+  @override
   void dispose() {
-    _title.dispose();
-    _url.dispose();
-    _description.dispose();
+    _previewController?.dispose();
     super.dispose();
   }
 
   Future<void> _pickVideo() async {
+    if (_choosing || _saving) return;
+    _choosing = true;
     try {
       final result = await FilePicker.platform.pickFiles(
         type: FileType.video,
         allowMultiple: false,
+        withData: false,
       );
-      if (!mounted || result == null || result.files.isEmpty) return;
+      if (!mounted) return;
+      if (result == null || result.files.isEmpty) {
+        setState(() => _message = 'لم يتم اختيار فيديو. اضغط لاختيار فيديو من الهاتف.');
+        return;
+      }
+
+      final selected = result.files.single;
+      final path = selected.path;
+      if (path == null || path.isEmpty || !await File(path).exists()) {
+        setState(() => _message = 'تعذر الوصول إلى الفيديو المختار. اختره مرة أخرى.');
+        return;
+      }
+
+      final oldController = _previewController;
+      _previewController = null;
+      await oldController?.dispose();
+      final controller = VideoPlayerController.file(File(path));
+      try {
+        await controller.initialize();
+      } catch (_) {
+        await controller.dispose();
+        if (!mounted) return;
+        setState(() {
+          _selectedVideo = selected;
+          _message = 'تم اختيار الفيديو، لكن تعذرت معاينته. يمكنك متابعة النشر.';
+        });
+        return;
+      }
+      if (!mounted) {
+        await controller.dispose();
+        return;
+      }
       setState(() {
-        _selectedVideo = result.files.single;
-        _url.clear();
-        _message = 'تم اختيار الفيديو. سيُرفع إلى التخزين السحابي عند النشر.';
+        _selectedVideo = selected;
+        _previewController = controller;
+        _message = 'تم اختيار الفيديو. راجع المعاينة ثم اضغط نشر الفيديو.';
       });
     } catch (_) {
       if (mounted) {
-        setState(() => _message = 'تعذر اختيار الفيديو. تحقق من صلاحيات الوصول للملفات.');
+        setState(() => _message = 'تعذر فتح معرض الفيديوهات. حاول مرة أخرى.');
       }
+    } finally {
+      _choosing = false;
     }
   }
 
@@ -62,47 +106,52 @@ class _PublishScreenState extends State<PublishScreen> {
   }
 
   Future<void> _submit() async {
-    if (!SmartMindBackend.initialized) {
-      setState(() => _message =
-          'خدمة النشر غير مربوطة بعد. أضف إعدادات Supabase وطبّق ملفات SQL أولاً.');
+    final selected = _selectedVideo;
+    if (selected == null || selected.path == null || selected.path!.isEmpty) {
+      setState(() => _message = 'اختر فيديو من الهاتف أولاً.');
       return;
     }
+    if (!SmartMindBackend.initialized) {
+      setState(() => _message = 'خدمة النشر غير مربوطة. تحقق من إعدادات Supabase.');
+      return;
+    }
+
     final client = Supabase.instance.client;
     final user = client.auth.currentUser;
     if (user == null) {
       setState(() => _message = 'اشترك مجاناً من تبويب حسابي أولاً.');
       return;
     }
-    final title = _title.text.trim();
-    final externalUrl = _url.text.trim();
-    final uri = Uri.tryParse(externalUrl);
-    final hasFile = _selectedVideo != null;
-    final hasUrl = externalUrl.isNotEmpty &&
-        uri != null &&
-        {'http', 'https'}.contains(uri.scheme) &&
-        uri.host.isNotEmpty;
-    if (title.length < 3 || title.length > 140 ||
-        (hasFile == hasUrl) ||
-        (externalUrl.isNotEmpty && !hasUrl)) {
-      setState(() => _message =
-          'أدخل عنواناً صحيحاً، ثم اختر فيديو من الجوال أو أدخل رابط فيديو صحيحاً.');
-      return;
-    }
-    if (hasFile && (_selectedVideo!.path == null || _selectedVideo!.path!.isEmpty)) {
-      setState(() => _message = 'تعذر الوصول إلى ملف الفيديو المختار. اختره مرة أخرى.');
+
+    final extension = (selected.extension ?? 'mp4').toLowerCase();
+    const allowed = {'mp4', 'mov', 'm4v', 'webm', 'mkv'};
+    if (!allowed.contains(extension)) {
+      setState(() => _message = 'صيغة الفيديو غير مدعومة. استخدم MP4 أو MOV أو WEBM.');
       return;
     }
 
-    setState(() { _saving = true; _message = 'جارٍ تجهيز النشر...'; });
+    final file = File(selected.path!);
+    if (!await file.exists()) {
+      setState(() => _message = 'ملف الفيديو لم يعد متاحاً. اختره مرة أخرى.');
+      return;
+    }
+
+    setState(() {
+      _saving = true;
+      _message = 'جارٍ التحقق من الاشتراك...';
+    });
     try {
-      final profile = await client.from('profiles')
+      final profile = await client
+          .from('profiles')
           .select('username')
           .eq('id', user.id)
           .maybeSingle();
-      final subscription = await client.from('subscriptions')
+      final subscription = await client
+          .from('subscriptions')
           .select('status')
           .eq('user_id', user.id)
           .maybeSingle();
+
       if (profile == null ||
           (profile['username'] ?? '').toString().trim().length < 2) {
         setState(() => _message = 'أكمل الاشتراك المجاني باسم المستخدم أولاً.');
@@ -113,40 +162,24 @@ class _PublishScreenState extends State<PublishScreen> {
         return;
       }
 
-      var videoUrl = externalUrl;
-      if (hasFile) {
-        final selected = _selectedVideo!;
-        final extension = (selected.extension ?? 'mp4').toLowerCase();
-        const allowed = {'mp4', 'mov', 'm4v', 'webm', 'mkv'};
-        if (!allowed.contains(extension)) {
-          setState(() => _message = 'صيغة الفيديو غير مدعومة. استخدم MP4 أو MOV أو WEBM.');
-          return;
-        }
-        final file = File(selected.path!);
-        if (!await file.exists()) {
-          setState(() => _message = 'ملف الفيديو لم يعد متاحاً على الجهاز. اختره مجدداً.');
-          return;
-        }
-        setState(() => _message = 'جارٍ رفع الفيديو إلى التخزين السحابي...');
-        final objectPath =
-            '${user.id}/${DateTime.now().toUtc().microsecondsSinceEpoch}.$extension';
-        await client.storage.from('smart-mind-videos').upload(
-          objectPath,
-          file,
-          fileOptions: FileOptions(
-            contentType: _contentType(extension),
-            upsert: false,
-          ),
-        );
-        videoUrl = client.storage.from('smart-mind-videos').getPublicUrl(objectPath);
-      }
+      setState(() => _message = 'جارٍ رفع الفيديو إلى التخزين السحابي...');
+      final objectPath =
+          '${user.id}/${DateTime.now().toUtc().microsecondsSinceEpoch}.$extension';
+      await client.storage.from('smart-mind-videos').upload(
+        objectPath,
+        file,
+        fileOptions: FileOptions(
+          contentType: _contentType(extension),
+          upsert: false,
+        ),
+      );
+      final videoUrl =
+          client.storage.from('smart-mind-videos').getPublicUrl(objectPath);
 
-      setState(() => _message = 'اكتمل الرفع، جارٍ نشر الفيديو...');
       String? channelId;
-      // Associate the upload with the member's channel when one exists.
-      // If the channels table is unavailable, publishing still proceeds.
       try {
-        final channel = await client.from('channels')
+        final channel = await client
+            .from('channels')
             .select('id')
             .eq('owner_id', user.id)
             .maybeSingle();
@@ -154,32 +187,32 @@ class _PublishScreenState extends State<PublishScreen> {
       } catch (_) {
         channelId = null;
       }
-      final submission = <String, dynamic>{
+
+      final title = selected.name.replaceFirst(RegExp(r'\.[^.]+$'), '').trim();
+      setState(() => _message = 'اكتمل الرفع، جارٍ نشر الفيديو...');
+      await client.from('video_submissions').insert({
         'user_id': user.id,
-        'title': title,
+        'title': title.isEmpty ? 'فيديو جديد' : title,
         'video_url': videoUrl,
-        'description': _description.text.trim(),
+        'description': '',
         'status': 'approved',
         if (channelId != null) 'channel_id': channelId,
-      };
-      await client.from('video_submissions').insert(submission);
+      });
+
       if (!mounted) return;
-      _title.clear();
-      _url.clear();
-      _description.clear();
+      await _previewController?.dispose();
       setState(() {
+        _previewController = null;
         _selectedVideo = null;
         _message = 'تم نشر الفيديو بنجاح وأصبح متاحاً للمشتركين.';
       });
     } on StorageException catch (e) {
-      if (mounted) setState(() => _message =
-          'تعذر رفع الفيديو إلى التخزين السحابي: ${e.message}');
+      if (mounted) setState(() => _message = 'تعذر رفع الفيديو: ${e.message}');
     } on PostgrestException catch (e) {
       if (mounted) setState(() => _message = 'تعذر تسجيل النشر: ${e.message}');
     } catch (_) {
       if (mounted) {
-        setState(() => _message =
-            'تعذر إكمال النشر. تحقق من الإنترنت وإعدادات التخزين السحابي ثم حاول مجدداً.');
+        setState(() => _message = 'تعذر إكمال النشر. تحقق من الإنترنت والتخزين السحابي.');
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -188,70 +221,85 @@ class _PublishScreenState extends State<PublishScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (!SmartMindBackend.initialized) {
-      return ListView(
-        padding: const EdgeInsets.all(20),
-        children: const [Text('يلزم ربط Supabase وتطبيق ملفات SQL قبل استقبال الفيديوهات.')],
-      );
-    }
+    final controller = _previewController;
     return ListView(
       padding: const EdgeInsets.all(18),
       children: [
-        const Text('نشر فيديو',
-            style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-        const SizedBox(height: 8),
-        const Text('اختر فيديو من الجوال لرفعه إلى التخزين السحابي ونشره للمشتركين.'),
-        const SizedBox(height: 14),
-        TextField(
-          controller: _title,
-          maxLength: 140,
-          decoration: const InputDecoration(
-              labelText: 'عنوان الفيديو', border: OutlineInputBorder()),
+        const Text(
+          'نشر فيديو',
+          style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+          textAlign: TextAlign.center,
         ),
-        const SizedBox(height: 10),
-        OutlinedButton.icon(
-          onPressed: _saving ? null : _pickVideo,
-          icon: const Icon(Icons.video_library_outlined),
-          label: Text(_selectedVideo == null
-              ? 'اختيار فيديو من الجوال'
-              : 'الفيديو المختار: ${_selectedVideo!.name}'),
-        ),
-        const SizedBox(height: 8),
-        const Center(child: Text('أو')),
-        const SizedBox(height: 8),
-        TextField(
-          controller: _url,
-          enabled: !_saving && _selectedVideo == null,
-          keyboardType: TextInputType.url,
-          decoration: const InputDecoration(
-              labelText: 'رابط فيديو خارجي (اختياري)',
-              hintText: 'https://...',
-              border: OutlineInputBorder()),
-          onChanged: (value) {
-            if (value.isNotEmpty && _selectedVideo != null) {
-              setState(() => _selectedVideo = null);
-            }
-          },
-        ),
-        const SizedBox(height: 10),
-        TextField(
-          controller: _description,
-          maxLines: 4,
-          maxLength: 2000,
-          decoration: const InputDecoration(
-              labelText: 'وصف مختصر (اختياري)', border: OutlineInputBorder()),
-        ),
-        const SizedBox(height: 12),
-        FilledButton.icon(
-          onPressed: _saving ? null : _submit,
-          icon: const Icon(Icons.cloud_upload_outlined),
-          label: Text(_saving ? 'جارٍ النشر...' : 'رفع ونشر الفيديو'),
-        ),
-        if (_message != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 14),
-            child: Text(_message!, textAlign: TextAlign.center),
+        const SizedBox(height: 18),
+        if (controller != null && controller.value.isInitialized)
+          ClipRRect(
+            borderRadius: BorderRadius.circular(16),
+            child: AspectRatio(
+              aspectRatio: controller.value.aspectRatio,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  VideoPlayer(controller),
+                  IconButton.filled(
+                    onPressed: () {
+                      setState(() {
+                        controller.value.isPlaying
+                            ? controller.pause()
+                            : controller.play();
+                      });
+                    },
+                    iconSize: 36,
+                    icon: Icon(
+                      controller.value.isPlaying
+                          ? Icons.pause
+                          : Icons.play_arrow,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          )
+        else
+          Container(
+            height: 190,
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: const Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.video_library_outlined, size: 54),
+                SizedBox(height: 10),
+                Text('اختر فيديو من معرض الهاتف'),
+              ],
+            ),
           ),
+        if (_selectedVideo != null) ...[
+          const SizedBox(height: 12),
+          Text(
+            _selectedVideo!.name,
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
+        const SizedBox(height: 18),
+        OutlinedButton.icon(
+          onPressed: _saving || _choosing ? null : _pickVideo,
+          icon: const Icon(Icons.video_library_outlined),
+          label: Text(_choosing ? 'جارٍ فتح المعرض...' : 'اختيار فيديو آخر'),
+        ),
+        const SizedBox(height: 10),
+        FilledButton.icon(
+          onPressed: _saving || _selectedVideo == null ? null : _submit,
+          icon: const Icon(Icons.cloud_upload_outlined),
+          label: Text(_saving ? 'جارٍ النشر...' : 'نشر الفيديو'),
+        ),
+        if (_message != null) ...[
+          const SizedBox(height: 14),
+          Text(_message!, textAlign: TextAlign.center),
+        ],
       ],
     );
   }
