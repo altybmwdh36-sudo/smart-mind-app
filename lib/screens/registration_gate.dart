@@ -38,8 +38,7 @@ class _RegistrationGateState extends State<RegistrationGate> {
     if (SmartMindBackend.initialized) {
       _authSubscription = _client.auth.onAuthStateChange.listen((state) {
         if (state.event == AuthChangeEvent.signedIn ||
-            state.event == AuthChangeEvent.userUpdated ||
-            state.event == AuthChangeEvent.tokenRefreshed) {
+            state.event == AuthChangeEvent.userUpdated) {
           _reloadAfterAuthentication();
         } else if (state.event == AuthChangeEvent.signedOut && mounted) {
           setState(() {
