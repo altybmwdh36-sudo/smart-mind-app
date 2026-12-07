@@ -16,7 +16,7 @@ class _RegistrationGateState extends State<RegistrationGate> {
   static const _redirectUrl = 'smartmind://login-callback';
 
   final _fullName = TextEditingController();
-  final _email = TextEditingController();
+  final _email = TextEditingController(text: 'altybmwdh36@gmail.com');
   StreamSubscription<AuthState>? _authSubscription;
 
   bool _checking = true;
@@ -105,12 +105,13 @@ class _RegistrationGateState extends State<RegistrationGate> {
           .eq('user_id', user.id)
           .maybeSingle();
       final active = (subscription?['status'] ?? '') == 'active';
-      final privileged = role == 'admin' || role == 'owner';
+      final privileged = _isPrivilegedRole(role);
       final nameValid = _isThreePartName(fullName);
 
       if (!mounted) return;
       setState(() {
-        _allowed = role == 'owner' || (nameValid && (active || role == 'admin') && !user.isAnonymous);
+        _allowed = (role == 'owner' || role == 'super_admin') ||
+            (nameValid && (active || role == 'admin') && !user.isAnonymous);
         _checking = false;
         if (!nameValid) {
           _message = null;
@@ -180,7 +181,7 @@ class _RegistrationGateState extends State<RegistrationGate> {
       }
       if (mounted) {
         setState(() {
-          _allowed = role == 'owner' || !user.isAnonymous;
+          _allowed = role == 'owner' || role == 'super_admin' || !user.isAnonymous;
           _fullName.text = savedName;
         });
       }
@@ -235,7 +236,7 @@ class _RegistrationGateState extends State<RegistrationGate> {
 
   Future<void> _continueWithEmail() async {
     final email = _email.text.trim();
-    if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email)) {
+    if (!RegExp(r'^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$').hasMatch(email)) {
       setState(() => _message = 'أدخل بريداً إلكترونياً صحيحاً.');
       return;
     }
@@ -246,25 +247,31 @@ class _RegistrationGateState extends State<RegistrationGate> {
       _notice = null;
     });
     try {
-      final user = _client.auth.currentUser;
-      if (user != null) {
-        await _client.auth.updateUser(
-          UserAttributes(email: email),
-          emailRedirectTo: _redirectUrl,
-        );
-        if (mounted) setState(() => _notice = 'أرسلنا رسالة تحقق إلى بريدك. افتحها واضغط رابط التأكيد للعودة إلى التطبيق وربط الحساب الحالي.');
-      } else {
-        await _client.auth.signInWithOtp(
-          email: email,
-          emailRedirectTo: _redirectUrl,
-          shouldCreateUser: true,
-        );
-        if (mounted) setState(() => _notice = 'أرسلنا رابط الدخول إلى بريدك. افتحه من الهاتف نفسه للعودة إلى التطبيق واستعادة حسابك.');
+      // Do not try to attach the owner's already-registered email to a fresh
+      // anonymous test account. Sign out of that temporary identity, then
+      // authenticate the existing email account without creating another user.
+      if (_client.auth.currentUser != null) {
+        await _client.auth.signOut();
+      }
+      await _client.auth.signInWithOtp(
+        email: email,
+        emailRedirectTo: _redirectUrl,
+        shouldCreateUser: false,
+      );
+      if (mounted) {
+        setState(() => _notice =
+            'أرسلنا رابط الدخول إلى $email. افتحه من الهاتف نفسه؛ سيدخل التطبيق بالحساب الأصلي وتُحمّل صلاحياته من قاعدة البيانات.');
       }
     } on AuthException catch (e) {
-      if (mounted) setState(() => _message = '${e.message} إذا كان البريد مستخدماً بالفعل، استخدم خيار الدخول بالبريد نفسه بعد تسجيل الخروج من الحساب المؤقت.');
+      if (mounted) {
+        setState(() => _message =
+            'تعذر تسجيل الدخول بالبريد الحالي: ${e.message}. تأكد أن البريد موجود في Authentication → Users وأن إعداد رابط العودة smartmind://login-callback صحيح.');
+      }
     } catch (_) {
-      if (mounted) setState(() => _message = 'تعذر إرسال رسالة البريد. تحقق من صحة العنوان وإعدادات البريد في Supabase.');
+      if (mounted) {
+        setState(() => _message =
+            'تعذر إرسال رابط الدخول. تحقق من اتصال الإنترنت وإعدادات البريد ورابط العودة في Supabase.');
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }
