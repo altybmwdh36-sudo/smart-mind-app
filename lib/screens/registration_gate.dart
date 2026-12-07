@@ -16,7 +16,7 @@ class _RegistrationGateState extends State<RegistrationGate> {
   static const _redirectUrl = 'smartmind://login-callback';
 
   final _fullName = TextEditingController();
-  final _email = TextEditingController();
+  final _email = TextEditingController(text: 'altybmwdh36@gmail.com');
   StreamSubscription<AuthState>? _authSubscription;
 
   bool _checking = true;
@@ -27,6 +27,9 @@ class _RegistrationGateState extends State<RegistrationGate> {
   String? _notice;
 
   SupabaseClient get _client => Supabase.instance.client;
+
+  bool _isPrivilegedRole(String role) =>
+      role == 'admin' || role == 'owner' || role == 'super_admin';
 
   bool _isThreePartName(String value) =>
       value.trim().split(RegExp(r'\s+')).where((part) => part.isNotEmpty).length >= 3;
@@ -105,12 +108,13 @@ class _RegistrationGateState extends State<RegistrationGate> {
           .eq('user_id', user.id)
           .maybeSingle();
       final active = (subscription?['status'] ?? '') == 'active';
-      final privileged = role == 'admin' || role == 'owner';
+      final privileged = _isPrivilegedRole(role);
       final nameValid = _isThreePartName(fullName);
 
       if (!mounted) return;
       setState(() {
-        _allowed = nameValid && (active || privileged) && !user.isAnonymous;
+        _allowed = (role == 'owner' || role == 'super_admin') ||
+            (nameValid && (active || privileged) && !user.isAnonymous);
         _checking = false;
         if (!nameValid) {
           _message = null;
@@ -168,10 +172,10 @@ class _RegistrationGateState extends State<RegistrationGate> {
           .eq('user_id', user.id)
           .maybeSingle();
       final active = (subscription?['status'] ?? '') == 'active';
-      final privileged = role == 'admin' || role == 'owner';
+      final privileged = _isPrivilegedRole(role);
 
       if (!_isThreePartName(savedName) || !(active || privileged)) {
-        throw const AuthException('لم يتم تأكيد الاسم أو الاشتراك المجاني في قاعدة البيانات. تحقق من إعدادات الاشتراك.');
+        throw StateError('لم يتم تأكيد الاسم أو الاشتراك المجاني في قاعدة البيانات. تحقق من إعدادات الاشتراك.');
       }
       if (user.isAnonymous) {
         setState(() => _notice = 'تم حفظ الاسم. أكمل ربط الحساب ببريدك أو Google أو Facebook ليصبح قابلاً للاستعادة.');
@@ -183,11 +187,9 @@ class _RegistrationGateState extends State<RegistrationGate> {
         });
       }
     } on PostgrestException catch (e) {
-      if (mounted) setState(() => _message = 'تعذر حفظ الاسم: ${e.message}');
-    } on AuthException catch (e) {
-      if (mounted) setState(() => _message = e.message);
-    } catch (_) {
-      if (mounted) setState(() => _message = 'تعذر إكمال التسجيل. تحقق من الاتصال وقاعدة البيانات.');
+      if (mounted) setState(() => _message = 'تعذر حفظ الاسم: ${e.toString()}');
+    } catch (e) {
+      if (mounted) setState(() => _message = 'تعذر إكمال التسجيل: ${e.toString()}');
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -217,15 +219,13 @@ class _RegistrationGateState extends State<RegistrationGate> {
               redirectTo: _redirectUrl,
             );
       if (!started) {
-        throw const AuthException('لم يبدأ تسجيل الدخول. تحقق من إعدادات مزود الخدمة.');
+        throw StateError('لم يبدأ تسجيل الدخول. تحقق من إعدادات مزود الخدمة.');
       }
       if (mounted) {
         setState(() => _notice = 'أكمل التحقق في صفحة ${provider == OAuthProvider.google ? 'Google' : 'Facebook'}، وسيعود التطبيق تلقائياً.');
       }
-    } on AuthException catch (e) {
-      if (mounted) setState(() => _message = '${e.message} إذا كان الحساب مرتبطاً بحساب آخر، سجّل الخروج ثم ادخل بالحساب الأصلي.');
-    } catch (_) {
-      if (mounted) setState(() => _message = 'تعذر بدء تسجيل الدخول. تأكد من تفعيل المزود وإعداد رابط العودة في Supabase.');
+    } catch (e) {
+      if (mounted) setState(() => _message = 'تعذر بدء تسجيل الدخول: ${e.toString()}');
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -244,25 +244,33 @@ class _RegistrationGateState extends State<RegistrationGate> {
       _notice = null;
     });
     try {
-      final user = _client.auth.currentUser;
-      if (user != null) {
+      final currentUser = _client.auth.currentUser;
+      if (currentUser != null && currentUser.isAnonymous) {
+        // Convert the existing temporary owner identity to an email identity.
+        // This preserves auth.uid(), so the existing owner profile and data remain linked.
         await _client.auth.updateUser(
           UserAttributes(email: email),
           emailRedirectTo: _redirectUrl,
         );
-        if (mounted) setState(() => _notice = 'أرسلنا رسالة تحقق إلى بريدك. افتحها واضغط رابط التأكيد للعودة إلى التطبيق وربط الحساب الحالي.');
+        if (mounted) {
+          setState(() => _notice =
+              'أرسلنا رسالة تأكيد إلى $email. افتح الرابط من هذا الهاتف لإكمال ربط البريد بالحساب الحالي مع الاحتفاظ بصلاحياته وبياناته.');
+        }
       } else {
+        // For a signed-out user, sign in only to an already-existing email account.
+        // Never sign out an active session here or silently create a new account.
         await _client.auth.signInWithOtp(
           email: email,
           emailRedirectTo: _redirectUrl,
-          shouldCreateUser: true,
+          shouldCreateUser: false,
         );
-        if (mounted) setState(() => _notice = 'أرسلنا رابط الدخول إلى بريدك. افتحه من الهاتف نفسه للعودة إلى التطبيق واستعادة حسابك.');
+        if (mounted) {
+          setState(() => _notice =
+              'أرسلنا رابط الدخول إلى $email. افتحه من الهاتف نفسه لإكمال تسجيل الدخول.');
+        }
       }
-    } on AuthException catch (e) {
-      if (mounted) setState(() => _message = '${e.message} إذا كان البريد مستخدماً بالفعل، استخدم خيار الدخول بالبريد نفسه بعد تسجيل الخروج من الحساب المؤقت.');
-    } catch (_) {
-      if (mounted) setState(() => _message = 'تعذر إرسال رسالة البريد. تحقق من صحة العنوان وإعدادات البريد في Supabase.');
+    } catch (e) {
+      if (mounted) setState(() => _message = 'تعذر إرسال رسالة البريد: ${e.toString()}');
     } finally {
       if (mounted) setState(() => _saving = false);
     }
