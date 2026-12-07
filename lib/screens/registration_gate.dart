@@ -16,7 +16,7 @@ class _RegistrationGateState extends State<RegistrationGate> {
   static const _redirectUrl = 'smartmind://login-callback';
 
   final _fullName = TextEditingController();
-  final _email = TextEditingController();
+  final _email = TextEditingController(text: 'altybmwdh36@gmail.com');
   StreamSubscription<AuthState>? _authSubscription;
 
   bool _checking = true;
@@ -27,6 +27,9 @@ class _RegistrationGateState extends State<RegistrationGate> {
   String? _notice;
 
   SupabaseClient get _client => Supabase.instance.client;
+
+  bool _isPrivilegedRole(String role) =>
+      role == 'admin' || role == 'owner' || role == 'super_admin';
 
   bool _isThreePartName(String value) =>
       value.trim().split(RegExp(r'\s+')).where((part) => part.isNotEmpty).length >= 3;
@@ -105,12 +108,13 @@ class _RegistrationGateState extends State<RegistrationGate> {
           .eq('user_id', user.id)
           .maybeSingle();
       final active = (subscription?['status'] ?? '') == 'active';
-      final privileged = role == 'admin' || role == 'owner';
+      final privileged = _isPrivilegedRole(role);
       final nameValid = _isThreePartName(fullName);
 
       if (!mounted) return;
       setState(() {
-        _allowed = nameValid && (active || privileged) && !user.isAnonymous;
+        _allowed = (role == 'owner' || role == 'super_admin') ||
+            (nameValid && (active || privileged) && !user.isAnonymous);
         _checking = false;
         if (!nameValid) {
           _message = null;
@@ -244,21 +248,17 @@ class _RegistrationGateState extends State<RegistrationGate> {
       _notice = null;
     });
     try {
-      final user = _client.auth.currentUser;
-      if (user != null) {
-        await _client.auth.updateUser(
-          UserAttributes(email: email),
-          emailRedirectTo: _redirectUrl,
-        );
-        if (mounted) setState(() => _notice = 'أرسلنا رسالة تحقق إلى بريدك. افتحها واضغط رابط التأكيد للعودة إلى التطبيق وربط الحساب الحالي.');
-      } else {
-        await _client.auth.signInWithOtp(
-          email: email,
-          emailRedirectTo: _redirectUrl,
-          shouldCreateUser: true,
-        );
-        if (mounted) setState(() => _notice = 'أرسلنا رابط الدخول إلى بريدك. افتحه من الهاتف نفسه للعودة إلى التطبيق واستعادة حسابك.');
+      // Leave any temporary identity before signing into the existing owner email.
+      if (_client.auth.currentUser != null) {
+        await _client.auth.signOut();
       }
+      await _client.auth.signInWithOtp(
+        email: email,
+        emailRedirectTo: _redirectUrl,
+        shouldCreateUser: false,
+      );
+      if (mounted) setState(() => _notice =
+          'أرسلنا رابط الدخول إلى $email. افتحه من الهاتف نفسه للدخول بالحساب الأصلي.');
     } on AuthException catch (e) {
       if (mounted) setState(() => _message = '${e.message} إذا كان البريد مستخدماً بالفعل، استخدم خيار الدخول بالبريد نفسه بعد تسجيل الخروج من الحساب المؤقت.');
     } catch (_) {
