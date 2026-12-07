@@ -52,41 +52,52 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     }
     if (_downloading) return;
     setState(() => _downloading = true);
+    final client = http.Client();
     try {
       final uri = Uri.parse(_video.videoUrl);
-      final response = await http.get(uri).timeout(const Duration(seconds: 120));
-      if (response.statusCode != 200) {
-        throw Exception('تعذّر جلب ملف الفيديو (HTTP ${response.statusCode}).');
+      final request = http.Request('GET', uri);
+      final streamed = await client.send(request).timeout(const Duration(seconds: 120));
+      if (streamed.statusCode != 200) {
+        throw Exception('تعذّر جلب ملف الفيديو (HTTP ${streamed.statusCode}).');
       }
-      const maxBytes = 250 * 1024 * 1024;
-      if (response.bodyBytes.length > maxBytes) {
-        throw Exception('حجم الفيديو أكبر من الحد المدعوم حاليًا (250 ميجابايت).');
-      }
-      final contentType = (response.headers['content-type'] ?? '').toLowerCase();
+      final contentType = (streamed.headers['content-type'] ?? '').toLowerCase();
       if (!(contentType.startsWith('video/') ||
           contentType.startsWith('application/octet-stream') ||
           contentType.startsWith('application/mp4'))) {
         throw Exception('الرابط لا يعيد ملف فيديو مباشرًا.');
       }
+      const maxBytes = 250 * 1024 * 1024;
+      final declaredLength = streamed.contentLength;
+      if (declaredLength != null && declaredLength > maxBytes) {
+        throw Exception('حجم الفيديو أكبر من الحد المدعوم حاليًا (250 ميجابايت).');
+      }
+      final builder = BytesBuilder(copy: false);
+      var received = 0;
+      await for (final chunk in streamed.stream) {
+        received += chunk.length;
+        if (received > maxBytes) {
+          throw Exception('حجم الفيديو أكبر من الحد المدعوم حاليًا (250 ميجابايت).');
+        }
+        builder.add(chunk);
+      }
       final safeName = _video.title
-          .replaceAll(RegExp(r'[^\\w\\u0600-\\u06FF -]'), '')
+          .replaceAll(RegExp(r'[^\w\u0600-\u06FF -]'), '')
           .trim()
-          .replaceAll(RegExp(r'\\s+'), '_');
+          .replaceAll(RegExp(r'\s+'), '_');
       final name = safeName.isEmpty ? 'smart_mind_video' : safeName;
       final saved = await FileSaver.instance.saveAs(
         name: name,
-        bytes: Uint8List.fromList(response.bodyBytes),
+        bytes: builder.takeBytes(),
         ext: extension,
         mimeType: extension == 'mp4' || extension == 'm4v'
             ? MimeType.mp4Video
             : MimeType.other,
-        dialogTitle: 'حفظ الفيديو على الهاتف',
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(saved == null
             ? 'تم إلغاء حفظ الفيديو.'
-            : 'تم تجهيز الفيديو للحفظ على الهاتف.')),
+            : 'تم حفظ الفيديو في الموقع الذي اخترته على الهاتف.')),
       );
     } catch (error) {
       if (!mounted) return;
@@ -94,6 +105,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
         SnackBar(content: Text('تعذّر تنزيل الفيديو: $error')),
       );
     } finally {
+      client.close();
       if (mounted) setState(() => _downloading = false);
     }
   }
