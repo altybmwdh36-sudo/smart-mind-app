@@ -47,9 +47,9 @@ grant insert, delete on public.channel_subscriptions to authenticated;
 
 create or replace function public.get_smart_mind_channel_subscriber_count(p_channel_id uuid)
 returns bigint language sql stable security definer set search_path = ''
-as $
+as $$
   select count(*) from public.channel_subscriptions s where s.channel_id = p_channel_id;
-$;
+$$;
 revoke all on function public.get_smart_mind_channel_subscriber_count(uuid) from public;
 grant execute on function public.get_smart_mind_channel_subscriber_count(uuid) to anon, authenticated;
 
