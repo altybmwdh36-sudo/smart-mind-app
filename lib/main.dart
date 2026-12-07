@@ -6,6 +6,7 @@ import 'screens/video_player_page.dart';
 import 'screens/account_screen.dart';
 import 'screens/publish_screen.dart';
 import 'screens/registration_gate.dart';
+import 'screens/search_browser_page.dart';
 import 'services/backend.dart';
 import 'services/app_settings.dart';
 import 'services/video_service.dart';
@@ -123,6 +124,20 @@ class _HomePageState extends State<HomePage> {
         );
       }
     }
+  }
+
+  void _openGoogleSearch(String query) {
+    final term = query.trim();
+    if (term.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('اكتب موضوع البحث أولاً.')),
+      );
+      return;
+    }
+    FocusScope.of(context).unfocus();
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => SearchBrowserPage(initialQuery: term),
+    ));
   }
 
   String _expandedSearchTerm(String query) {
@@ -396,6 +411,11 @@ class _HomePageState extends State<HomePage> {
   Widget _searchBox() => TextField(controller: _searchController, textInputAction: TextInputAction.search, onSubmitted: _search, decoration: InputDecoration(
     hintText: 'ابحث عن موضوع أو فيديو باللغة العربية...', prefixIcon: const Icon(Icons.search),
     suffixIcon: Row(mainAxisSize: MainAxisSize.min, children: [
+      IconButton(
+        tooltip: 'بحث Google عن الفيديوهات',
+        onPressed: () => _openGoogleSearch(_searchController.text),
+        icon: const Icon(Icons.travel_explore_rounded, color: Color(0xFF4285F4)),
+      ),
       IconButton(
         tooltip: _voiceListening ? 'إيقاف الاستماع' : 'البحث الصوتي',
         onPressed: () {
