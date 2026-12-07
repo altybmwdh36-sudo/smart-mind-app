@@ -135,6 +135,11 @@ class _PublishScreenState extends State<PublishScreen> {
       setState(() => _message = 'ملف الفيديو لم يعد متاحاً. اختره مرة أخرى.');
       return;
     }
+    final fileSize = await file.length();
+    if (fileSize > 524288000) {
+      setState(() => _message = 'حجم الفيديو يتجاوز الحد المسموح (500 ميغابايت).');
+      return;
+    }
 
     setState(() {
       _saving = true;
@@ -143,7 +148,7 @@ class _PublishScreenState extends State<PublishScreen> {
     try {
       final profile = await client
           .from('profiles')
-          .select('username')
+          .select('username, role')
           .eq('id', user.id)
           .maybeSingle();
       final subscription = await client
@@ -157,7 +162,10 @@ class _PublishScreenState extends State<PublishScreen> {
         setState(() => _message = 'أكمل الاشتراك المجاني باسم المستخدم أولاً.');
         return;
       }
-      if (subscription == null || subscription['status'] != 'active') {
+      final role = (profile['role'] ?? 'member').toString();
+      final isPrivilegedPublisher = role == 'owner' || role == 'admin';
+      if (!isPrivilegedPublisher &&
+          (subscription == null || subscription['status'] != 'active')) {
         setState(() => _message = 'اشتراكك غير نشط حالياً. راجع إدارة التطبيق.');
         return;
       }
