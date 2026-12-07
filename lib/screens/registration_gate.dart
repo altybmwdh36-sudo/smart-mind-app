@@ -110,7 +110,7 @@ class _RegistrationGateState extends State<RegistrationGate> {
 
       if (!mounted) return;
       setState(() {
-        _allowed = nameValid && (role == 'owner' || ((active || role == 'admin') && !user.isAnonymous));
+        _allowed = role == 'owner' || (nameValid && (active || role == 'admin') && !user.isAnonymous);
         _checking = false;
         if (!nameValid) {
           _message = null;
