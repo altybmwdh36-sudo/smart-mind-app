@@ -35,12 +35,21 @@ class SmartMindFeatures {
     if (items.any((item) => item['id'] == id)) return false;
     items.insert(0, {
       'id': id, 'title': title, 'url': url,
-      'description': description, 'thumbnail': thumbnail,
+      'description': description, 'thumbnail': thumbnail, 'category': 'أتعلمها',
       'saved_at': DateTime.now().toIso8601String(),
     });
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_libraryKey, jsonEncode(items));
     return true;
+  }
+
+  static Future<void> updateVideoCategory(String id, String category) async {
+    final items = await loadLibrary();
+    for (final item in items) {
+      if (item['id'] == id) item['category'] = category;
+    }
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_libraryKey, jsonEncode(items));
   }
 
   static Future<void> removeVideo(String id) async {
@@ -287,13 +296,27 @@ class _SmartMindFeaturesScreenState extends State<SmartMindFeaturesScreen> {
                     child: ListTile(
                       title: Text((item['title'] ?? '').toString(), maxLines: 2, overflow: TextOverflow.ellipsis,
                         style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                      subtitle: const Text('محفوظ للمراجعة والعودة إليه', style: TextStyle(color: Colors.white60)),
-                      trailing: IconButton(icon: const Icon(Icons.delete_outline, color: _gold),
-                        onPressed: () async {
-                          await SmartMindFeatures.removeVideo(item['id'].toString());
+                      subtitle: Text((item['category'] ?? 'أتعلمها').toString(),
+                        style: const TextStyle(color: _glow)),
+                      trailing: PopupMenuButton<String>(
+                        color: _navy,
+                        icon: const Icon(Icons.more_vert, color: _gold),
+                        onSelected: (category) async {
+                          if (category == '__delete__') {
+                            await SmartMindFeatures.removeVideo(item['id'].toString());
+                          } else {
+                            await SmartMindFeatures.updateVideoCategory(item['id'].toString(), category);
+                          }
                           await _load();
-                          if (mounted) Navigator.pop(context);
-                        }),
+                        },
+                        itemBuilder: (_) => const [
+                          PopupMenuItem(value: 'أتعلمها', child: Text('أتعلمها', style: TextStyle(color: Colors.white))),
+                          PopupMenuItem(value: 'أراجعها', child: Text('أراجعها', style: TextStyle(color: Colors.white))),
+                          PopupMenuItem(value: 'أعود إليها لاحقًا', child: Text('أعود إليها لاحقًا', style: TextStyle(color: Colors.white))),
+                          PopupMenuDivider(),
+                          PopupMenuItem(value: '__delete__', child: Text('حذف من المكتبة', style: TextStyle(color: _gold))),
+                        ],
+                      ),
                     ),
                   )),
                 ]),
