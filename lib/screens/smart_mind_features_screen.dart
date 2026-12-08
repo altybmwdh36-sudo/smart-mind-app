@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'search_browser_page.dart';
 
 const _navy = Color(0xFF071525);
 const _panel = Color(0xFF10283A);
@@ -10,6 +11,7 @@ const _gold = Color(0xFFD6B76C);
 
 class SmartMindFeatures {
   static const _libraryKey = 'smart_mind_knowledge_library_v1';
+  static const _challengeHistoryKey = 'smart_mind_daily_challenge_history_v1';
 
   static Future<List<Map<String, dynamic>>> loadLibrary() async {
     final prefs = await SharedPreferences.getInstance();
@@ -22,6 +24,36 @@ class SmartMindFeatures {
     } catch (_) {
       return [];
     }
+  }
+
+  static Future<List<Map<String, dynamic>>> loadChallengeHistory() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_challengeHistoryKey);
+    if (raw == null) return [];
+    try {
+      return (jsonDecode(raw) as List)
+          .map((entry) => Map<String, dynamic>.from(entry as Map))
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  static Future<void> recordChallenge({
+    required String date,
+    required String question,
+    required bool correct,
+  }) async {
+    final history = await loadChallengeHistory();
+    history.removeWhere((entry) => entry['date'] == date);
+    history.insert(0, {
+      'date': date,
+      'question': question,
+      'correct': correct,
+      'answered_at': DateTime.now().toIso8601String(),
+    });
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_challengeHistoryKey, jsonEncode(history));
   }
 
   static Future<bool> saveVideo({
@@ -129,6 +161,7 @@ class SmartMindFeaturesScreen extends StatefulWidget {
 
 class _SmartMindFeaturesScreenState extends State<SmartMindFeaturesScreen> {
   List<Map<String, dynamic>> _saved = [];
+  List<Map<String, dynamic>> _challengeHistory = [];
   bool _loading = true;
   int? _selectedAnswer;
   bool _answered = false;
@@ -146,8 +179,15 @@ class _SmartMindFeaturesScreenState extends State<SmartMindFeaturesScreen> {
   @override
   void initState() { super.initState(); _load(); }
   Future<void> _load() async {
-    final items = await SmartMindFeatures.loadLibrary();
-    if (mounted) setState(() { _saved = items; _loading = false; });
+    final results = await Future.wait([
+      SmartMindFeatures.loadLibrary(),
+      SmartMindFeatures.loadChallengeHistory(),
+    ]);
+    if (mounted) setState(() {
+      _saved = results[0] as List<Map<String, dynamic>>;
+      _challengeHistory = results[1] as List<Map<String, dynamic>>;
+      _loading = false;
+    });
   }
 
   int get _questionIndex => DateTime.now().difference(DateTime(2026, 1, 1)).inDays.abs() % _questions.length;
@@ -167,7 +207,7 @@ class _SmartMindFeaturesScreenState extends State<SmartMindFeaturesScreen> {
           _featureCard(Icons.hub_rounded, 'خريطة العقل الحيّة',
             'استكشف الروابط بين العلوم والمعرفة والمهارات.', _gold, _mindMap),
           _featureCard(Icons.emoji_events_rounded, 'تحدّي العقل اليومي',
-            'سؤال جديد كل يوم مع تفسير الإجابة.', _glow, _dailyChallenge),
+            'سؤال جديد كل يوم مع تفسير الإجابة وسجل إنجازاتك. رصيدك: ${_challengeHistory.where((entry) => entry['correct'] == true).length} نقطة.', _glow, _dailyChallenge),
           _featureCard(Icons.auto_awesome_rounded, 'نافذة ما وراء الفيديو',
             'افتحها من مشغل الفيديو لاكتشاف الخلاصة وأسئلة التفكير.', _teal, () {
               SmartMindFeatures.showBeyondVideo(context,
@@ -228,6 +268,9 @@ class _SmartMindFeaturesScreenState extends State<SmartMindFeaturesScreen> {
               children: node.$3.map((item) => ListTile(
                 dense: true, leading: const Icon(Icons.circle, size: 7, color: _teal),
                 title: Text(item, style: const TextStyle(color: Colors.white70)),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => SearchBrowserPage(initialQuery: item),
+                )),
               )).toList(),
             )),
           ]),
@@ -258,7 +301,16 @@ class _SmartMindFeaturesScreenState extends State<SmartMindFeaturesScreen> {
                       foregroundColor: _glow,
                       side: BorderSide(color: _answered && i == q.$3 ? Colors.greenAccent : _teal.withValues(alpha: .5)),
                     ),
-                    onPressed: _answered ? null : () => refresh(() { _selectedAnswer = i; _answered = true; }),
+                    onPressed: _answered ? null : () async {
+                      final isCorrect = i == q.$3;
+                      refresh(() { _selectedAnswer = i; _answered = true; });
+                      await SmartMindFeatures.recordChallenge(
+                        date: DateTime.now().toIso8601String().substring(0, 10),
+                        question: q.$1,
+                        correct: isCorrect,
+                      );
+                      await _load();
+                    },
                     child: Text(q.$2[i]),
                   ),
                 )),
