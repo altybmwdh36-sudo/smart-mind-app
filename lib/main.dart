@@ -167,23 +167,26 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
-  Future<void> _loadMoreVideos() async {
-    if (_loadingMore || !_videoService.hasMoreYouTube) return;
+  Future<List<SmartVideo>> _loadMoreVideos() async {
+    if (_loadingMore || !_videoService.hasMoreYouTube) return const [];
     setState(() => _loadingMore = true);
     try {
       final next = await _videoService.loadMore();
-      if (!mounted) return;
+      if (!mounted) return const [];
       final known = _videos.map((video) => video.id).toSet();
+      final added = next.where((video) => known.add(video.id)).toList();
       setState(() {
-        _videos = [..._videos, ...next.where((video) => known.add(video.id))];
+        _videos = [..._videos, ...added];
         _loadingMore = false;
       });
+      return added;
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted) return const [];
       setState(() {
         _loadingMore = false;
         _error = 'تعذّر تحميل بقية الفيديوهات: $error';
       });
+      return const [];
     }
   }
 
@@ -314,7 +317,7 @@ class _HomePageState extends State<HomePage> {
                 onPressed: () {
                   if (_videos.isNotEmpty) {
                     Navigator.of(context).push(MaterialPageRoute(
-                      builder: (_) => VideoPlayerPage(videos: _videos, initialIndex: 0),
+                      builder: (_) => VideoPlayerPage(videos: _videos, initialIndex: 0, onLoadMore: _loadMoreVideos),
                     ));
                   } else {
                     _refreshRecommendations();
@@ -450,7 +453,7 @@ class _HomePageState extends State<HomePage> {
           clipBehavior: Clip.antiAlias,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(17)),
           child: InkWell(
-            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => VideoPlayerPage(videos: _videos, initialIndex: index))),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => VideoPlayerPage(videos: _videos, initialIndex: index, onLoadMore: _loadMoreVideos))),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               AspectRatio(aspectRatio: 16 / 9, child: Stack(fit: StackFit.expand, children: [
                 if (video.thumbnailUrl != null && video.thumbnailUrl!.isNotEmpty)
