@@ -184,8 +184,8 @@ class _SmartMindFeaturesScreenState extends State<SmartMindFeaturesScreen> {
       SmartMindFeatures.loadChallengeHistory(),
     ]);
     if (mounted) setState(() {
-      _saved = results[0] as List<Map<String, dynamic>>;
-      _challengeHistory = results[1] as List<Map<String, dynamic>>;
+      _saved = results[0];
+      _challengeHistory = results[1];
       _loading = false;
     });
   }
