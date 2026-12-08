@@ -4,6 +4,7 @@ import 'package:video_player/video_player.dart';
 import 'package:youtube_player_iframe/youtube_player_iframe.dart';
 import '../services/video_service.dart';
 import '../widgets/video_social_actions.dart';
+import 'smart_mind_features_screen.dart';
 
 const _screenNavy = Color(0xFF071525);
 const _stageNavy = Color(0xFF10283A);
@@ -460,6 +461,44 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                       textDirection: TextDirection.rtl,
                     ),
                   ],
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    children: [
+                      OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: _turquoiseGlow,
+                          side: const BorderSide(color: _turquoise),
+                        ),
+                        onPressed: () => SmartMindFeatures.showBeyondVideo(
+                          context, title: video.title, description: video.description,
+                        ),
+                        icon: const Icon(Icons.auto_awesome, size: 17),
+                        label: const Text('ما وراء الفيديو'),
+                      ),
+                      OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: _gold,
+                          side: const BorderSide(color: _gold),
+                        ),
+                        onPressed: () async {
+                          final added = await SmartMindFeatures.saveVideo(
+                            id: video.id, title: video.title, url: video.videoUrl,
+                            description: video.description,
+                            thumbnail: video.thumbnailUrl ?? '',
+                          );
+                          if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text(added
+                              ? 'أُضيف الفيديو إلى مكتبة المعرفة.'
+                              : 'الفيديو محفوظ مسبقاً في مكتبتك.')),
+                          );
+                        },
+                        icon: const Icon(Icons.bookmark_add_outlined, size: 17),
+                        label: const Text('إلى مكتبتي'),
+                      ),
+                    ],
+                  ),
                   const SizedBox(height: 8),
                   VideoSocialActions(
                     videoKey: video.id,
