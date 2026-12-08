@@ -86,6 +86,58 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     if (mounted) await _initializeVideo();
   }
 
+  Future<void> _seekBy(Duration offset) async {
+    if (_isYoutube) {
+      final controller = _youtubeController;
+      if (controller == null) return;
+      try {
+        final current = await controller.currentTime;
+        final duration = await controller.duration;
+        final target = (current + offset.inSeconds)
+            .clamp(0.0, duration > 0 ? duration : double.infinity)
+            .toDouble();
+        await controller.seekTo(seconds: target, allowSeekAhead: true);
+      } catch (_) {
+        // Ignore seek requests while the YouTube player is initializing/closing.
+      }
+      return;
+    }
+
+    final controller = _fileController;
+    if (controller == null || !controller.value.isInitialized) return;
+    final target = controller.value.position + offset;
+    final clamped = target < Duration.zero
+        ? Duration.zero
+        : target > controller.value.duration
+            ? controller.value.duration
+            : target;
+    await controller.seekTo(clamped);
+  }
+
+  Widget _seekControl({required bool forward}) {
+    return Positioned(
+      left: forward ? null : 8,
+      right: forward ? 8 : null,
+      top: 0,
+      bottom: 0,
+      child: Center(
+        child: IconButton.filled(
+          tooltip: forward ? 'تقديم 10 ثوانٍ' : 'رجوع 10 ثوانٍ',
+          style: IconButton.styleFrom(
+            backgroundColor: Colors.black.withValues(alpha: .48),
+            foregroundColor: Colors.white,
+            iconSize: 30,
+            padding: const EdgeInsets.all(10),
+          ),
+          onPressed: () => _seekBy(Duration(seconds: forward ? 10 : -10)),
+          icon: Icon(
+            forward ? Icons.forward_10_rounded : Icons.replay_10_rounded,
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   void dispose() {
     _loadToken++;
@@ -122,9 +174,16 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
               child: SizedBox(
                 width: playerWidth,
                 height: playerHeight,
-                child: YoutubePlayer(
-                  controller: _youtubeController!,
-                  aspectRatio: videoRatio,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    YoutubePlayer(
+                      controller: _youtubeController!,
+                      aspectRatio: videoRatio,
+                    ),
+                    _seekControl(forward: false),
+                    _seekControl(forward: true),
+                  ],
                 ),
               ),
             ),
@@ -152,6 +211,8 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
               child: VideoPlayer(controller),
             ),
           ),
+          _seekControl(forward: false),
+          _seekControl(forward: true),
           ValueListenableBuilder<VideoPlayerValue>(
             valueListenable: controller,
             builder: (context, value, child) => AnimatedOpacity(
