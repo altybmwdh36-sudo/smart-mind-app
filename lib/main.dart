@@ -44,7 +44,7 @@ class _HomePageState extends State<HomePage> {
   bool _loading = false;
   bool _loadingMore = false;
   String? _error;
-  int _tab = 0;
+  int _tab = 2;
   int _searchRequestId = 0;
   final Random _recommendationRandom = Random();
   String? _lastRecommendationTopic;
