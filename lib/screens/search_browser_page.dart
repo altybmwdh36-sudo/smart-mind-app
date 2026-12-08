@@ -25,7 +25,10 @@ class _SearchBrowserPageState extends State<SearchBrowserPage> {
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setNavigationDelegate(NavigationDelegate(
         onPageStarted: (_) { if (mounted) setState(() { _loading = true; _error = null; }); },
-        onPageFinished: (_) { if (mounted) setState(() => _loading = false); },
+        onPageFinished: (_) {
+          if (!_facebookSource) _compactGoogleHeader();
+          if (mounted) setState(() => _loading = false);
+        },
         onWebResourceError: (error) {
           if (error.isForMainFrame == true && mounted) {
             setState(() { _loading = false; _error = 'تعذّر تحميل الصفحة. تحقق من اتصال الإنترنت ثم أعد المحاولة.'; });
@@ -37,6 +40,27 @@ class _SearchBrowserPageState extends State<SearchBrowserPage> {
     } else {
       _web.loadRequest(Uri.https('www.google.com', '/'));
     }
+  }
+
+  // Keep Google's logo, while hiding its duplicate search controls and top tabs.
+  // The app already provides its own search field and result-type tabs.
+  void _compactGoogleHeader() {
+    _web.runJavaScript(r'''
+      (() => {
+        const styleId = 'smartmind-google-compact-header';
+        if (document.getElementById(styleId)) return;
+        const style = document.createElement('style');
+        style.id = styleId;
+        style.textContent = `
+          input[name="q"], textarea[name="q"],
+          #searchform button, #tsf button,
+          #top_nav, #hdtb, #hdtb-msb, #hdtb-tls {
+            display: none !important;
+          }
+        `;
+        (document.head || document.documentElement).appendChild(style);
+      })();
+    ''');
   }
 
   Uri _searchUri(String term) {
