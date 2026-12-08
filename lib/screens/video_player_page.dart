@@ -268,7 +268,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
             ),
             Expanded(
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
                 child: isCurrent
                     ? _framedPlayer()
                     : const Center(child: CircularProgressIndicator(color: _turquoise)),
