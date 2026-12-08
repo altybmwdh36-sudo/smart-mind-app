@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+
+const _searchNavy = Color(0xFF0B1426);
+const _searchPage = Color(0xFFF5F7FB);
 
 class SearchBrowserPage extends StatefulWidget {
   const SearchBrowserPage({super.key, this.initialQuery = ''});
@@ -52,6 +56,7 @@ class _SearchBrowserPageState extends State<SearchBrowserPage> {
         const style = document.createElement('style');
         style.id = styleId;
         style.textContent = `
+          html, body { background-color: #F5F7FB !important; }
           input[name="q"], textarea[name="q"],
           #searchform button, #tsf button,
           #top_nav, #hdtb, #hdtb-msb, #hdtb-tls {
@@ -93,9 +98,18 @@ class _SearchBrowserPageState extends State<SearchBrowserPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Directionality(
+  Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
+    value: const SystemUiOverlayStyle(
+      statusBarColor: _searchNavy,
+      statusBarIconBrightness: Brightness.light,
+      systemNavigationBarColor: _searchPage,
+      systemNavigationBarIconBrightness: Brightness.dark,
+      systemNavigationBarDividerColor: _searchPage,
+    ),
+    child: Directionality(
     textDirection: TextDirection.rtl,
     child: Scaffold(
+      backgroundColor: _searchPage,
       appBar: AppBar(
         title: const Text('بحث Google والمتصفح'),
         actions: [
@@ -161,7 +175,7 @@ class _SearchBrowserPageState extends State<SearchBrowserPage> {
         Expanded(child: WebViewWidget(controller: _web)),
       ]),
     ),
-  );
+  ));
 
   Widget _modeButton(String label, int mode, IconData icon) => Expanded(
     child: OutlinedButton.icon(
