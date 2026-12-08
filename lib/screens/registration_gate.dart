@@ -187,9 +187,9 @@ class _RegistrationGateState extends State<RegistrationGate> {
                               style: const TextStyle(color: Colors.white),
                               decoration: InputDecoration(
                                 counterStyle: const TextStyle(color: Colors.white54),
-                                labelText: 'اسم المستخدم',
+                                labelText: 'اسم المشترك',
                                 labelStyle: const TextStyle(color: Colors.white70),
-                                hintText: 'اكتب اسم المستخدم',
+                                hintText: 'اكتب اسم المشترك',
                                 hintStyle: const TextStyle(color: Colors.white38),
                                 prefixIcon: const Icon(Icons.person_outline,
                                     color: Color(0xFF65F5E8)),
