@@ -1,3 +1,4 @@
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 import 'package:youtube_player_iframe/youtube_player_iframe.dart';
@@ -150,6 +151,39 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     super.dispose();
   }
 
+  // A soft, blurred extension of the video's own thumbnail fills the unused
+  // stage area while the original video remains fully visible and uncropped.
+  Widget _cinematicBackdrop() {
+    final thumbnail = _video.thumbnailUrl;
+    if (thumbnail == null || thumbnail.isEmpty) {
+      return const DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF10283A), Color(0xFF071525), Color(0xFF18394A)],
+          ),
+        ),
+      );
+    }
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        ImageFiltered(
+          imageFilter: ui.ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+          child: Image.network(
+            thumbnail,
+            fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => const ColoredBox(color: _stageNavy),
+          ),
+        ),
+        const DecoratedBox(
+          decoration: BoxDecoration(color: Color(0x99071525)),
+        ),
+      ],
+    );
+  }
+
   Widget _player() {
     if (_error != null) {
       return Center(child: Padding(
@@ -172,22 +206,28 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
               : viewportWidth;
           final playerHeight = playerWidth / videoRatio;
           return ClipRect(
-            child: Center(
-              child: SizedBox(
-                width: playerWidth,
-                height: playerHeight,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    YoutubePlayer(
-                      controller: _youtubeController!,
-                      aspectRatio: videoRatio,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                _cinematicBackdrop(),
+                Center(
+                  child: SizedBox(
+                    width: playerWidth,
+                    height: playerHeight,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        YoutubePlayer(
+                          controller: _youtubeController!,
+                          aspectRatio: videoRatio,
+                        ),
+                        _seekControl(forward: false),
+                        _seekControl(forward: true),
+                      ],
                     ),
-                    _seekControl(forward: false),
-                    _seekControl(forward: true),
-                  ],
+                  ),
                 ),
-              ),
+              ],
             ),
           );
         },
@@ -202,6 +242,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
         fit: StackFit.expand,
         alignment: Alignment.center,
         children: [
+          _cinematicBackdrop(),
           // Preserve the complete source frame and its original aspect ratio.
           FittedBox(
             fit: BoxFit.contain,
