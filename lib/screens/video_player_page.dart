@@ -11,9 +11,15 @@ const _turquoiseGlow = Color(0xFF65F5E8);
 const _gold = Color(0xFFD6B76C);
 
 class VideoPlayerPage extends StatefulWidget {
-  const VideoPlayerPage({super.key, required this.videos, required this.initialIndex});
+  const VideoPlayerPage({
+    super.key,
+    required this.videos,
+    required this.initialIndex,
+    this.onLoadMore,
+  });
   final List<SmartVideo> videos;
   final int initialIndex;
+  final Future<List<SmartVideo>> Function()? onLoadMore;
   @override
   State<VideoPlayerPage> createState() => _VideoPlayerPageState();
 }
@@ -23,17 +29,22 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
   YoutubePlayerController? _youtubeController;
   late int _index;
   late final PageController _pageController;
+  late List<SmartVideo> _videos;
+  bool _loadingMore = false;
+  bool _hasMore = true;
   String? _error;
   bool _loading = true;
   int _loadToken = 0;
 
-  SmartVideo get _video => widget.videos[_index];
+  SmartVideo get _video => _videos[_index];
   bool get _isYoutube => _video.sourceName == 'YouTube';
 
   @override
   void initState() {
     super.initState();
-    _index = widget.initialIndex.clamp(0, widget.videos.length - 1).toInt();
+    _videos = List<SmartVideo>.of(widget.videos);
+    _hasMore = widget.onLoadMore != null;
+    _index = widget.initialIndex.clamp(0, _videos.length - 1).toInt();
     _pageController = PageController(initialPage: _index);
     _initializeVideo();
   }
@@ -75,8 +86,27 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     }
   }
 
+  Future<void> _loadMoreVideos() async {
+    final loader = widget.onLoadMore;
+    if (!_hasMore || _loadingMore || loader == null) return;
+    setState(() => _loadingMore = true);
+    try {
+      final next = await loader();
+      if (!mounted) return;
+      final known = _videos.map((video) => video.id).toSet();
+      final added = next.where((video) => known.add(video.id)).toList();
+      setState(() {
+        _videos.addAll(added);
+        _hasMore = added.isNotEmpty;
+        _loadingMore = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _loadingMore = false);
+    }
+  }
+
   Future<void> _changeVideo(int nextIndex) async {
-    if (nextIndex < 0 || nextIndex >= widget.videos.length || nextIndex == _index) return;
+    if (nextIndex < 0 || nextIndex >= _videos.length || nextIndex == _index) return;
     _loadToken++;
     final oldFile = _fileController;
     final oldYoutube = _youtubeController;
@@ -85,7 +115,10 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     setState(() { _index = nextIndex; _loading = true; _error = null; });
     await oldFile?.dispose();
     oldYoutube?.close();
-    if (mounted) await _initializeVideo();
+    if (mounted) {
+      await _initializeVideo();
+      if (nextIndex >= _videos.length - 3) _loadMoreVideos();
+    }
   }
 
   Future<void> _seekBy(Duration offset) async {
@@ -304,7 +337,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
   }
 
   Widget _feedPage(int pageIndex) {
-    final video = widget.videos[pageIndex];
+    final video = _videos[pageIndex];
     final isCurrent = pageIndex == _index;
     return Container(
       color: _screenNavy,
@@ -331,7 +364,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                     width: 44,
                     child: Center(
                       child: Text(
-                        '${pageIndex + 1}/${widget.videos.length}',
+                        '${pageIndex + 1}/${_videos.length}',
                         style: const TextStyle(color: Colors.white70, fontSize: 11),
                       ),
                     ),
@@ -410,7 +443,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     body: PageView.builder(
       controller: _pageController,
       scrollDirection: Axis.vertical,
-      itemCount: widget.videos.length,
+      itemCount: _videos.length,
       onPageChanged: _changeVideo,
       itemBuilder: (context, pageIndex) => _feedPage(pageIndex),
     ),
