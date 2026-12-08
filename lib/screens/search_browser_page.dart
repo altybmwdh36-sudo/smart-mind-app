@@ -61,11 +61,12 @@ class _SearchBrowserPageState extends State<SearchBrowserPage> {
           }
 
           /* Keep the Google logo, remove its search/navigation chrome. */
-          #searchform, #tsf, form[role="search"],
-          input[name="q"], textarea[name="q"],
+          #searchform input[name="q"], #tsf input[name="q"],
+          #searchform textarea[name="q"], #tsf textarea[name="q"],
+          #searchform button, #tsf button,
           #top_nav, #hdtb, #hdtb-msb, #hdtb-tls,
           #appbar, #botstuff, footer, #foot,
-          [role="navigation"], [role="toolbar"] {
+          [role="toolbar"] {
             display: none !important;
           }
 
