@@ -7,6 +7,7 @@ import 'screens/account_screen.dart';
 import 'screens/publish_screen.dart';
 import 'screens/registration_gate.dart';
 import 'screens/search_browser_page.dart';
+import 'screens/smart_mind_features_screen.dart';
 import 'services/backend.dart';
 import 'services/app_settings.dart';
 import 'services/video_service.dart';
@@ -201,7 +202,7 @@ class _HomePageState extends State<HomePage> {
         }
         return false;
       },
-      child: IndexedStack(index: _tab, children: [_home(), _discover(), PublishScreen(isActive: _tab == 2), _simple(Icons.bookmark_border, 'المحفوظات', 'ميزة حفظ الفيديوهات ستضاف لاحقاً.'), const AccountScreen()]),
+      child: IndexedStack(index: _tab, children: [_home(), _discover(), PublishScreen(isActive: _tab == 2), SmartMindFeaturesScreen(), const AccountScreen()]),
     ),
     bottomNavigationBar: NavigationBar(selectedIndex: _tab, onDestinationSelected: (v) => setState(() => _tab = v), destinations: const [
       NavigationDestination(icon: Icon(Icons.home_rounded), label: 'الرئيسية'),
@@ -242,6 +243,36 @@ class _HomePageState extends State<HomePage> {
         itemBuilder: (context, index) => _categoryCard(index),
       ),
     ]),
+  );
+
+  Widget _featuresEntry() => InkWell(
+    borderRadius: BorderRadius.circular(18),
+    onTap: () => Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => const SmartMindFeaturesScreen(),
+    )),
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 14),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(18),
+        gradient: const LinearGradient(
+          colors: [Color(0xFF071525), Color(0xFF12364A)],
+        ),
+        border: Border.all(color: const Color(0xFF65F5E8), width: 1.1),
+        boxShadow: const [BoxShadow(color: Color(0x2235C9C5), blurRadius: 14)],
+      ),
+      child: const Row(children: [
+        Icon(Icons.auto_awesome, color: Color(0xFFD6B76C), size: 27),
+        SizedBox(width: 11),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('عالم المعرفة الذكي', style: TextStyle(
+            color: Color(0xFF65F5E8), fontWeight: FontWeight.w900, fontSize: 15)),
+          SizedBox(height: 3),
+          Text('خريطة العقل • تحدّي اليوم • ما وراء الفيديو • مكتبتي',
+            style: TextStyle(color: Colors.white70, fontSize: 10)),
+        ])),
+        Icon(Icons.chevron_left_rounded, color: Color(0xFF65F5E8)),
+      ]),
+    ),
   );
 
   Widget _heroBanner() => Container(
