@@ -12,7 +12,7 @@ class SearchBrowserPage extends StatefulWidget {
 class _SearchBrowserPageState extends State<SearchBrowserPage> {
   late final WebViewController _web;
   late final TextEditingController _query;
-  int _mode = 0;
+  int _mode = 2;
   bool _facebookSource = false;
   bool _loading = true;
   String? _error;
