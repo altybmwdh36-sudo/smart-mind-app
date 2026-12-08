@@ -93,7 +93,7 @@ class _RegistrationGateState extends State<RegistrationGate> {
       final owner = _isOwner(role);
       if (!mounted) return;
       setState(() {
-        _allowed = owner || (name.length >= 2 && phone.isNotEmpty && active);
+        _allowed = _isAdmin(role) || (name.length >= 2 && phone.isNotEmpty && active);
         _checking = false;
         _message = null;
         if (!_allowed && name.isNotEmpty && !active && !_isAdmin(role)) {
@@ -165,7 +165,7 @@ class _RegistrationGateState extends State<RegistrationGate> {
       }
       if (!mounted) return;
       setState(() {
-        _allowed = _isOwner(role) || (active && savedName.length >= 2 && savedPhone.isNotEmpty);
+        _allowed = _isAdmin(role) || (active && savedName.length >= 2 && savedPhone.isNotEmpty);
         _name.text = savedName;
         _phone.text = savedPhone;
         _notice = 'تم تفعيل اشتراكك المجاني. رقم الهاتف غير موثّق ولا يُستخدم للتحقق من الهوية.';
