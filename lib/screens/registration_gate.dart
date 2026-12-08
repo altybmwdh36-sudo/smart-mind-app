@@ -90,7 +90,6 @@ class _RegistrationGateState extends State<RegistrationGate> {
           .eq('user_id', user.id)
           .maybeSingle();
       final active = (subscription?['status'] ?? '') == 'active';
-      final owner = _isOwner(role);
       if (!mounted) return;
       setState(() {
         _allowed = _isAdmin(role) || (name.length >= 2 && phone.isNotEmpty && active);
