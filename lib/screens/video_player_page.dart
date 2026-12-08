@@ -4,9 +4,11 @@ import 'package:youtube_player_iframe/youtube_player_iframe.dart';
 import '../services/video_service.dart';
 import '../widgets/video_social_actions.dart';
 
-const _screenNavy = Color(0xFF0B1426);
-const _pink = Color(0xFFE96AA8);
-const _turquoise = Color(0xFF35C9C5);
+const _screenNavy = Color(0xFF071525);
+const _stageNavy = Color(0xFF10283A);
+const _turquoise = Color(0xFF00D9D0);
+const _turquoiseGlow = Color(0xFF65F5E8);
+const _gold = Color(0xFFD6B76C);
 
 class VideoPlayerPage extends StatefulWidget {
   const VideoPlayerPage({super.key, required this.videos, required this.initialIndex});
@@ -124,10 +126,11 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
         child: IconButton.filled(
           tooltip: forward ? 'تقديم 10 ثوانٍ' : 'رجوع 10 ثوانٍ',
           style: IconButton.styleFrom(
-            backgroundColor: Colors.black.withValues(alpha: .48),
-            foregroundColor: Colors.white,
-            iconSize: 30,
-            padding: const EdgeInsets.all(10),
+            backgroundColor: const Color(0xCC102D3D),
+            foregroundColor: _turquoiseGlow,
+            iconSize: 31,
+            padding: const EdgeInsets.all(11),
+            side: const BorderSide(color: Color(0xAA65F5E8), width: 1),
           ),
           onPressed: () => _seekBy(Duration(seconds: forward ? 10 : -10)),
           icon: Icon(
@@ -160,14 +163,13 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     if (_isYoutube && _youtubeController != null) {
       return LayoutBuilder(
         builder: (context, constraints) {
-          // Fill the available portrait/landscape viewport without letterboxing.
-          // Keep the YouTube frame at 16:9 and crop only the overflow, like BoxFit.cover.
+          // Fit the complete 16:9 video inside the available viewport without cropping.
           const videoRatio = 16 / 9;
           final viewportWidth = constraints.maxWidth;
           final viewportHeight = constraints.maxHeight;
-          final playerWidth = viewportWidth > viewportHeight * videoRatio
-              ? viewportWidth
-              : viewportHeight * videoRatio;
+          final playerWidth = viewportWidth / viewportHeight > videoRatio
+              ? viewportHeight * videoRatio
+              : viewportWidth;
           final playerHeight = playerWidth / videoRatio;
           return ClipRect(
             child: Center(
@@ -200,10 +202,9 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
         fit: StackFit.expand,
         alignment: Alignment.center,
         children: [
-          // Cover the full frame while preserving the source aspect ratio.
-          // Only excess edges are cropped, removing letterbox bars.
+          // Preserve the complete source frame and its original aspect ratio.
           FittedBox(
-            fit: BoxFit.cover,
+            fit: BoxFit.contain,
             clipBehavior: Clip.hardEdge,
             child: SizedBox(
               width: controller.value.size.width,
@@ -270,19 +271,30 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
         width: constraints.maxWidth,
         height: constraints.maxHeight,
         child: Container(
-          padding: const EdgeInsets.all(1.4),
+          padding: const EdgeInsets.all(2.2),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(13),
+            borderRadius: BorderRadius.circular(23),
             gradient: const LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [_pink, _turquoise],
+              colors: [_turquoiseGlow, _turquoise, _gold],
+              stops: [0, .58, 1],
             ),
+            boxShadow: const [
+              BoxShadow(color: Color(0x5535E7DE), blurRadius: 24, spreadRadius: 1),
+              BoxShadow(color: Color(0x334D9CB8), blurRadius: 42, offset: Offset(0, 12)),
+            ],
           ),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(11),
-            child: ColoredBox(
-              color: Colors.black,
+            borderRadius: BorderRadius.circular(21),
+            child: DecoratedBox(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [Color(0xFF071522), _stageNavy, Color(0xFF081522)],
+                ),
+              ),
               child: _player(),
             ),
           ),
@@ -342,7 +354,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [Color(0x000B1426), Color(0xFF101D32)],
+                  colors: [Color(0x0010283A), Color(0xFF10283A), Color(0xFF091A2A)],
                 ),
               ),
               child: Column(
