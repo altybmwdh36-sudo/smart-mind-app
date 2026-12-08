@@ -8,7 +8,9 @@ import 'package:video_player/video_player.dart';
 import '../services/backend.dart';
 
 class PublishScreen extends StatefulWidget {
-  const PublishScreen({super.key});
+  const PublishScreen({super.key, this.isActive = false});
+
+  final bool isActive;
 
   @override
   State<PublishScreen> createState() => _PublishScreenState();
@@ -22,11 +24,13 @@ class _PublishScreenState extends State<PublishScreen> {
   String? _message;
 
   @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _pickVideo();
-    });
+  void didUpdateWidget(covariant PublishScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!oldWidget.isActive && widget.isActive) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _pickVideo();
+      });
+    }
   }
 
   @override
