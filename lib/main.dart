@@ -217,6 +217,8 @@ class _HomePageState extends State<HomePage> {
     onRefresh: _refreshRecommendations,
     child: ListView(padding: const EdgeInsets.fromLTRB(12, 10, 12, 18), children: [
       _heroBanner(),
+      const SizedBox(height: 12),
+      _featuresEntry(),
       const SizedBox(height: 13),
       _searchBox(),
       const SizedBox(height: 15),
@@ -516,9 +518,4 @@ class _HomePageState extends State<HomePage> {
     child: const Center(child: Icon(Icons.ondemand_video_rounded, color: teal, size: 48)),
   );
 
-  Widget _simple(IconData icon, String title, String subtitle) => Center(child: Padding(padding: const EdgeInsets.all(28), child: Column(mainAxisSize: MainAxisSize.min, children: [
-    Icon(icon, color: teal, size: 54), const SizedBox(height: 14),
-    Text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: navy)),
-    const SizedBox(height: 8), Text(subtitle, textAlign: TextAlign.center, style: const TextStyle(color: Colors.black54)),
-  ])));
 }
