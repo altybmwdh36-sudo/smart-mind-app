@@ -31,7 +31,7 @@ alter table public.smart_mind_reports enable row level security;
 -- explicitly inserted into smart_mind_owners; usernames are never used.
 create or replace function public.is_smart_mind_owner()
 returns boolean language sql stable security definer
-set search_path = '' as $
+set search_path = '' as $$
   select
     exists (
       select 1 from public.profiles
@@ -41,16 +41,16 @@ set search_path = '' as $
       select 1 from public.smart_mind_owners
       where user_id = auth.uid()
     );
-$;
+$$;
 
 create or replace function public.is_smart_mind_admin_or_owner()
 returns boolean language sql stable security definer
-set search_path = '' as $
+set search_path = '' as $$
   select public.is_smart_mind_owner() or exists(
     select 1 from public.profiles
     where id = auth.uid() and role in ('admin', 'owner', 'super_admin')
   );
-$;
+$$;
 
 create or replace function public.touch_smart_mind_activity()
 returns void language plpgsql security definer
