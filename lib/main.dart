@@ -524,13 +524,55 @@ class _HomePageState extends State<HomePage> {
           child: InkWell(
             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => VideoPlayerPage(videos: _videos, initialIndex: index, onLoadMore: _loadMoreVideos))),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              AspectRatio(aspectRatio: 16 / 9, child: Stack(fit: StackFit.expand, children: [
-                if (video.thumbnailUrl != null && video.thumbnailUrl!.isNotEmpty)
-                  Image.network(video.thumbnailUrl!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => _thumbnailFallback())
-                else
-                  _thumbnailFallback(),
-                Center(child: Container(width: 50, height: 50, decoration: BoxDecoration(color: teal.withValues(alpha: .92), shape: BoxShape.circle), child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 34))),
-              ])),
+              AspectRatio(
+                aspectRatio: 16 / 9,
+                child: Container(
+                  padding: const EdgeInsets.all(6.5),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(17),
+                    border: Border.all(color: const Color(0xFF25C9C5), width: 6.5),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x3325C9C5),
+                        blurRadius: 13,
+                        spreadRadius: 1,
+                      ),
+                    ],
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(9),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        if (video.thumbnailUrl != null && video.thumbnailUrl!.isNotEmpty)
+                          Image.network(
+                            video.thumbnailUrl!,
+                            fit: BoxFit.cover,
+                            filterQuality: FilterQuality.high,
+                            errorBuilder: (_, __, ___) => _thumbnailFallback(),
+                          )
+                        else
+                          _thumbnailFallback(),
+                        Center(
+                          child: Container(
+                            width: 50,
+                            height: 50,
+                            decoration: BoxDecoration(
+                              color: teal.withValues(alpha: .92),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.play_arrow_rounded,
+                              color: Colors.white,
+                              size: 34,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
               Padding(padding: const EdgeInsets.fromLTRB(13, 11, 13, 13), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 const CircleAvatar(radius: 17, backgroundColor: Color(0xFFEDE5F7), child: Icon(Icons.play_lesson_rounded, color: teal, size: 19)),
                 const SizedBox(width: 10),
