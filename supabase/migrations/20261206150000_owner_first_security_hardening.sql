@@ -7,7 +7,7 @@
 -- Extend the role model without allowing clients to assign privileged roles.
 alter table public.profiles drop constraint if exists profiles_role_check;
 alter table public.profiles
-  add constraint profiles_role_check check (role in ('member', 'admin', 'owner'));
+  add constraint profiles_role_check check (role in ('member', 'admin', 'owner', 'super_admin'));
 
 -- Authorization helpers use a fixed empty search_path and fully qualified names.
 create or replace function public.is_smart_mind_admin()
@@ -21,7 +21,7 @@ as $$
     select 1
     from public.profiles p
     where p.id = auth.uid()
-      and p.role in ('admin', 'owner')
+      and p.role in ('admin', 'owner', 'super_admin')
   );
 $$;
 
@@ -36,7 +36,7 @@ as $$
     select 1
     from public.profiles p
     where p.id = auth.uid()
-      and p.role = 'owner'
+      and p.role in ('owner', 'super_admin')
   );
 $$;
 
