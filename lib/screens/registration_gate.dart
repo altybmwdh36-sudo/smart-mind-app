@@ -22,9 +22,9 @@ class _RegistrationGateState extends State<RegistrationGate> {
 
   SupabaseClient get _client => Supabase.instance.client;
 
-  @override
   static const _savedUsernameKey = 'smart_mind_last_username';
 
+  @override
   void initState() {
     super.initState();
     _restoreRememberedUsername();
