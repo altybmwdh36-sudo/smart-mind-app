@@ -531,6 +531,8 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
+                  const Text('ريلز', style: TextStyle(color: Colors.white,
+                    fontSize: 19, fontWeight: FontWeight.w900)),
                   IconButton(
                     tooltip: 'إنشاء مقطع',
                     onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
@@ -538,8 +540,6 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                     icon: const Icon(Icons.camera_alt_outlined,
                       color: Colors.white, size: 25),
                   ),
-                  const Text('ريلز', style: TextStyle(color: Colors.white,
-                    fontSize: 19, fontWeight: FontWeight.w900)),
                 ],
               ),
             ),
