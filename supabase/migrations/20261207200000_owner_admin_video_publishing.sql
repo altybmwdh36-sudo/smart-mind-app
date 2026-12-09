@@ -5,7 +5,7 @@
 -- Keep the supported role set explicit. This does not appoint or promote anyone.
 alter table public.profiles drop constraint if exists profiles_role_check;
 alter table public.profiles
-  add constraint profiles_role_check check (role in ('member', 'admin', 'owner'));
+  add constraint profiles_role_check check (role in ('member', 'admin', 'owner', 'super_admin'));
 
 -- Reassert the owner/admin check here so this migration does not depend on a
 -- separately-created helper function being present.
@@ -20,7 +20,7 @@ as $$
     select 1
     from public.profiles p
     where p.id = auth.uid()
-      and p.role in ('admin', 'owner')
+      and p.role in ('admin', 'owner', 'super_admin')
   );
 $$;
 
