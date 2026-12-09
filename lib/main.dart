@@ -13,7 +13,7 @@ import 'services/app_settings.dart';
 import 'services/video_service.dart';
 
 Future<void> main() async { WidgetsFlutterBinding.ensureInitialized(); await SmartMindBackend.initialize(); runApp(const SmartMindApp()); }
-const navy = Color(0xFF0B1426), teal = Color(0xFF25BFC0), gold = Color(0xFF35C9C5), page = Color(0xFFF5F7FB), violet = Color(0xFFE96AA8);
+const navy = Color(0xFF071D1B), teal = Color(0xFF075B50), gold = Color(0xFF16A68A), page = Color(0xFFF3F5F1), violet = Color(0xFFD6B66C);
 
 class SmartMindApp extends StatelessWidget {
   const SmartMindApp({super.key});
@@ -24,8 +24,8 @@ class SmartMindApp extends StatelessWidget {
     debugShowCheckedModeBanner: false, title: 'الذكاء العقلي', locale: const Locale('ar'),
     supportedLocales: const [Locale('ar'), Locale('en')],
     localizationsDelegates: GlobalMaterialLocalizations.delegates,
-    theme: ThemeData(useMaterial3: true, scaffoldBackgroundColor: page, colorScheme: ColorScheme.fromSeed(seedColor: teal), fontFamily: 'Arial', appBarTheme: const AppBarTheme(backgroundColor: navy, foregroundColor: Colors.white, elevation: 0)),
-    darkTheme: ThemeData(useMaterial3: true, brightness: Brightness.dark, colorScheme: ColorScheme.fromSeed(seedColor: teal, brightness: Brightness.dark), fontFamily: 'Arial'),
+    theme: ThemeData(useMaterial3: true, scaffoldBackgroundColor: page, colorScheme: ColorScheme.fromSeed(seedColor: teal, surface: const Color(0xFFF3F5F1)), fontFamily: 'Arial', appBarTheme: const AppBarTheme(backgroundColor: navy, foregroundColor: Colors.white, elevation: 0), cardTheme: const CardThemeData(color: Color(0xFFFFFFFF), elevation: 1, margin: EdgeInsets.symmetric(vertical: 5)), navigationBarTheme: const NavigationBarThemeData(backgroundColor: Color(0xFFFFFFFF), indicatorColor: Color(0xFFDDEBE3)), floatingActionButtonTheme: const FloatingActionButtonThemeData(backgroundColor: Color(0xFF075B50), foregroundColor: Colors.white)),
+    darkTheme: ThemeData(useMaterial3: true, brightness: Brightness.dark, scaffoldBackgroundColor: const Color(0xFF071D1B), colorScheme: ColorScheme.fromSeed(seedColor: teal, brightness: Brightness.dark, surface: const Color(0xFF0D302A)), fontFamily: 'Arial', appBarTheme: const AppBarTheme(backgroundColor: Color(0xFF071D1B), foregroundColor: Colors.white, elevation: 0), navigationBarTheme: const NavigationBarThemeData(backgroundColor: Color(0xFF0D302A), indicatorColor: Color(0xFF17483E))),
     themeMode: mode,
     home: const RegistrationGate(child: HomePage()),
   ));
@@ -257,22 +257,22 @@ class _HomePageState extends State<HomePage> {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(18),
         gradient: const LinearGradient(
-          colors: [Color(0xFF071525), Color(0xFF12364A)],
+          colors: [Color(0xFF071D1B), Color(0xFF17483E)],
         ),
-        border: Border.all(color: const Color(0xFF65F5E8), width: 1.1),
+        border: Border.all(color: const Color(0xFF16A68A), width: 1.1),
         boxShadow: const [BoxShadow(color: Color(0x2235C9C5), blurRadius: 14)],
       ),
       child: const Row(children: [
-        Icon(Icons.auto_awesome, color: Color(0xFFD6B76C), size: 27),
+        Icon(Icons.auto_awesome, color: Color(0xFFD6B66C), size: 27),
         SizedBox(width: 11),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('عالم المعرفة الذكي', style: TextStyle(
-            color: Color(0xFF65F5E8), fontWeight: FontWeight.w900, fontSize: 15)),
+            color: Color(0xFF16A68A), fontWeight: FontWeight.w900, fontSize: 15)),
           SizedBox(height: 3),
           Text('خريطة العقل • تحدّي اليوم • ما وراء الفيديو • مكتبتي',
             style: TextStyle(color: Colors.white70, fontSize: 10)),
         ])),
-        Icon(Icons.chevron_left_rounded, color: Color(0xFF65F5E8)),
+        Icon(Icons.chevron_left_rounded, color: Color(0xFF16A68A)),
       ]),
     ),
   );
@@ -284,23 +284,23 @@ class _HomePageState extends State<HomePage> {
       gradient: const LinearGradient(
         begin: Alignment.topRight,
         end: Alignment.bottomLeft,
-        colors: [Color(0xFF180B4B), Color(0xFF34208A), Color(0xFF741B91)],
+        colors: [Color(0xFF071D1B), Color(0xFF075B50), Color(0xFF16A68A)],
       ),
       boxShadow: [
-        BoxShadow(color: const Color(0xFF5225A5).withValues(alpha: .22),
+        BoxShadow(color: const Color(0xFF075B50).withValues(alpha: .22),
             blurRadius: 16, offset: const Offset(0, 7)),
       ],
-      border: Border.all(color: const Color(0xFFB98BFF).withValues(alpha: .65), width: 1.2),
+      border: Border.all(color: const Color(0xFF16A68A).withValues(alpha: .65), width: 1.2),
     ),
     child: Stack(
       children: [
         const Positioned(
           left: 0, top: 2,
-          child: Icon(Icons.auto_awesome, color: Color(0xFFFFD66B), size: 22),
+          child: Icon(Icons.auto_awesome, color: Color(0xFFD6B66C), size: 22),
         ),
         const Positioned(
           left: 8, bottom: 2,
-          child: Icon(Icons.rocket_launch_rounded, color: Color(0xFF8DEBFF), size: 34),
+          child: Icon(Icons.rocket_launch_rounded, color: Color(0xFF8BDCCB), size: 34),
         ),
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -312,7 +312,7 @@ class _HomePageState extends State<HomePage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text('الذكاء العقلي', style: TextStyle(
-                        color: Color(0xFFFFD66B), fontSize: 23,
+                        color: Color(0xFFD6B66C), fontSize: 23,
                         fontWeight: FontWeight.w900,
                       )),
                       SizedBox(height: 3),
@@ -328,10 +328,10 @@ class _HomePageState extends State<HomePage> {
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: Colors.white.withValues(alpha: .09),
-                    border: Border.all(color: const Color(0xFF7DEBFF), width: 1.4),
+                    border: Border.all(color: const Color(0xFF8BDCCB), width: 1.4),
                   ),
                   child: const Icon(Icons.psychology_alt_rounded,
-                    color: Color(0xFFFFD66B), size: 43),
+                    color: Color(0xFFD6B66C), size: 43),
                 ),
               ],
             ),
@@ -341,7 +341,7 @@ class _HomePageState extends State<HomePage> {
                 fontWeight: FontWeight.w900, height: 1.35)),
             const SizedBox(height: 5),
             const Text('نبني العقل.. ونرتقي بالإنسان',
-              style: TextStyle(color: Color(0xFFE8DFFF), fontSize: 13,
+              style: TextStyle(color: Color(0xFFE3EEE8), fontSize: 13,
                 fontWeight: FontWeight.w600)),
             const SizedBox(height: 14),
             Align(
@@ -357,8 +357,8 @@ class _HomePageState extends State<HomePage> {
                   }
                 },
                 style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFFFFD45C),
-                  foregroundColor: const Color(0xFF24105E),
+                  backgroundColor: const Color(0xFFD6B66C),
+                  foregroundColor: const Color(0xFF071D1B),
                   padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 10),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
                 ),
@@ -376,9 +376,9 @@ class _HomePageState extends State<HomePage> {
   Widget _categoryCard(int index) {
     final category = _categories[index];
     const backgrounds = <Color>[
-      Color(0xFFFFE7C2), Color(0xFFE7DDFB), Color(0xFFFFE0E8),
-      Color(0xFFDDF3F4), Color(0xFFE3EAFD), Color(0xFFE4F2D7),
-      Color(0xFFFFE8D8), Color(0xFFE8E0F8), Color(0xFFDCEFF8),
+      Color(0xFFE6F0E9), Color(0xFFDDEBE3), Color(0xFFEAF2ED),
+      Color(0xFFD5EAE2), Color(0xFFE4ECE7), Color(0xFFE1EEE4),
+      Color(0xFFE7F0E9), Color(0xFFDDEBE3), Color(0xFFE4ECE7),
     ];
     final background = backgrounds[index % backgrounds.length];
     return Material(
@@ -424,16 +424,16 @@ class _HomePageState extends State<HomePage> {
   Widget _reels() {
     if (_videos.isEmpty) {
       return Container(
-        color: const Color(0xFF071525),
+        color: const Color(0xFF071D1B),
         alignment: Alignment.center,
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.video_library_rounded, color: Color(0xFF65F5E8), size: 54),
+            const Icon(Icons.video_library_rounded, color: Color(0xFF16A68A), size: 54),
             const SizedBox(height: 14),
             const Text('ريلز العقل', style: TextStyle(
-              color: Color(0xFF65F5E8), fontSize: 22, fontWeight: FontWeight.w900)),
+              color: Color(0xFF16A68A), fontSize: 22, fontWeight: FontWeight.w900)),
             const SizedBox(height: 8),
             const Text('مقاطع معرفية قصيرة في تجربة مشاهدة عمودية.',
               textAlign: TextAlign.center,
@@ -530,7 +530,7 @@ class _HomePageState extends State<HomePage> {
                   padding: const EdgeInsets.all(6.5),
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(17),
-                    border: Border.all(color: const Color(0xFF25C9C5), width: 6.5),
+                    border: Border.all(color: const Color(0xFF16A68A), width: 6.5),
                     boxShadow: const [
                       BoxShadow(
                         color: Color(0x3325C9C5),
@@ -574,7 +574,7 @@ class _HomePageState extends State<HomePage> {
                 ),
               ),
               Padding(padding: const EdgeInsets.fromLTRB(13, 11, 13, 13), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const CircleAvatar(radius: 17, backgroundColor: Color(0xFFEDE5F7), child: Icon(Icons.play_lesson_rounded, color: teal, size: 19)),
+                const CircleAvatar(radius: 17, backgroundColor: Color(0xFFE6F0E9), child: Icon(Icons.play_lesson_rounded, color: teal, size: 19)),
                 const SizedBox(width: 10),
                 Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(video.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: navy)),
@@ -592,7 +592,7 @@ class _HomePageState extends State<HomePage> {
   }
 
   Widget _thumbnailFallback() => Container(
-    color: const Color(0xFFE9E0F2),
+    color: const Color(0xFFDDEBE3),
     child: const Center(child: Icon(Icons.ondemand_video_rounded, color: teal, size: 48)),
   );
 
