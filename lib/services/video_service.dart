@@ -45,6 +45,24 @@ class VideoService {
   late final YouTubeDataEngine? _youtubeEngine;
   late final VideoDiscoveryService _discovery;
   String? _lastSearchTerm;
+  int _continuationQueryIndex = 0;
+  final Set<String> _seenYouTubeIds = <String>{};
+
+  // YouTube Data API is Google's supported video-search API. When one
+  // result page ends, continue with other Arabic knowledge topics instead
+  // of making the Reels feed depend on a single search phrase.
+  static const _continuationQueries = <String>[
+    'التعليم والدروس المدرسية',
+    'العلوم والفضاء والاختراعات',
+    'الرياضيات وشرح الدروس',
+    'الدين الإسلامي والقيم والأخلاق',
+    'مهارات التواصل الفعّال',
+    'تطوير الذات وبناء الشخصية',
+    'مهارات الحياة والقيادة',
+    'النجاح وصناعة المستقبل',
+    'التربية والأسرة والتنشئة الإيجابية',
+    'قصص تعليمية هادفة باللغة العربية',
+  ];
 
   static final _arabicText = RegExp(r'[\u0600-\u06FF]');
   static const _priorityTerms = <String>[
@@ -83,6 +101,8 @@ class VideoService {
         ? 'التعليم والتحفيز الدراسي والنجاح'
         : query.trim();
     _lastSearchTerm = term;
+    _continuationQueryIndex = 0;
+    _seenYouTubeIds.clear();
     final report = await _discovery.searchAll(term, limitPerEngine: 15);
     if (report.videos.isEmpty && report.engineErrors.isNotEmpty) {
       final details = report.engineErrors.entries
@@ -91,6 +111,9 @@ class VideoService {
       throw VideoSearchException('فشل البحث في مصادر الفيديو: $details');
     }
     final discovered = report.videos.map(_toSmartVideo).toList();
+    for (final video in discovered.where((item) => item.sourceName == 'YouTube')) {
+      _seenYouTubeIds.add(video.id);
+    }
     if (SmartMindBackend.initialized) {
       try {
         final rows = await Supabase.instance.client
@@ -143,16 +166,46 @@ class VideoService {
     return List.unmodifiable(suitable);
   }
 
-  bool get hasMoreYouTube => _youtubeEngine?.hasMore ?? false;
+  bool get hasMoreYouTube {
+    final engine = _youtubeEngine;
+    return engine != null &&
+        (engine.hasMore || _continuationQueryIndex < _continuationQueries.length);
+  }
 
   Future<List<SmartVideo>> loadMore() async {
     final engine = _youtubeEngine;
-    if (engine == null || !engine.hasMore || _lastSearchTerm == null) return const [];
-    final page = await engine.loadMore(limit: 15);
-    final videos = page.map(_toSmartVideo)
-        .where((video) => !_isClearlyUnsuitable(video)).toList();
-    videos.sort((a, b) => _recommendationScore(b).compareTo(_recommendationScore(a)));
-    return List.unmodifiable(videos);
+    if (engine == null || _lastSearchTerm == null) return const [];
+
+    // A single YouTube search has a finite page token. Continue by rotating
+    // through Arabic learning topics, while de-duplicating across every page.
+    // A small bounded retry avoids returning an empty page just because one
+    // topic produced only already-seen items.
+    for (var attempt = 0; attempt < 4 && hasMoreYouTube; attempt++) {
+      final List<VideoResult> page;
+      if (engine.hasMore) {
+        page = await engine.loadMore(limit: 15);
+      } else {
+        final query = _continuationQueries[_continuationQueryIndex++];
+        page = await engine.search(query, limit: 15);
+      }
+
+      final videos = <SmartVideo>[];
+      for (final result in page) {
+        final video = _toSmartVideo(result);
+        if (video.sourceName != 'YouTube' ||
+            !_seenYouTubeIds.add(video.id) ||
+            _isClearlyUnsuitable(video)) {
+          continue;
+        }
+        videos.add(video);
+      }
+      if (videos.isNotEmpty) {
+        videos.sort((a, b) =>
+            _recommendationScore(b).compareTo(_recommendationScore(a)));
+        return List.unmodifiable(videos);
+      }
+    }
+    return const [];
   }
 
   SmartVideo _toSmartVideo(VideoResult video) => SmartVideo(
