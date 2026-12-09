@@ -65,6 +65,110 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     }
   }
 
+  Future<void> _setSubscriptionStatus(String userId, String status) async {
+    try {
+      await _client.rpc('set_smart_mind_subscription_status', params: {
+        'p_user_id': userId,
+        'p_status': status,
+      });
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(status == 'active' ? 'تم تفعيل الاشتراك.' : 'تم إيقاف الاشتراك.'),
+      ));
+      setState(() {});
+      _loadAccess();
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تعذر تعديل الاشتراك. تحقق من صلاحيات المدير.')),
+      );
+    }
+  }
+
+  Widget _ownerManagers() => FutureBuilder<List<Map<String, dynamic>>>(
+    future: _client.rpc('get_smart_mind_admin_users').then(
+      (rows) => List<Map<String, dynamic>>.from(rows as List),
+    ),
+    builder: (context, snapshot) {
+      if (snapshot.connectionState == ConnectionState.waiting) {
+        return const Padding(
+          padding: EdgeInsets.all(12),
+          child: Center(child: CircularProgressIndicator()),
+        );
+      }
+      if (snapshot.hasError) return const Text('تعذر تحميل قائمة المديرين.');
+      final rows = snapshot.data ?? [];
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SizedBox(height: 18),
+          const Text('إدارة المديرين المساعدين', style: TextStyle(
+            fontSize: 18, fontWeight: FontWeight.w900,
+          )),
+          if (rows.isEmpty) const Text('لا يوجد مديرون مساعدون حالياً.'),
+          ...rows.map((row) => Card(
+            child: ListTile(
+              title: Text((row['username'] ?? 'مدير مساعد').toString()),
+              subtitle: const Text('صلاحيات إدارة محدودة'),
+              trailing: TextButton(
+                onPressed: () => _setAdminRole(row['user_id'].toString(), false),
+                child: const Text('سحب الصلاحية'),
+              ),
+            ),
+          )),
+          const SizedBox(height: 8),
+          _ownerManagerCandidates(),
+        ],
+      );
+    },
+  );
+
+  Widget _ownerManagerCandidates() => FutureBuilder<List<Map<String, dynamic>>>(
+    future: _client.rpc('get_smart_mind_manager_candidates').then(
+      (rows) => List<Map<String, dynamic>>.from(rows as List),
+    ),
+    builder: (context, snapshot) {
+      if (snapshot.connectionState == ConnectionState.waiting) {
+        return const Center(child: CircularProgressIndicator());
+      }
+      if (snapshot.hasError) return const Text('تعذر تحميل المرشحين للإدارة.');
+      final rows = snapshot.data ?? [];
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('تعيين مدير مساعد', style: TextStyle(fontWeight: FontWeight.bold)),
+          if (rows.isEmpty) const Text('لا يوجد أعضاء مؤهلون حالياً.'),
+          ...rows.map((row) => Card(
+            child: ListTile(
+              title: Text((row['username'] ?? 'مشترك').toString()),
+              trailing: TextButton(
+                onPressed: () => _setAdminRole(row['user_id'].toString(), true),
+                child: const Text('تعيين مدير'),
+              ),
+            ),
+          )),
+        ],
+      );
+    },
+  );
+
+  Future<void> _setAdminRole(String userId, bool makeAdmin) async {
+    try {
+      await _client.rpc('set_smart_mind_admin_role', params: {
+        'p_user_id': userId,
+        'p_make_admin': makeAdmin,
+      });
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(makeAdmin ? 'تم تعيين المدير.' : 'تم سحب صلاحية المدير.'),
+      ));
+      setState(() {});
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('هذه العملية متاحة للمالك فقط.')),
+      );
+    }
+  }
+
   Widget _subscriberManagement() => FutureBuilder<List<Map<String, dynamic>>>(
     future: _client.rpc('get_smart_mind_admin_subscribers').then(
       (rows) => List<Map<String, dynamic>>.from(rows as List),
@@ -101,6 +205,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 leading: Icon(active ? Icons.verified_user : Icons.pause_circle_outline),
                 title: Text((row['username'] ?? 'مشترك').toString()),
                 subtitle: Text(active ? 'اشتراك مجاني نشط' : 'الاشتراك غير نشط'),
+                trailing: TextButton(
+                  onPressed: () => _setSubscriptionStatus(
+                    row['user_id'].toString(), active ? 'cancelled' : 'active',
+                  ),
+                  child: Text(active ? 'إيقاف' : 'تفعيل'),
+                ),
               ),
             );
           }),
@@ -190,6 +300,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       ),
                       const SizedBox(height: 14),
                       _subscriberManagement(),
+                      if (_isOwner) _ownerManagers(),
                       const SizedBox(height: 18),
                       const AdminVideoPanel(),
                     ],
