@@ -136,3 +136,50 @@ grant execute on function public.get_smart_mind_dashboard_summary() to authentic
 -- IMPORTANT: register the real owner's AUTH UUID here after checking profiles.
 -- Never use a username as proof of ownership:
 -- insert into public.smart_mind_owners(user_id) values ('OWNER_AUTH_USER_UUID');
+
+-- Reports can be submitted by signed-in members; only staff can read or resolve them.
+create or replace function public.submit_smart_mind_video_report(p_video_id bigint,p_reason text)
+returns void language plpgsql security definer
+set search_path = public, pg_temp as $$
+begin
+  if auth.uid() is null then raise exception 'not authenticated'; end if;
+  if length(trim(coalesce(p_reason,''))) < 3 or length(trim(p_reason)) > 500 then
+    raise exception 'invalid report reason';
+  end if;
+  if not exists(select 1 from public.video_submissions where id=p_video_id and status='approved') then
+    raise exception 'video not found';
+  end if;
+  insert into public.smart_mind_reports(reporter_id,video_id,reason)
+  values(auth.uid(),p_video_id,trim(p_reason));
+end;
+$$;
+grant execute on function public.submit_smart_mind_video_report(bigint,text) to authenticated;
+
+drop policy if exists "staff read video submissions dashboard" on public.video_submissions;
+create policy "staff read video submissions dashboard" on public.video_submissions
+for select to authenticated using (public.is_smart_mind_admin_or_owner());
+drop policy if exists "staff update video submissions dashboard" on public.video_submissions;
+create policy "staff update video submissions dashboard" on public.video_submissions
+for update to authenticated using (public.is_smart_mind_admin_or_owner())
+with check (public.is_smart_mind_admin_or_owner());
+drop policy if exists "staff delete video submissions dashboard" on public.video_submissions;
+create policy "staff delete video submissions dashboard" on public.video_submissions
+for delete to authenticated using (public.is_smart_mind_admin_or_owner());
+
+drop policy if exists "staff read reports dashboard" on public.smart_mind_reports;
+create policy "staff read reports dashboard" on public.smart_mind_reports
+for select to authenticated using (public.is_smart_mind_admin_or_owner());
+
+create or replace function public.set_smart_mind_subscription_status(p_user_id uuid,p_status text)
+returns void language plpgsql security definer
+set search_path = public, pg_temp as $$
+begin
+  if not public.is_smart_mind_admin_or_owner() then raise exception 'not authorized' using errcode='42501'; end if;
+  if p_status not in ('active','cancelled') then raise exception 'invalid subscription status'; end if;
+  insert into public.subscriptions(user_id,plan,status)
+  select p.id,'free',p_status from public.profiles p
+  where p.id=p_user_id and p.role='member'
+  on conflict(user_id) do update set plan=excluded.plan,status=excluded.status;
+end;
+$$;
+grant execute on function public.set_smart_mind_subscription_status(uuid,text) to authenticated;
