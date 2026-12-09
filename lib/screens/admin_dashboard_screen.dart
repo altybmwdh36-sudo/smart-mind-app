@@ -11,7 +11,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   late Future<dynamic> summary, members, reports;
   late Future<List<Map<String,dynamic>>> videos;
   @override
-  void initState() { super.initState(); reload(); db.rpc('touch_smart_mind_activity').catchError((_) {}); }
+  void initState() { super.initState(); reload(); }
   void reload() {
     summary=db.rpc('get_smart_mind_dashboard_summary');
     members=db.rpc('get_smart_mind_dashboard_subscribers');
@@ -33,10 +33,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       final at=url.indexOf(marker);
       if(at>=0){
         final objectPath=Uri.decodeComponent(url.substring(at+marker.length));
-        try{await db.storage.from('smart-mind-videos').remove([objectPath]);}catch(_){}
+        await db.storage.from('smart-mind-videos').remove([objectPath]);
       }
       await db.rpc('delete_smart_mind_video',params:{'p_video_id':id});
-      if(mounted){setState(reload);notice('تم حذف الفيديو من قائمة التطبيق.');}
+      if(mounted){setState(reload);notice('تم حذف الفيديو وملفه من التخزين.');}
     }catch(e){notice('تعذر الحذف: '+e.toString());}
   }
   Widget section(String title,Widget child)=>Card(margin:const EdgeInsets.only(bottom:12),child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(title,style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),const SizedBox(height:10),child])));
