@@ -155,10 +155,8 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     return Positioned(
       left: forward ? null : 8,
       right: forward ? 8 : null,
-      top: 0,
-      bottom: 0,
-      child: Center(
-        child: IconButton.filled(
+      bottom: 86,
+      child: IconButton.filled(
           tooltip: forward ? 'تقديم 10 ثوانٍ' : 'رجوع 10 ثوانٍ',
           style: IconButton.styleFrom(
             backgroundColor: const Color(0xCC102D3D),
