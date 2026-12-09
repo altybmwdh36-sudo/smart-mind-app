@@ -101,4 +101,56 @@ void main() {
     service.dispose();
   });
 
+
+  test('YouTube quota failure does not stop independent provider continuation', () async {
+    var youtubeRequests = 0;
+    final client = MockClient((request) async {
+      if (request.url.host == 'youtube.googleapis.com') {
+        youtubeRequests++;
+        if (youtubeRequests == 1) {
+          return http.Response(
+            '{"nextPageToken":"next","items":[]}',
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        }
+        return http.Response(
+          '{"error":{"message":"quota exceeded","errors":[{"reason":"quotaExceeded"}]}}',
+          403,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+      if (request.url.host == 'images-api.nasa.gov' && request.url.path == '/search') {
+        return http.Response(
+          '{"collection":{"items":[{"data":[{"nasa_id":"BACKUP-1","title":"درس علمي عربي","description":"محتوى تعليمي"}]}]}}',
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+      if (request.url.host == 'images-api.nasa.gov' && request.url.path == '/asset/BACKUP-1') {
+        return http.Response(
+          '{"collection":{"items":[{"href":"https://assets.example/backup.mp4"}]}}',
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+      return http.Response(
+        '{"response":{"docs":[]},"query":{"pages":{}}}',
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+    });
+
+    final service = VideoService(client: client, youtubeApiKey: 'test-key');
+    expect(await service.search('علوم'), isEmpty);
+    expect(service.hasMore, isTrue);
+
+    final next = await service.loadMore();
+    expect(next.map((video) => video.id), contains('nasa:BACKUP-1'));
+    expect(service.lastSourceErrors['YouTube'], contains('quota exceeded'));
+    expect(service.hasMore, isTrue);
+
+    service.dispose();
+  });
+
 }
