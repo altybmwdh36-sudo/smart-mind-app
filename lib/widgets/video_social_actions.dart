@@ -349,7 +349,7 @@ class _VideoSocialActionsState extends State<VideoSocialActions> {
     ];
     return Directionality(
       textDirection: TextDirection.rtl,
-      child: vertical
+      child: widget.vertical
           ? Column(mainAxisSize: MainAxisSize.min, children: actions)
           : Wrap(
               alignment: WrapAlignment.spaceBetween,
