@@ -46,7 +46,7 @@ class VideoService {
   late final VideoDiscoveryService _discovery;
   String? _lastSearchTerm;
   int _continuationQueryIndex = 0;
-  final Set<String> _seenYouTubeIds = <String>{};
+  final Set<String> _seenVideoIds = <String>{};
 
   // YouTube Data API is Google's supported video-search API. When one
   // result page ends, continue with other Arabic knowledge topics instead
@@ -102,7 +102,7 @@ class VideoService {
         : query.trim();
     _lastSearchTerm = term;
     _continuationQueryIndex = 0;
-    _seenYouTubeIds.clear();
+    _seenVideoIds.clear();
     final report = await _discovery.searchAll(term, limitPerEngine: 15);
     if (report.videos.isEmpty && report.engineErrors.isNotEmpty) {
       final details = report.engineErrors.entries
@@ -111,8 +111,8 @@ class VideoService {
       throw VideoSearchException('فشل البحث في مصادر الفيديو: $details');
     }
     final discovered = report.videos.map(_toSmartVideo).toList();
-    for (final video in discovered.where((item) => item.sourceName == 'YouTube')) {
-      _seenYouTubeIds.add(video.id);
+    for (final video in discovered) {
+      _seenVideoIds.add(video.id);
     }
     if (SmartMindBackend.initialized) {
       try {
@@ -166,35 +166,32 @@ class VideoService {
     return List.unmodifiable(suitable);
   }
 
-  bool get hasMoreYouTube {
-    final engine = _youtubeEngine;
-    return engine != null &&
-        (engine.hasMore || _continuationQueryIndex < _continuationQueries.length);
-  }
+  bool get hasMoreYouTube =>
+      (_youtubeEngine?.hasMore ?? false) ||
+      _continuationQueryIndex < _continuationQueries.length;
 
   Future<List<SmartVideo>> loadMore() async {
-    final engine = _youtubeEngine;
-    if (engine == null || _lastSearchTerm == null) return const [];
+    if (_lastSearchTerm == null) return const [];
 
-    // A single YouTube search has a finite page token. Continue by rotating
-    // through Arabic learning topics, while de-duplicating across every page.
-    // A small bounded retry avoids returning an empty page just because one
-    // topic produced only already-seen items.
+    // Continue the active YouTube page when possible. Once its page token
+    // ends, rotate Arabic topics across every connected source, not YouTube
+    // alone, so other providers can still contribute when Google's quota
+    // or a particular query has no more results.
     for (var attempt = 0; attempt < 4 && hasMoreYouTube; attempt++) {
       final List<VideoResult> page;
-      if (engine.hasMore) {
+      final engine = _youtubeEngine;
+      if (engine != null && engine.hasMore) {
         page = await engine.loadMore(limit: 15);
       } else {
         final query = _continuationQueries[_continuationQueryIndex++];
-        page = await engine.search(query, limit: 15);
+        final report = await _discovery.searchAll(query, limitPerEngine: 15);
+        page = report.videos;
       }
 
       final videos = <SmartVideo>[];
       for (final result in page) {
         final video = _toSmartVideo(result);
-        if (video.sourceName != 'YouTube' ||
-            !_seenYouTubeIds.add(video.id) ||
-            _isClearlyUnsuitable(video)) {
+        if (!_seenVideoIds.add(video.id) || _isClearlyUnsuitable(video)) {
           continue;
         }
         videos.add(video);
