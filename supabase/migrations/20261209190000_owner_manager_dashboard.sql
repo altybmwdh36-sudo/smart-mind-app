@@ -189,9 +189,34 @@ drop policy if exists "staff delete video submissions dashboard" on public.video
 create policy "staff delete video submissions dashboard" on public.video_submissions
 for delete to authenticated using (public.is_smart_mind_admin_or_owner());
 
+-- Allow authorized staff to remove stored community videos as well as their rows.
+drop policy if exists "staff delete SMART MIND video objects" on storage.objects;
+create policy "staff delete SMART MIND video objects" on storage.objects
+for delete to authenticated
+using (
+  bucket_id = 'smart-mind-videos'
+  and public.is_smart_mind_admin_or_owner()
+);
+
 drop policy if exists "staff read reports dashboard" on public.smart_mind_reports;
 create policy "staff read reports dashboard" on public.smart_mind_reports
 for select to authenticated using (public.is_smart_mind_admin_or_owner());
+
+-- The application and dashboard treat subscriptions as one current row per user.
+-- Fail safely instead of choosing an arbitrary row if historical duplicates exist.
+do $
+begin
+  if exists (
+    select 1 from public.subscriptions
+    group by user_id
+    having count(*) > 1
+  ) then
+    raise exception 'Duplicate subscriptions.user_id values exist; resolve duplicates before applying the SMART MIND dashboard migration.';
+  end if;
+end;
+$;
+create unique index if not exists subscriptions_user_id_unique_idx
+  on public.subscriptions(user_id);
 
 create or replace function public.set_smart_mind_subscription_status(p_user_id uuid,p_status text)
 returns void language plpgsql security definer
