@@ -16,7 +16,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     summary=db.rpc('get_smart_mind_dashboard_summary');
     members=db.rpc('get_smart_mind_dashboard_subscribers');
     reports=db.rpc('get_smart_mind_dashboard_reports');
-    videos=db.from('video_submissions').select('id,title,status,created_at').order('created_at',ascending:false).limit(100);
+    videos=db.from('video_submissions').select('id,title,status,created_at,video_url').order('created_at',ascending:false).limit(100);
   }
   List<Map<String,dynamic>> rows(AsyncSnapshot<dynamic> s)=>s.hasData?List<Map<String,dynamic>>.from(s.data as List):<Map<String,dynamic>>[];
   void notice(String s){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s)));}
@@ -26,7 +26,18 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   Future<void> removeVideo(int id) async {
     final yes=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('تأكيد الحذف'),content:const Text('سيحذف سجل الفيديو من التطبيق ويختفي من المنشورات.'),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('حذف'))]));
     if(yes!=true)return;
-    try{await db.rpc('delete_smart_mind_video',params:{'p_video_id':id});if(mounted){setState(reload);notice('تم حذف سجل الفيديو.');}}catch(e){notice('تعذر الحذف: '+e.toString());}
+    try{
+      final row=(await db.from('video_submissions').select('video_url').eq('id',id).maybeSingle());
+      final url=(row?['video_url']??'').toString();
+      const marker='/storage/v1/object/public/smart-mind-videos/';
+      final at=url.indexOf(marker);
+      if(at>=0){
+        final objectPath=Uri.decodeComponent(url.substring(at+marker.length));
+        try{await db.storage.from('smart-mind-videos').remove([objectPath]);}catch(_){}
+      }
+      await db.rpc('delete_smart_mind_video',params:{'p_video_id':id});
+      if(mounted){setState(reload);notice('تم حذف الفيديو من قائمة التطبيق.');}
+    }catch(e){notice('تعذر الحذف: '+e.toString());}
   }
   Widget section(String title,Widget child)=>Card(margin:const EdgeInsets.only(bottom:12),child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(title,style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),const SizedBox(height:10),child])));
   Widget metric(String title,dynamic n)=>Container(width:145,padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:Theme.of(context).colorScheme.surfaceContainerHighest,borderRadius:BorderRadius.circular(12)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text((n??0).toString(),style:const TextStyle(fontSize:24,fontWeight:FontWeight.bold)),Text(title,style:const TextStyle(fontSize:12))]));
