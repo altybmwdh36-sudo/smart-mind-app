@@ -54,7 +54,7 @@ $$;
 
 create or replace function public.touch_smart_mind_activity()
 returns void language plpgsql security definer
-set search_path = '' as $
+set search_path = '' as $$
 begin
   if auth.uid() is null then raise exception 'not authenticated'; end if;
   insert into public.smart_mind_activity(user_id,last_seen_at,app_open_count,updated_at)
@@ -70,7 +70,7 @@ create or replace function public.get_smart_mind_dashboard_subscribers()
 returns table(user_id uuid, username text, subscription_status text, joined_at timestamptz,
               last_seen_at timestamptz, app_open_count bigint)
 language plpgsql stable security definer
-set search_path = '' as $
+set search_path = '' as $$
 begin
   if not public.is_smart_mind_admin_or_owner() then raise exception 'not authorized' using errcode='42501'; end if;
   return query
@@ -88,7 +88,7 @@ create or replace function public.get_smart_mind_dashboard_reports()
 returns table(report_id bigint, reporter_username text, video_id bigint, video_title text,
               reason text, report_status text, reported_at timestamptz)
 language plpgsql stable security definer
-set search_path = '' as $
+set search_path = '' as $$
 begin
   if not public.is_smart_mind_admin_or_owner() then raise exception 'not authorized' using errcode='42501'; end if;
   return query
@@ -102,7 +102,7 @@ $$;
 
 create or replace function public.set_smart_mind_report_status(p_report_id bigint,p_status text)
 returns void language plpgsql security definer
-set search_path = '' as $
+set search_path = '' as $$
 begin
   if not public.is_smart_mind_admin_or_owner() then raise exception 'not authorized' using errcode='42501'; end if;
   if p_status not in ('reviewed','dismissed') then raise exception 'invalid status'; end if;
@@ -112,7 +112,7 @@ $$;
 
 create or replace function public.delete_smart_mind_video(p_video_id bigint)
 returns void language plpgsql security definer
-set search_path = '' as $
+set search_path = '' as $$
 begin
   if not public.is_smart_mind_admin_or_owner() then raise exception 'not authorized' using errcode='42501'; end if;
   delete from public.video_submissions where id=p_video_id;
@@ -122,7 +122,7 @@ $$;
 create or replace function public.get_smart_mind_dashboard_summary()
 returns table(active_subscribers bigint,total_subscribers bigint,open_reports bigint,published_videos bigint)
 language plpgsql stable security definer
-set search_path = '' as $
+set search_path = '' as $$
 begin
   if not public.is_smart_mind_admin_or_owner() then raise exception 'not authorized' using errcode='42501'; end if;
   return query
@@ -162,7 +162,7 @@ grant execute on function public.get_smart_mind_dashboard_summary() to authentic
 -- Reports can be submitted by signed-in members; only staff can read or resolve them.
 create or replace function public.submit_smart_mind_video_report(p_video_id bigint,p_reason text)
 returns void language plpgsql security definer
-set search_path = '' as $
+set search_path = '' as $$
 begin
   if auth.uid() is null then raise exception 'not authenticated'; end if;
   if length(trim(coalesce(p_reason,''))) < 3 or length(trim(p_reason)) > 500 then
@@ -195,7 +195,7 @@ for select to authenticated using (public.is_smart_mind_admin_or_owner());
 
 create or replace function public.set_smart_mind_subscription_status(p_user_id uuid,p_status text)
 returns void language plpgsql security definer
-set search_path = '' as $
+set search_path = '' as $$
 begin
   if not public.is_smart_mind_admin_or_owner() then raise exception 'not authorized' using errcode='42501'; end if;
   if p_status not in ('active','cancelled') then raise exception 'invalid subscription status'; end if;
