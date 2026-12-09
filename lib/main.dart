@@ -193,7 +193,7 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) => Directionality(textDirection: TextDirection.rtl, child: Scaffold(
-    appBar: AppBar(toolbarHeight: 58, title: const Row(children: [Icon(Icons.psychology_alt_rounded, color: gold, size: 26), SizedBox(width: 8), Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [Text('الذكاء العقلي', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17, color: gold)), Text('اكتشف • تعلّم • ابتكر', style: TextStyle(fontSize: 10, color: Colors.white70))])]), actions: [IconButton(tooltip: 'حسابي', onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AccountScreen())), icon: const Icon(Icons.account_circle_rounded, color: gold, size: 28)), const SizedBox(width: 6)]),
+    appBar: _tab == 2 ? null : appBar: AppBar(toolbarHeight: 58, title: const Row(children: [Icon(Icons.psychology_alt_rounded, color: gold, size: 26), SizedBox(width: 8), Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [Text('الذكاء العقلي', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17, color: gold)), Text('اكتشف • تعلّم • ابتكر', style: TextStyle(fontSize: 10, color: Colors.white70))])]), actions: [IconButton(tooltip: 'حسابي', onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AccountScreen())), icon: const Icon(Icons.account_circle_rounded, color: gold, size: 28)), const SizedBox(width: 6)]),
     body: NotificationListener<ScrollNotification>(
       onNotification: (notification) {
         if (notification.metrics.axis == Axis.vertical &&
