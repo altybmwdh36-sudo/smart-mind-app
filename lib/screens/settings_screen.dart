@@ -42,7 +42,7 @@ class SettingsScreen extends StatelessWidget {
                 future: _loadRole(),
                 builder: (context, snapshot) {
                   final role = snapshot.data ?? 'member';
-                  final allowed = role == 'owner' || role == 'admin' || role == 'super_admin';
+                  final allowed = role == 'owner' || role == 'admin';
                   if (!allowed) return const SizedBox.shrink();
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -57,7 +57,7 @@ class SettingsScreen extends StatelessWidget {
                             backgroundColor: Color(0xFF10283A),
                             child: Icon(Icons.admin_panel_settings, color: Color(0xFF65F5E8)),
                           ),
-                          title: Text(role == 'owner' || role == 'super_admin'
+                          title: Text(role == 'owner'
                               ? 'لوحة تحكم المالك' : 'لوحة تحكم المدير'),
                           subtitle: const Text('إدارة المشتركين والفيديوهات وصلاحيات الإدارة'),
                           trailing: const Icon(Icons.chevron_left),
