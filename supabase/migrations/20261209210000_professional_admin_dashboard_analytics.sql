@@ -61,14 +61,18 @@ begin
 
   select count(*) into active_day
   from public.profiles p
+  join public.subscriptions s on s.user_id = p.id
   where p.role = 'member'
     and char_length(trim(coalesce(p.username, ''))) >= 2
+    and s.plan = 'free' and s.status = 'active'
     and p.last_active_at >= now() - interval '24 hours';
 
   select count(*) into active_week
   from public.profiles p
+  join public.subscriptions s on s.user_id = p.id
   where p.role = 'member'
     and char_length(trim(coalesce(p.username, ''))) >= 2
+    and s.plan = 'free' and s.status = 'active'
     and p.last_active_at >= now() - interval '7 days';
 
   select count(*) into total_videos from public.video_submissions;
