@@ -18,10 +18,12 @@ class VideoPlayerPage extends StatefulWidget {
     required this.videos,
     required this.initialIndex,
     this.onLoadMore,
+    this.embedded = false,
   });
   final List<SmartVideo> videos;
   final int initialIndex;
   final Future<List<SmartVideo>> Function()? onLoadMore;
+  final bool embedded;
   @override
   State<VideoPlayerPage> createState() => _VideoPlayerPageState();
 }
@@ -386,6 +388,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
       child: SafeArea(
         child: Column(
           children: [
+            if (!widget.embedded)
             Padding(
               padding: const EdgeInsets.fromLTRB(8, 2, 8, 8),
               child: Row(
