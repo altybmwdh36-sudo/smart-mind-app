@@ -224,7 +224,6 @@ class _PublishScreenState extends State<PublishScreen> {
         channelId = null;
       }
 
-      final title = selected.name.replaceFirst(RegExp(r'\.[^.]+$'), '').trim();
       setState(() => _message = 'اكتمل الرفع، جارٍ نشر الفيديو...');
       try {
         await client.from('video_submissions').insert({
