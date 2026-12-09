@@ -76,7 +76,7 @@ class _RegistrationGateState extends State<RegistrationGate> {
           return;
         }
         if (mounted) setState(() => _message =
-            'اسم المستخدم مسجل، لكن الاشتراك المجاني غير نشط. يرجى مراجعة إدارة التطبيق.');
+            'الاشتراك المجاني لهذا الحساب غير نشط. يمكنك إكمال اشتراك جديد باسم المستخدم نفسه.');
       }
     } catch (_) {
       if (mounted) setState(() => _message =
@@ -129,9 +129,7 @@ class _RegistrationGateState extends State<RegistrationGate> {
     } on PostgrestException catch (error) {
       if (!mounted) return;
       setState(() {
-        _message = error.code == '23505'
-            ? 'هذا الاسم مستخدم مسبقًا. إذا كنت صاحب الحساب، ارجع من نفس تثبيت التطبيق دون مسح بياناته؛ عند وجود جلستك السابقة سيُستعاد حسابك تلقائيًا. وإذا كان الاسم لشخص آخر، اختر اسمًا مختلفًا.'
-            : 'تعذر حفظ الاشتراك: ${error.message}';
+        _message = 'تعذر حفظ الاشتراك: ${error.message}';
       });
     } catch (error) {
       if (mounted) setState(() => _message =
@@ -179,7 +177,7 @@ class _RegistrationGateState extends State<RegistrationGate> {
                                     fontWeight: FontWeight.w900)),
                             const SizedBox(height: 8),
                             const Text(
-                              'أكمل اشتراكك المجاني باسم المستخدم فقط، ثم ابدأ المشاهدة والنشر. عند عودتك من الجهاز نفسه ستُستعاد عضويتك تلقائيًا ما دامت جلسة التطبيق محفوظة.',
+                              'يمكنك استخدام اسم المستخدم نفسه أكثر من مرة. احتفظ ببيانات التطبيق حتى تستمر جلستك وعضويتك السابقة؛ إدخال الاسم وحده لا يستعيد حساباً أو صلاحيات إدارية سابقة.',
                               textAlign: TextAlign.center,
                               style: TextStyle(color: Colors.white70, height: 1.6)),
                             const SizedBox(height: 22),

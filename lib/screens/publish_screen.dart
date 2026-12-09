@@ -22,6 +22,8 @@ class _PublishScreenState extends State<PublishScreen> {
   bool _saving = false;
   bool _choosing = false;
   String? _message;
+  final TextEditingController _titleController = TextEditingController();
+  final TextEditingController _descriptionController = TextEditingController();
 
   @override
   void didUpdateWidget(covariant PublishScreen oldWidget) {
@@ -36,6 +38,8 @@ class _PublishScreenState extends State<PublishScreen> {
   @override
   void dispose() {
     _previewController?.dispose();
+    _titleController.dispose();
+    _descriptionController.dispose();
     super.dispose();
   }
 
@@ -72,6 +76,8 @@ class _PublishScreenState extends State<PublishScreen> {
         if (!mounted) return;
         setState(() {
           _selectedVideo = selected;
+          _titleController.text = _defaultTitle(selected.name);
+          _descriptionController.clear();
           _message = 'تم اختيار الفيديو، لكن تعذرت معاينته. يمكنك متابعة النشر.';
         });
         return;
@@ -82,6 +88,8 @@ class _PublishScreenState extends State<PublishScreen> {
       }
       setState(() {
         _selectedVideo = selected;
+        _titleController.text = _defaultTitle(selected.name);
+        _descriptionController.clear();
         _previewController = controller;
         _message = 'تم اختيار الفيديو. راجع المعاينة ثم اضغط نشر الفيديو.';
       });
@@ -92,6 +100,11 @@ class _PublishScreenState extends State<PublishScreen> {
     } finally {
       _choosing = false;
     }
+  }
+
+  String _defaultTitle(String fileName) {
+    final dot = fileName.lastIndexOf('.');
+    return (dot > 0 ? fileName.substring(0, dot) : fileName).trim();
   }
 
   String _contentType(String extension) {
@@ -113,6 +126,16 @@ class _PublishScreenState extends State<PublishScreen> {
     final selected = _selectedVideo;
     if (selected == null || selected.path == null || selected.path!.isEmpty) {
       setState(() => _message = 'اختر فيديو من الهاتف أولاً.');
+      return;
+    }
+    final title = _titleController.text.trim();
+    final description = _descriptionController.text.trim();
+    if (title.length < 3 || title.length > 140) {
+      setState(() => _message = 'اكتب عنواناً من 3 إلى 140 حرفاً.');
+      return;
+    }
+    if (description.length > 2000) {
+      setState(() => _message = 'الوصف يتجاوز الحد المسموح وهو 2000 حرف.');
       return;
     }
     if (!SmartMindBackend.initialized) {
@@ -155,12 +178,6 @@ class _PublishScreenState extends State<PublishScreen> {
           .select('username, role')
           .eq('id', user.id)
           .maybeSingle();
-      final subscription = await client
-          .from('subscriptions')
-          .select('status')
-          .eq('user_id', user.id)
-          .maybeSingle();
-
       if (profile == null ||
           (profile['username'] ?? '').toString().trim().length < 2) {
         setState(() => _message = 'أكمل الاشتراك المجاني باسم المستخدم أولاً.');
@@ -168,10 +185,17 @@ class _PublishScreenState extends State<PublishScreen> {
       }
       final role = (profile['role'] ?? 'member').toString();
       final isPrivilegedPublisher = role == 'owner' || role == 'admin';
-      if (!isPrivilegedPublisher &&
-          (subscription == null || subscription['status'] != 'active')) {
-        setState(() => _message = 'اشتراكك غير نشط حالياً. راجع إدارة التطبيق.');
-        return;
+      if (!isPrivilegedPublisher) {
+        final subscription = await client
+            .from('subscriptions')
+            .select('status, plan')
+            .eq('user_id', user.id)
+            .maybeSingle();
+        if (role != 'member' || subscription == null ||
+            subscription['status'] != 'active' || subscription['plan'] != 'free') {
+          setState(() => _message = 'اشتراكك المجاني غير نشط حالياً. راجع حسابك.');
+          return;
+        }
       }
 
       setState(() => _message = 'جارٍ رفع الفيديو إلى التخزين السحابي...');
@@ -200,22 +224,33 @@ class _PublishScreenState extends State<PublishScreen> {
         channelId = null;
       }
 
-      final title = selected.name.replaceFirst(RegExp(r'\.[^.]+$'), '').trim();
       setState(() => _message = 'اكتمل الرفع، جارٍ نشر الفيديو...');
-      await client.from('video_submissions').insert({
-        'user_id': user.id,
-        'title': title.isEmpty ? 'فيديو جديد' : title,
-        'video_url': videoUrl,
-        'description': '',
-        'status': 'approved',
-        if (channelId != null) 'channel_id': channelId,
-      });
+      try {
+        await client.from('video_submissions').insert({
+          'user_id': user.id,
+          'title': title,
+          'video_url': videoUrl,
+          'description': description,
+          'status': 'approved',
+          if (channelId != null) 'channel_id': channelId,
+        });
+      } catch (_) {
+        // Avoid leaving an uploaded object behind when the database insert fails.
+        try {
+          await client.storage.from('smart-mind-videos').remove([objectPath]);
+        } catch (_) {
+          // Preserve the original database error for the user-facing message.
+        }
+        rethrow;
+      }
 
       if (!mounted) return;
       await _previewController?.dispose();
       setState(() {
         _previewController = null;
         _selectedVideo = null;
+        _titleController.clear();
+        _descriptionController.clear();
         _message = 'تم نشر الفيديو بنجاح وأصبح متاحاً للمشتركين.';
       });
     } on StorageException catch (e) {
@@ -296,6 +331,30 @@ class _PublishScreenState extends State<PublishScreen> {
             overflow: TextOverflow.ellipsis,
           ),
         ],
+        const SizedBox(height: 18),
+        TextField(
+          controller: _titleController,
+          maxLength: 140,
+          textDirection: TextDirection.rtl,
+          decoration: const InputDecoration(
+            labelText: 'عنوان الفيديو',
+            hintText: 'اكتب عنواناً واضحاً للفيديو',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: 10),
+        TextField(
+          controller: _descriptionController,
+          maxLength: 2000,
+          maxLines: 3,
+          minLines: 2,
+          textDirection: TextDirection.rtl,
+          decoration: const InputDecoration(
+            labelText: 'وصف الفيديو (اختياري)',
+            hintText: 'أضف نبذة مختصرة عن الفيديو',
+            border: OutlineInputBorder(),
+          ),
+        ),
         const SizedBox(height: 18),
         OutlinedButton.icon(
           onPressed: _saving || _choosing ? null : _pickVideo,
