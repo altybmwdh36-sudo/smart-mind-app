@@ -62,7 +62,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
         final controller = YoutubePlayerController.fromVideoId(
           videoId: id,
           autoPlay: true,
-          params: const YoutubePlayerParams(
+          params: YoutubePlayerParams(
             showControls: !widget.embedded,
             showFullscreenButton: !widget.embedded,
             interfaceLanguage: 'ar',
