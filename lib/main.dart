@@ -193,7 +193,7 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) => Directionality(textDirection: TextDirection.rtl, child: Scaffold(
-    appBar: AppBar(toolbarHeight: 58, title: const Row(children: [Icon(Icons.psychology_alt_rounded, color: gold, size: 26), SizedBox(width: 8), Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [Text('الذكاء العقلي', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17, color: gold)), Text('اكتشف • تعلّم • ابتكر', style: TextStyle(fontSize: 10, color: Colors.white70))])])),
+    appBar: AppBar(toolbarHeight: 58, title: const Row(children: [Icon(Icons.psychology_alt_rounded, color: gold, size: 26), SizedBox(width: 8), Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [Text('الذكاء العقلي', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17, color: gold)), Text('اكتشف • تعلّم • ابتكر', style: TextStyle(fontSize: 10, color: Colors.white70))])]), actions: [IconButton(tooltip: 'حسابي', onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AccountScreen())), icon: const Icon(Icons.account_circle_rounded, color: gold, size: 28)), const SizedBox(width: 6)]),
     body: NotificationListener<ScrollNotification>(
       onNotification: (notification) {
         if (notification.metrics.axis == Axis.vertical &&
@@ -202,11 +202,12 @@ class _HomePageState extends State<HomePage> {
         }
         return false;
       },
-      child: IndexedStack(index: _tab, children: [_home(), _discover(), PublishScreen(isActive: _tab == 2), SmartMindFeaturesScreen(), const AccountScreen()]),
+      child: IndexedStack(index: _tab, children: [_home(), _discover(), _reels(), PublishScreen(isActive: _tab == 3), SmartMindFeaturesScreen()]),
     ),
     bottomNavigationBar: NavigationBar(selectedIndex: _tab, onDestinationSelected: (v) => setState(() => _tab = v), destinations: const [
       NavigationDestination(icon: Icon(Icons.home_rounded), label: 'الرئيسية'),
       NavigationDestination(icon: Icon(Icons.grid_view_rounded), label: 'اكتشف'),
+      NavigationDestination(icon: Icon(Icons.video_library_rounded), label: 'ريلز'),
       NavigationDestination(icon: Icon(Icons.add_circle_outline), label: 'نشر'),
       NavigationDestination(icon: Icon(Icons.bookmark_border), label: 'المحفوظات'),
       NavigationDestination(icon: Icon(Icons.person_outline), label: 'حسابي'),
@@ -418,6 +419,42 @@ class _HomePageState extends State<HomePage> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _reels() {
+    if (_videos.isEmpty) {
+      return Container(
+        color: const Color(0xFF071525),
+        alignment: Alignment.center,
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.video_library_rounded, color: Color(0xFF65F5E8), size: 54),
+            const SizedBox(height: 14),
+            const Text('ريلز العقل', style: TextStyle(
+              color: Color(0xFF65F5E8), fontSize: 22, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 8),
+            const Text('مقاطع معرفية قصيرة في تجربة مشاهدة عمودية.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.white70, fontSize: 13)),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              onPressed: _refreshRecommendations,
+              icon: const Icon(Icons.refresh_rounded),
+              label: const Text('تحميل المقاطع'),
+            ),
+          ],
+        ),
+      );
+    }
+    return VideoPlayerPage(
+      key: ValueKey('reels-${_videos.first.id}'),
+      videos: _videos,
+      initialIndex: 0,
+      onLoadMore: _loadMoreVideos,
+      embedded: true,
     );
   }
 
