@@ -80,7 +80,7 @@ class _RegistrationGateState extends State<RegistrationGate> with WidgetsBinding
       _usernameController.text = username;
       final role = (profile['role'] ?? 'member').toString();
       if (username.length >= 2 &&
-          (role == 'owner' || role == 'admin' || role == 'super_admin')) {
+          (role == 'owner' || role == 'admin')) {
         if (mounted) setState(() => _registered = true);
         return;
       }
@@ -130,7 +130,7 @@ class _RegistrationGateState extends State<RegistrationGate> with WidgetsBinding
       if (updated == null) throw StateError('تعذر حفظ اسم المستخدم في ملف العضوية.');
 
       final role = (updated['role'] ?? 'member').toString();
-      if (role != 'owner' && role != 'admin' && role != 'super_admin') {
+      if (role != 'owner' && role != 'admin') {
         // The database trigger activates the free plan after username registration.
         final subscription = await _client.from('subscriptions')
             .select('status, plan').eq('user_id', user.id).maybeSingle();
