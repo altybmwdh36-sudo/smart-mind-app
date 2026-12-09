@@ -282,8 +282,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                             title: Text(
                                 (item['username'] ?? 'مشترك').toString()),
                             subtitle: Text(
-                              'آخر نشاط: ${date(item['last_seen_at'])}'
-                              '\nمرات فتح التطبيق: ${item['app_open_count'] ?? 0}'
+                              'آخر نشاط: ${date(item['last_seen_at'])}' +
+                              '\nمرات فتح التطبيق: ${item['app_open_count'] ?? 0}' +
                               (isTest ? '\nحساب اختبار — مستبعد من الإحصائيات' : ''),
                             ),
                             isThreeLine: true,
@@ -344,8 +344,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                                 (item['video_title'] ?? 'فيديو غير متاح')
                                     .toString()),
                             subtitle: Text(
-                              'المبلّغ: ${item['reporter_username'] ?? 'عضو'}'
-                              '\nالسبب: ${item['reason']}'
+                              'المبلّغ: ${item['reporter_username'] ?? 'عضو'}' +
+                              '\nالسبب: ${item['reason']}' +
                               '\nالحالة: ${item['report_status']}',
                             ),
                             isThreeLine: true,
