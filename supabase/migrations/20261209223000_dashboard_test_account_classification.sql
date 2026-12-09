@@ -174,3 +174,6 @@ revoke all on function public.get_smart_mind_manager_candidates() from public, a
 grant execute on function public.get_smart_mind_manager_candidates() to authenticated;
 revoke all on function public.get_smart_mind_dashboard_summary() from public, anon;
 grant execute on function public.get_smart_mind_dashboard_summary() to authenticated;
+
+-- Refresh PostgREST's schema cache so the updated RPC return shape is visible.
+notify pgrst, 'reload schema';
