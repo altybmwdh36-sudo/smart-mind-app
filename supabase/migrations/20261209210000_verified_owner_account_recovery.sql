@@ -37,7 +37,10 @@ begin
   select count(*) into v_matches
   from public.profiles p
   where p.id <> auth.uid()
-    and p.role in ('admin', 'owner', 'super_admin')
+    and (
+      p.role in ('admin', 'owner', 'super_admin')
+      or exists (select 1 from public.smart_mind_owners o where o.user_id = p.id)
+    )
     and trim(coalesce(p.username, '')) in ('أبو الطيب معوضه', 'ابو الطيب معوضه');
 
   if v_matches <> 1 then
@@ -48,7 +51,10 @@ begin
     into v_old_owner_id, v_old_username
   from public.profiles p
   where p.id <> auth.uid()
-    and p.role in ('admin', 'owner', 'super_admin')
+    and (
+      p.role in ('admin', 'owner', 'super_admin')
+      or exists (select 1 from public.smart_mind_owners o where o.user_id = p.id)
+    )
     and trim(coalesce(p.username, '')) in ('أبو الطيب معوضه', 'ابو الطيب معوضه')
   limit 1;
 
