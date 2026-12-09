@@ -186,6 +186,7 @@ void main() {
             }
           }),
           200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
         );
       }
       if (request.url.host == 'images-api.nasa.gov' &&
