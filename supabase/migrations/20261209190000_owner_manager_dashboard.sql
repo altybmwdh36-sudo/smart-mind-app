@@ -26,19 +26,31 @@ create table if not exists public.smart_mind_reports (
 );
 alter table public.smart_mind_reports enable row level security;
 
+-- Preserve the live four-role model (member/admin/owner/super_admin).
+-- Owner identity is accepted only from a protected profile role or an exact UUID
+-- explicitly inserted into smart_mind_owners; usernames are never used.
 create or replace function public.is_smart_mind_owner()
 returns boolean language sql stable security definer
-set search_path = public, pg_temp as $$
-  select exists(select 1 from public.smart_mind_owners where user_id = auth.uid());
-$$;
+set search_path = '' as $
+  select
+    exists (
+      select 1 from public.profiles
+      where id = auth.uid() and role in ('owner', 'super_admin')
+    )
+    or exists (
+      select 1 from public.smart_mind_owners
+      where user_id = auth.uid()
+    );
+$;
 
 create or replace function public.is_smart_mind_admin_or_owner()
 returns boolean language sql stable security definer
-set search_path = public, pg_temp as $$
+set search_path = '' as $
   select public.is_smart_mind_owner() or exists(
-    select 1 from public.profiles where id = auth.uid() and role = 'admin'
+    select 1 from public.profiles
+    where id = auth.uid() and role in ('admin', 'owner', 'super_admin')
   );
-$$;
+$;
 
 create or replace function public.touch_smart_mind_activity()
 returns void language plpgsql security definer
@@ -124,6 +136,16 @@ begin
 end;
 $$;
 
+-- These RPCs are authenticated-only; remove PostgreSQL's default PUBLIC execute.
+revoke all on function public.is_smart_mind_owner() from public, anon;
+revoke all on function public.is_smart_mind_admin_or_owner() from public, anon;
+revoke all on function public.touch_smart_mind_activity() from public, anon;
+revoke all on function public.get_smart_mind_dashboard_subscribers() from public, anon;
+revoke all on function public.get_smart_mind_dashboard_reports() from public, anon;
+revoke all on function public.set_smart_mind_report_status(bigint,text) from public, anon;
+revoke all on function public.delete_smart_mind_video(bigint) from public, anon;
+revoke all on function public.get_smart_mind_dashboard_summary() from public, anon;
+
 grant execute on function public.is_smart_mind_owner() to authenticated;
 grant execute on function public.is_smart_mind_admin_or_owner() to authenticated;
 grant execute on function public.touch_smart_mind_activity() to authenticated;
@@ -153,6 +175,7 @@ begin
   values(auth.uid(),p_video_id,trim(p_reason));
 end;
 $$;
+revoke all on function public.submit_smart_mind_video_report(bigint,text) from public, anon;
 grant execute on function public.submit_smart_mind_video_report(bigint,text) to authenticated;
 
 drop policy if exists "staff read video submissions dashboard" on public.video_submissions;
@@ -182,4 +205,5 @@ begin
   on conflict(user_id) do update set plan=excluded.plan,status=excluded.status;
 end;
 $$;
+revoke all on function public.set_smart_mind_subscription_status(uuid,text) from public, anon;
 grant execute on function public.set_smart_mind_subscription_status(uuid,text) to authenticated;
