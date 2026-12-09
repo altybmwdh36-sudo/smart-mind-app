@@ -35,5 +35,10 @@ class SmartMindBackend {
     }
 
     initialized = true;
+    if (hasPersistentSession) {
+      try { await Supabase.instance.client.rpc('touch_smart_mind_activity'); } catch (error) {
+        debugPrint('SMART MIND activity heartbeat unavailable until dashboard migration is applied: $error');
+      }
+    }
   }
 }
