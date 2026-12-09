@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'backend.dart';
 
@@ -50,6 +53,84 @@ class VideoService {
   final Map<String, _VideoCacheEntry> _cache = <String, _VideoCacheEntry>{};
   Map<String, String> _lastSourceErrors = const {};
   bool _youtubeTemporarilyUnavailable = false;
+  Future<void>? _cacheLoadFuture;
+
+  static const Duration _cacheFreshFor = Duration(minutes: 5);
+  static const Duration _cacheRetention = Duration(days: 1);
+  static const String _cachePrefix = 'smart_mind_video_cache_v1_';
+
+  String _cacheKey(String query) => Uri.encodeComponent(query.trim().toLowerCase());
+
+  Future<void> _ensureCacheLoaded() =>
+      _cacheLoadFuture ??= _loadPersistentCache();
+
+  Future<void> _loadPersistentCache() async {
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      final now = DateTime.now();
+      for (final key in preferences.getKeys().where((key) => key.startsWith(_cachePrefix))) {
+        final raw = preferences.getString(key);
+        if (raw == null) continue;
+        try {
+          final decoded = jsonDecode(raw) as Map<String, dynamic>;
+          final savedAt = DateTime.tryParse((decoded['savedAt'] ?? '').toString());
+          if (savedAt == null || now.difference(savedAt) > _cacheRetention) {
+            await preferences.remove(key);
+            continue;
+          }
+          final rawVideos = decoded['videos'] as List? ?? const [];
+          final videos = rawVideos
+              .whereType<Map>()
+              .map((row) => SmartVideo(
+                    id: (row['id'] ?? '').toString(),
+                    title: (row['title'] ?? '').toString(),
+                    description: (row['description'] ?? '').toString(),
+                    videoUrl: (row['videoUrl'] ?? '').toString(),
+                    sourceUrl: (row['sourceUrl'] ?? '').toString(),
+                    sourceName: (row['sourceName'] ?? '').toString(),
+                    thumbnailUrl: row['thumbnailUrl']?.toString(),
+                    submissionId: row['submissionId']?.toString(),
+                    channelId: row['channelId']?.toString(),
+                    channelName: row['channelName']?.toString(),
+                  ))
+              .where((video) => video.id.isNotEmpty && video.videoUrl.isNotEmpty)
+              .toList(growable: false);
+          if (videos.isNotEmpty) {
+            _cache[key.substring(_cachePrefix.length)] =
+                _VideoCacheEntry(List.unmodifiable(videos), savedAt);
+          }
+        } catch (_) {
+          await preferences.remove(key);
+        }
+      }
+    } catch (_) {
+      // A cache failure must never prevent live discovery from working.
+    }
+  }
+
+  Future<void> _persistCache(String key, _VideoCacheEntry entry) async {
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      final videos = entry.videos.map((video) => <String, Object?>{
+            'id': video.id,
+            'title': video.title,
+            'description': video.description,
+            'videoUrl': video.videoUrl,
+            'sourceUrl': video.sourceUrl,
+            'sourceName': video.sourceName,
+            'thumbnailUrl': video.thumbnailUrl,
+            'submissionId': video.submissionId,
+            'channelId': video.channelId,
+            'channelName': video.channelName,
+          }).toList(growable: false);
+      await preferences.setString('$_cachePrefix$key', jsonEncode({
+        'savedAt': entry.savedAt.toIso8601String(),
+        'videos': videos,
+      }));
+    } catch (_) {
+      // Local caching is an optimization; provider results remain usable if it fails.
+    }
+  }
 
   Map<String, String> get lastSourceErrors => Map.unmodifiable(_lastSourceErrors);
 
@@ -108,11 +189,21 @@ class VideoService {
     _lastSearchTerm = term;
     _continuationQueryIndex = 0;
     _youtubeTemporarilyUnavailable = false;
+    _lastSourceErrors = const {};
     _seenVideoIds.clear();
+    await _ensureCacheLoaded();
 
-    final cacheKey = term.toLowerCase();
-    final cached = _cache[cacheKey];
-    if (cached != null && DateTime.now().difference(cached.savedAt) < const Duration(minutes: 5)) {
+    final cacheKey = _cacheKey(term);
+    var cached = _cache[cacheKey];
+    if (cached != null && DateTime.now().difference(cached.savedAt) > _cacheRetention) {
+      _cache.remove(cacheKey);
+      try {
+        final preferences = await SharedPreferences.getInstance();
+        await preferences.remove('$_cachePrefix$cacheKey');
+      } catch (_) {}
+      cached = null;
+    }
+    if (cached != null && DateTime.now().difference(cached.savedAt) < _cacheFreshFor) {
       _youtubeTemporarilyUnavailable = true;
       for (final video in cached.videos) {
         _seenVideoIds.add(video.id);
@@ -194,7 +285,9 @@ class VideoService {
     suitable.sort((a, b) => _recommendationScore(b).compareTo(_recommendationScore(a)));
     final result = List<SmartVideo>.unmodifiable(suitable);
     if (result.isNotEmpty) {
-      _cache[cacheKey] = _VideoCacheEntry(result, DateTime.now());
+      final entry = _VideoCacheEntry(result, DateTime.now());
+      _cache[cacheKey] = entry;
+      await _persistCache(cacheKey, entry);
     }
     return result;
   }
@@ -228,7 +321,13 @@ class VideoService {
         }
       } else if (_continuationQueryIndex < _continuationQueries.length) {
         final query = _continuationQueries[_continuationQueryIndex++];
-        final report = await _discovery.searchAll(query, limitPerEngine: 15);
+        final report = await _discovery.searchAll(
+          query,
+          limitPerEngine: 15,
+          excludedEngineNames: _youtubeTemporarilyUnavailable
+              ? const <String>{'YouTube'}
+              : const <String>{},
+        );
         _lastSourceErrors = {
           ..._lastSourceErrors,
           ...report.engineErrors,
@@ -247,13 +346,17 @@ class VideoService {
       if (videos.isNotEmpty) {
         videos.sort((a, b) =>
             _recommendationScore(b).compareTo(_recommendationScore(a)));
-        final existing = _cache[_lastSearchTerm!.toLowerCase()];
-        if (existing != null) {
-          _cache[_lastSearchTerm!.toLowerCase()] = _VideoCacheEntry(
-            List<SmartVideo>.unmodifiable([...existing.videos, ...videos]),
-            DateTime.now(),
-          );
-        }
+        final cacheKey = _cacheKey(_lastSearchTerm!);
+        final existing = _cache[cacheKey];
+        final updated = _VideoCacheEntry(
+          List<SmartVideo>.unmodifiable([
+            ...?existing?.videos,
+            ...videos,
+          ]),
+          DateTime.now(),
+        );
+        _cache[cacheKey] = updated;
+        await _persistCache(cacheKey, updated);
         return List.unmodifiable(videos);
       }
 
