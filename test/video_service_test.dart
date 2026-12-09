@@ -104,6 +104,7 @@ void main() {
 
   test('YouTube quota failure does not stop independent provider continuation', () async {
     var youtubeRequests = 0;
+    var nasaSearches = 0;
     final client = MockClient((request) async {
       if (request.url.host == 'youtube.googleapis.com') {
         youtubeRequests++;
@@ -121,8 +122,12 @@ void main() {
         );
       }
       if (request.url.host == 'images-api.nasa.gov' && request.url.path == '/search') {
+        nasaSearches++;
+        final items = nasaSearches == 1
+            ? <Object?>[]
+            : <Object?>[{'data': [{'nasa_id': 'BACKUP-1', 'title': 'درس علمي عربي', 'description': 'محتوى تعليمي'}]}];
         return http.Response(
-          '{"collection":{"items":[{"data":[{"nasa_id":"BACKUP-1","title":"درس علمي عربي","description":"محتوى تعليمي"}]}]}}',
+          jsonEncode({'collection': {'items': items}}),
           200,
           headers: {'content-type': 'application/json; charset=utf-8'},
         );
