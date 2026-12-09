@@ -44,17 +44,34 @@ class _AccountScreenState extends State<AccountScreen> {
       String role = 'member';
       String username = '';
       bool subscriptionActive = false;
-      if (_user != null) {
+      String? permissionWarning;
+      final user = _user;
+      if (user != null) {
         final profile = await _client.from('profiles')
             .select('role, username')
-            .eq('id', _user!.id)
+            .eq('id', user.id)
             .maybeSingle();
         role = (profile?['role'] ?? 'member').toString();
-        try { if (await _client.rpc('is_smart_mind_owner') == true) role = 'owner'; } catch (_) {}
         username = (profile?['username'] ?? '').toString().trim();
+
+        // Ask the protected database helpers as well as reading the profile.
+        // Do not silently hide authorization failures: that made an owner look
+        // like an ordinary member with no explanation.
+        try {
+          final ownerAccess = await _client.rpc('is_smart_mind_owner');
+          final staffAccess = await _client.rpc('is_smart_mind_admin_or_owner');
+          if (ownerAccess == true) {
+            role = 'owner';
+          } else if (staffAccess == true && role == 'member') {
+            role = 'admin';
+          }
+        } catch (error) {
+          permissionWarning = 'تعذر التحقق من صلاحيات لوحة التحكم: $error';
+        }
+
         final subscription = await _client.from('subscriptions')
             .select('status, plan')
-            .eq('user_id', _user!.id)
+            .eq('user_id', user.id)
             .maybeSingle();
         subscriptionActive = subscription != null &&
             subscription['plan'] == 'free' &&
@@ -66,11 +83,11 @@ class _AccountScreenState extends State<AccountScreen> {
         _role = role;
         _username = username;
         _freeSubscriptionActive = subscriptionActive;
-        _message = null;
+        _message = permissionWarning;
       });
-    } catch (_) {
+    } catch (error) {
       if (mounted) setState(() =>
-          _message = 'تعذر تحميل عدد المشتركين. تحقق من اتصال قاعدة البيانات.');
+          _message = 'تعذر تحميل بيانات الحساب أو عدد المشتركين: $error');
     } finally {
       if (mounted) setState(() => _loading = false);
     }
