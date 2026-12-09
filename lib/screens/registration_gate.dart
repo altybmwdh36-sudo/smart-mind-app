@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../services/backend.dart';
 
@@ -21,10 +22,40 @@ class _RegistrationGateState extends State<RegistrationGate> {
 
   SupabaseClient get _client => Supabase.instance.client;
 
+  static const _savedUsernameKey = 'smart_mind_last_username';
+
   @override
   void initState() {
     super.initState();
+    _restoreRememberedUsername();
     _checkRegistration();
+  }
+
+  Future<void> _restoreRememberedUsername() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = (prefs.getString(_savedUsernameKey) ?? '').trim();
+      if (mounted && _usernameController.text.trim().isEmpty && saved.isNotEmpty) {
+        _usernameController.text = saved;
+        setState(() {});
+      }
+    } catch (_) {
+      // Remembering a display name is best-effort; authentication remains server-controlled.
+    }
+  }
+
+  Future<void> _rememberUsername(String value) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final normalized = value.trim();
+      if (normalized.isEmpty) {
+        await prefs.remove(_savedUsernameKey);
+      } else {
+        await prefs.setString(_savedUsernameKey, normalized);
+      }
+    } catch (_) {
+      // A local preference failure must not block registration.
+    }
   }
 
   @override
@@ -60,7 +91,10 @@ class _RegistrationGateState extends State<RegistrationGate> {
       }
 
       final username = (profile['username'] ?? '').toString().trim();
-      _usernameController.text = username;
+      if (username.isNotEmpty) {
+        _usernameController.text = username;
+        await _rememberUsername(username);
+      }
       final role = (profile['role'] ?? 'member').toString();
       if (username.length >= 2 &&
           (role == 'owner' || role == 'admin' || role == 'super_admin')) {
@@ -83,6 +117,83 @@ class _RegistrationGateState extends State<RegistrationGate> {
           'تعذر التحقق من الاشتراك. تحقق من الإنترنت وإعدادات الحساب ثم أعد المحاولة.');
     } finally {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _recoverOwnerAccount() async {
+    final emailController = TextEditingController(text: 'altybmwdh36@gmail.com');
+    final email = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('استعادة حساب المالك'),
+        content: TextField(
+          controller: emailController,
+          keyboardType: TextInputType.emailAddress,
+          decoration: const InputDecoration(
+            labelText: 'البريد الإلكتروني للمالك',
+            hintText: 'أدخل البريد الموثّق',
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('إلغاء')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, emailController.text.trim()), child: const Text('إرسال رمز التحقق')),
+        ],
+      ),
+    );
+    emailController.dispose();
+    if (email == null || email.isEmpty || !mounted) return;
+
+    setState(() {
+      _saving = true;
+      _message = 'جارٍ إرسال رمز التحقق إلى البريد الإلكتروني...';
+    });
+    try {
+      await _client.auth.signInWithOtp(email: email, shouldCreateUser: true);
+      if (!mounted) return;
+      final codeController = TextEditingController();
+      final code = await showDialog<String>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('تأكيد ملكية الحساب'),
+          content: TextField(
+            controller: codeController,
+            keyboardType: TextInputType.number,
+            autofocus: true,
+            decoration: const InputDecoration(labelText: 'رمز التحقق المرسل إلى بريدك'),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('إلغاء')),
+            FilledButton(onPressed: () => Navigator.pop(dialogContext, codeController.text.trim()), child: const Text('تأكيد')),
+          ],
+        ),
+      );
+      codeController.dispose();
+      if (code == null || code.isEmpty || !mounted) return;
+
+      await _client.auth.verifyOTP(
+        email: email,
+        token: code,
+        type: OtpType.email,
+      );
+      await _client.rpc('claim_smart_mind_owner_account');
+      await _rememberUsername('أبو الطيب معوضه');
+      if (mounted) {
+        setState(() {
+          _message = 'تم التحقق من حساب المالك واستعادته. جارٍ فتح التطبيق...';
+        });
+        await _checkRegistration();
+      }
+    } on PostgrestException catch (error) {
+      if (mounted) setState(() => _message =
+          'تعذرت استعادة الحساب: ${error.message}. تأكد من تنفيذ تحديث استعادة المالك في قاعدة بيانات SMART MIND.');
+    } on AuthException catch (error) {
+      if (mounted) setState(() => _message =
+          'تعذر التحقق من البريد: ${error.message}. تأكد من صحة البريد وإعداد إرسال رموز التحقق في Supabase.');
+    } catch (error) {
+      if (mounted) setState(() => _message = 'تعذرت استعادة الحساب. $error');
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
   }
 
@@ -111,6 +222,7 @@ class _RegistrationGateState extends State<RegistrationGate> {
           .select('username, role')
           .maybeSingle();
       if (updated == null) throw StateError('تعذر حفظ اسم المستخدم في ملف العضوية.');
+      await _rememberUsername(username);
 
       final role = (updated['role'] ?? 'member').toString();
       if (role != 'owner' && role != 'admin' && role != 'super_admin') {
@@ -130,7 +242,7 @@ class _RegistrationGateState extends State<RegistrationGate> {
       if (!mounted) return;
       setState(() {
         _message = error.code == '23505'
-            ? 'هذا الاسم مستخدم مسبقًا. إذا كنت صاحب الحساب، ارجع من نفس تثبيت التطبيق دون مسح بياناته؛ عند وجود جلستك السابقة سيُستعاد حسابك تلقائيًا. وإذا كان الاسم لشخص آخر، اختر اسمًا مختلفًا.'
+            ? 'هذا الاسم مرتبط بعضوية سابقة، لكن التطبيق لم يتعرف على جلسة تلك العضوية. لا تنشئ اسمًا جديدًا ولا تغيّر اسمك؛ يلزم استعادة الحساب بالتحقق من وسيلة دخول موثقة.'
             : 'تعذر حفظ الاشتراك: ${error.message}';
       });
     } catch (error) {
@@ -188,6 +300,7 @@ class _RegistrationGateState extends State<RegistrationGate> {
                               enabled: !_saving,
                               maxLength: 30,
                               textInputAction: TextInputAction.done,
+                              onChanged: _rememberUsername,
                               onSubmitted: (_) => _completeFreeSubscription(),
                               style: const TextStyle(color: Colors.white),
                               decoration: InputDecoration(
@@ -207,6 +320,14 @@ class _RegistrationGateState extends State<RegistrationGate> {
                               ),
                             ),
                             const SizedBox(height: 12),
+                            TextButton.icon(
+                              onPressed: _saving ? null : _recoverOwnerAccount,
+                              icon: const Icon(Icons.verified_user_outlined, color: Color(0xFF65F5E8)),
+                              label: const Text('استعادة حساب المالك بعد تغيير الجهاز أو إعادة التثبيت',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(color: Color(0xFF65F5E8), fontWeight: FontWeight.w800)),
+                            ),
+                            const SizedBox(height: 8),
                             SizedBox(
                               width: double.infinity,
                               child: FilledButton.icon(
