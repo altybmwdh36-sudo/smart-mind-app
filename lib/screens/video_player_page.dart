@@ -414,25 +414,31 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
         fit: StackFit.expand,
         children: [
           if (isCurrent)
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () async {
-                if (_isYoutube && _youtubeController != null) {
-                  final state = await _youtubeController!.playerState;
-                  if (state == PlayerState.playing) {
-                    await _youtubeController!.pauseVideo();
-                  } else {
-                    await _youtubeController!.playVideo();
-                  }
-                } else {
-                  final c = _fileController;
-                  if (c != null && c.value.isInitialized) {
-                    c.value.isPlaying ? await c.pause() : await c.play();
-                  }
-                }
-                if (mounted) setState(() {});
-              },
-              child: _player(),
+            Padding(
+              padding: const EdgeInsets.all(7),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () async {
+                    if (_isYoutube && _youtubeController != null) {
+                      final state = await _youtubeController!.playerState;
+                      if (state == PlayerState.playing) {
+                        await _youtubeController!.pauseVideo();
+                      } else {
+                        await _youtubeController!.playVideo();
+                      }
+                    } else {
+                      final c = _fileController;
+                      if (c != null && c.value.isInitialized) {
+                        c.value.isPlaying ? await c.pause() : await c.play();
+                      }
+                    }
+                    if (mounted) setState(() {});
+                  },
+                  child: _player(),
+                ),
+              ),
             )
           else
             const Center(child: CircularProgressIndicator(color: _turquoise)),
@@ -446,6 +452,26 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                     colors: [Color(0xAA071525), Colors.transparent,
                       Colors.transparent, Color(0xF2071525)],
                     stops: [0, .20, .55, 1],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Positioned.fill(
+            child: IgnorePointer(
+              child: Padding(
+                padding: const EdgeInsets.all(7),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: _turquoiseGlow, width: 4.5),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x4435E8DC),
+                        blurRadius: 15,
+                        spreadRadius: 1,
+                      ),
+                    ],
                   ),
                 ),
               ),
