@@ -93,3 +93,23 @@ $$;
 
 revoke all on function public.get_smart_mind_admin_overview() from public, anon;
 grant execute on function public.get_smart_mind_admin_overview() to authenticated;
+
+-- Reassert the subscriber directory with a fixed search_path. The function
+-- returns member details only after its own server-side role check.
+create or replace function public.get_smart_mind_admin_subscribers()
+returns table(user_id uuid, username text, status text, created_at timestamptz)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select p.id, p.username, coalesce(s.status, 'cancelled'), p.created_at
+  from public.profiles p
+  left join public.subscriptions s on s.user_id = p.id and s.plan = 'free'
+  where public.is_smart_mind_admin()
+    and p.role = 'member'
+    and char_length(trim(coalesce(p.username, ''))) >= 2
+  order by p.created_at desc;
+$$;
+revoke all on function public.get_smart_mind_admin_subscribers() from public, anon;
+grant execute on function public.get_smart_mind_admin_subscribers() to authenticated;
