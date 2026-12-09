@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../services/backend.dart';
 import 'admin_video_panel.dart';
+import 'admin_dashboard_screen.dart';
 import 'channels_screen.dart';
 import 'settings_screen.dart';
 
@@ -49,6 +50,7 @@ class _AccountScreenState extends State<AccountScreen> {
             .eq('id', _user!.id)
             .maybeSingle();
         role = (profile?['role'] ?? 'member').toString();
+        try { if (await _client.rpc('is_smart_mind_owner') == true) role = 'owner'; } catch (_) {}
         username = (profile?['username'] ?? '').toString().trim();
         final subscription = await _client.from('subscriptions')
             .select('status, plan')
@@ -382,7 +384,9 @@ class _AccountScreenState extends State<AccountScreen> {
             child: ListTile(
               leading: const Icon(Icons.admin_panel_settings),
               title: Text((_role == 'owner' || _role == 'super_admin') ? 'لوحة تحكم المالك الرئيسي' : 'لوحة تحكم المدير'),
-              subtitle: Text((_role == 'owner' || _role == 'super_admin') ? 'التحكم الرئيسي وإدارة المشتركين والفيديوهات.' : 'إدارة المشتركين والفيديوهات وفق الصلاحيات الممنوحة.'),
+              subtitle: Text((_role == 'owner' || _role == 'super_admin') ? 'التحكم الرئيسي وإدارة المشتركين والفيديوهات والبلاغات.' : 'إدارة المشتركين والفيديوهات والبلاغات وفق الصلاحيات الممنوحة.'),
+            trailing: const Icon(Icons.chevron_left),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminDashboardScreen())),
             ),
           ),
           _adminSubscribers(),
