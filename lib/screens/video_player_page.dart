@@ -157,23 +157,21 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
       right: forward ? 8 : null,
       bottom: 86,
       child: IconButton.filled(
-          tooltip: forward ? 'تقديم 10 ثوانٍ' : 'رجوع 10 ثوانٍ',
-          style: IconButton.styleFrom(
-            backgroundColor: const Color(0xCC102D3D),
-            foregroundColor: _turquoiseGlow,
-            iconSize: 31,
-            padding: const EdgeInsets.all(11),
-            side: const BorderSide(color: Color(0xAA65F5E8), width: 1),
-          ),
-          onPressed: () => _seekBy(Duration(seconds: forward ? 10 : -10)),
-          icon: Icon(
-            forward ? Icons.forward_10_rounded : Icons.replay_10_rounded,
-          ),
+        tooltip: forward ? 'تقديم 10 ثوانٍ' : 'رجوع 10 ثوانٍ',
+        style: IconButton.styleFrom(
+          backgroundColor: const Color(0xCC102D3D),
+          foregroundColor: _turquoiseGlow,
+          iconSize: 31,
+          padding: const EdgeInsets.all(11),
+          side: const BorderSide(color: Color(0xAA65F5E8), width: 1),
+        ),
+        onPressed: () => _seekBy(Duration(seconds: forward ? 10 : -10)),
+        icon: Icon(
+          forward ? Icons.forward_10_rounded : Icons.replay_10_rounded,
         ),
       ),
     );
   }
-
   @override
   void dispose() {
     _loadToken++;
