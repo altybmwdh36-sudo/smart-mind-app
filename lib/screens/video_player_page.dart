@@ -63,8 +63,8 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
           videoId: id,
           autoPlay: true,
           params: const YoutubePlayerParams(
-            showControls: true,
-            showFullscreenButton: true,
+            showControls: !widget.embedded,
+            showFullscreenButton: !widget.embedded,
             interfaceLanguage: 'ar',
             strictRelatedVideos: true,
             origin: 'https://www.youtube-nocookie.com',
@@ -234,15 +234,15 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
       return LayoutBuilder(
         builder: (context, constraints) {
           // Fit the complete 16:9 video inside the available viewport without cropping.
-          const videoRatio = 16 / 9;
+          final videoRatio = widget.embedded ? 9 / 16 : 16 / 9;
           final viewportWidth = constraints.maxWidth;
           final viewportHeight = constraints.maxHeight;
           final playerWidth = widget.embedded
-              ? viewportHeight * videoRatio
+              ? viewportWidth
               : (viewportWidth / viewportHeight > videoRatio
                   ? viewportHeight * videoRatio
                   : viewportWidth);
-          final playerHeight = playerWidth / videoRatio;
+          final playerHeight = widget.embedded ? viewportHeight : playerWidth / videoRatio;
           return ClipRect(
             child: Stack(
               fit: StackFit.expand,
@@ -259,8 +259,10 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                           controller: _youtubeController!,
                           aspectRatio: videoRatio,
                         ),
-                        _seekControl(forward: false),
-                        _seekControl(forward: true),
+                        if (!widget.embedded) ...[
+                          _seekControl(forward: false),
+                          _seekControl(forward: true),
+                        ],
                       ],
                     ),
                   ),
@@ -291,8 +293,10 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
               child: VideoPlayer(controller),
             ),
           ),
-          _seekControl(forward: false),
-          _seekControl(forward: true),
+          if (!widget.embedded) ...[
+            _seekControl(forward: false),
+            _seekControl(forward: true),
+          ],
           ValueListenableBuilder<VideoPlayerValue>(
             valueListenable: controller,
             builder: (context, value, child) => AnimatedOpacity(
@@ -312,6 +316,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
               ),
             ),
           ),
+          if (!widget.embedded)
           Positioned(
             left: 10,
             right: 10,
@@ -326,6 +331,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
               ),
             ),
           ),
+          if (!widget.embedded)
           Positioned(
             right: 8,
             bottom: 18,
