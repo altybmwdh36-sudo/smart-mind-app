@@ -204,7 +204,7 @@ for select to authenticated using (public.is_smart_mind_admin_or_owner());
 
 -- The application and dashboard treat subscriptions as one current row per user.
 -- Fail safely instead of choosing an arbitrary row if historical duplicates exist.
-do $
+do $guard$
 begin
   if exists (
     select 1 from public.subscriptions
@@ -214,7 +214,7 @@ begin
     raise exception 'Duplicate subscriptions.user_id values exist; resolve duplicates before applying the SMART MIND dashboard migration.';
   end if;
 end;
-$;
+$guard$;
 create unique index if not exists subscriptions_user_id_unique_idx
   on public.subscriptions(user_id);
 
