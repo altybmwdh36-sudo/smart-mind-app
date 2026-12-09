@@ -36,7 +36,11 @@ class VideoDiscoveryService {
     'العلوم والفضاء والاختراعات': 'science space astronomy inventions engineering',
   };
 
-  Future<VideoDiscoveryReport> searchAll(String query, {int limitPerEngine = 50}) async {
+  Future<VideoDiscoveryReport> searchAll(
+    String query, {
+    int limitPerEngine = 50,
+    Set<String> excludedEngineNames = const <String>{},
+  }) async {
     final term = query.trim();
     if (term.isEmpty) {
       return const VideoDiscoveryReport(videos: [], engineErrors: {});
@@ -46,7 +50,9 @@ class VideoDiscoveryService {
     final videos = <VideoResult>[];
     final errors = <String, String>{};
 
-    await Future.wait(_engines.map((engine) async {
+    await Future.wait(_engines
+        .where((engine) => !excludedEngineNames.contains(engine.name))
+        .map((engine) async {
       Object? lastError;
       try {
         final arabicResults = await engine.search(term, limit: limitPerEngine);
