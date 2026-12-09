@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:speech_to_text/speech_to_text.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'screens/video_player_page.dart';
 import 'screens/account_screen.dart';
@@ -503,6 +504,46 @@ class _HomePageState extends State<HomePage> {
     filled: true, fillColor: Colors.white, border: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: BorderSide.none),
   ));
 
+  Future<void> _reportUploadedVideo(SmartVideo video) async {
+    final id = int.tryParse(video.submissionId ?? '');
+    if (id == null) return;
+    final controller = TextEditingController();
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('الإبلاغ عن فيديو'),
+        content: TextField(
+          controller: controller,
+          maxLength: 500,
+          maxLines: 3,
+          decoration: const InputDecoration(
+            hintText: 'اكتب سبب البلاغ باختصار',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('إلغاء')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, controller.text.trim()), child: const Text('إرسال البلاغ')),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (reason == null || reason.length < 3) return;
+    try {
+      await Supabase.instance.client.rpc('submit_smart_mind_video_report', params: {
+        'p_video_id': id,
+        'p_reason': reason,
+      });
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تم إرسال البلاغ إلى الإدارة.')),
+      );
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تعذر إرسال البلاغ حالياً.')),
+      );
+    }
+  }
+
   Widget _videoResults() {
     if (_loading) return const Padding(padding: EdgeInsets.all(35), child: Center(child: CircularProgressIndicator(color: teal)));
     if (_error != null) return Card(color: Colors.white, child: Padding(padding: const EdgeInsets.all(18), child: Column(children: [
@@ -539,7 +580,11 @@ class _HomePageState extends State<HomePage> {
                   const SizedBox(height: 5),
                   Text(video.sourceName, style: const TextStyle(fontSize: 11, color: Colors.black54)),
                 ])),
-                const Icon(Icons.more_vert, color: Colors.black45, size: 20),
+                if (video.submissionId != null) IconButton(
+                  tooltip: 'الإبلاغ عن الفيديو',
+                  onPressed: () => _reportUploadedVideo(video),
+                  icon: const Icon(Icons.flag_outlined, color: Colors.deepOrange),
+                ) else const Icon(Icons.more_vert, color: Colors.black45, size: 20),
               ])),
             ]),
           ),
