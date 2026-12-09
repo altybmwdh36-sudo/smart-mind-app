@@ -213,21 +213,26 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
               fit: StackFit.expand,
               children: [
                 Center(
-                  child: SizedBox(
-                    width: playerWidth,
-                    height: playerHeight,
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        YoutubePlayer(
-                          controller: _youtubeController!,
-                          aspectRatio: videoRatio,
-                        ),
-                        if (!widget.embedded) ...[
-                          _seekControl(forward: false),
-                          _seekControl(forward: true),
+                  child: OverflowBox(
+                    maxWidth: double.infinity,
+                    maxHeight: double.infinity,
+                    alignment: Alignment.center,
+                    child: SizedBox(
+                      width: playerWidth,
+                      height: playerHeight,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          YoutubePlayer(
+                            controller: _youtubeController!,
+                            aspectRatio: videoRatio,
+                          ),
+                          if (!widget.embedded) ...[
+                            _seekControl(forward: false),
+                            _seekControl(forward: true),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
                   ),
                 ),
