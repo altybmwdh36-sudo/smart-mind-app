@@ -113,6 +113,7 @@ class VideoService {
     final cacheKey = term.toLowerCase();
     final cached = _cache[cacheKey];
     if (cached != null && DateTime.now().difference(cached.savedAt) < const Duration(minutes: 5)) {
+      _youtubeTemporarilyUnavailable = true;
       for (final video in cached.videos) {
         _seenVideoIds.add(video.id);
       }
@@ -121,6 +122,9 @@ class VideoService {
 
     final report = await _discovery.searchAll(term, limitPerEngine: 15);
     _lastSourceErrors = report.engineErrors;
+    if (report.engineErrors.containsKey('YouTube')) {
+      _youtubeTemporarilyUnavailable = true;
+    }
     if (report.videos.isEmpty && cached != null) {
       // If every provider is temporarily unavailable, keep the last known
       // results visible instead of replacing a working feed with an error.
