@@ -47,6 +47,11 @@ class VideoService {
   String? _lastSearchTerm;
   int _continuationQueryIndex = 0;
   final Set<String> _seenVideoIds = <String>{};
+  final Map<String, _VideoCacheEntry> _cache = <String, _VideoCacheEntry>{};
+  Map<String, String> _lastSourceErrors = const {};
+  bool _youtubeTemporarilyUnavailable = false;
+
+  Map<String, String> get lastSourceErrors => Map.unmodifiable(_lastSourceErrors);
 
   // YouTube Data API is Google's supported video-search API. When one
   // result page ends, continue with other Arabic knowledge topics instead
@@ -102,13 +107,33 @@ class VideoService {
         : query.trim();
     _lastSearchTerm = term;
     _continuationQueryIndex = 0;
+    _youtubeTemporarilyUnavailable = false;
     _seenVideoIds.clear();
+
+    final cacheKey = term.toLowerCase();
+    final cached = _cache[cacheKey];
+    if (cached != null && DateTime.now().difference(cached.savedAt) < const Duration(minutes: 5)) {
+      for (final video in cached.videos) {
+        _seenVideoIds.add(video.id);
+      }
+      return cached.videos;
+    }
+
     final report = await _discovery.searchAll(term, limitPerEngine: 15);
+    _lastSourceErrors = report.engineErrors;
+    if (report.videos.isEmpty && cached != null) {
+      // If every provider is temporarily unavailable, keep the last known
+      // results visible instead of replacing a working feed with an error.
+      for (final video in cached.videos) {
+        _seenVideoIds.add(video.id);
+      }
+      return cached.videos;
+    }
     if (report.videos.isEmpty && report.engineErrors.isNotEmpty) {
       final details = report.engineErrors.entries
           .map((entry) => '${entry.key}: ${entry.value}')
           .join(' | ');
-      throw VideoSearchException('فشل البحث في مصادر الفيديو: $details');
+      throw VideoSearchException('تعذّر الوصول إلى مصادر الفيديو حاليًا: $details');
     }
     final discovered = report.videos.map(_toSmartVideo).toList();
     for (final video in discovered) {
@@ -163,28 +188,47 @@ class VideoService {
 
     final suitable = discovered.where((video) => !_isClearlyUnsuitable(video)).toList();
     suitable.sort((a, b) => _recommendationScore(b).compareTo(_recommendationScore(a)));
-    return List.unmodifiable(suitable);
+    final result = List<SmartVideo>.unmodifiable(suitable);
+    if (result.isNotEmpty) {
+      _cache[cacheKey] = _VideoCacheEntry(result, DateTime.now());
+    }
+    return result;
   }
 
-  bool get hasMoreYouTube =>
-      (_youtubeEngine?.hasMore ?? false) ||
+  /// True while any provider continuation topic remains. Kept under the
+  /// legacy getter name because the UI already uses it to request more.
+  bool get hasMore =>
+      ((_youtubeEngine?.hasMore ?? false) && !_youtubeTemporarilyUnavailable) ||
       _continuationQueryIndex < _continuationQueries.length;
 
-  Future<List<SmartVideo>> loadMore() async {
-    if (_lastSearchTerm == null) return const [];
+  bool get hasMoreYouTube => hasMore;
 
-    // Continue the active YouTube page when possible. Once its page token
-    // ends, rotate Arabic topics across every connected source, not YouTube
-    // alone, so other providers can still contribute when Google's quota
-    // or a particular query has no more results.
-    for (var attempt = 0; attempt < 4 && hasMoreYouTube; attempt++) {
-      final List<VideoResult> page;
+  Future<List<SmartVideo>> loadMore() async {
+    if (_lastSearchTerm == null || !hasMore) return const [];
+
+    // A failed YouTube request (including quota exhaustion) must not block
+    // other independent providers. Mark it unavailable for this feed session
+    // and rotate through the remaining Arabic topics and providers.
+    for (var attempt = 0; attempt < 4 && hasMore; attempt++) {
+      List<VideoResult> page = const [];
       final engine = _youtubeEngine;
-      if (engine != null && engine.hasMore) {
-        page = await engine.loadMore(limit: 15);
-      } else {
+      if (engine != null && engine.hasMore && !_youtubeTemporarilyUnavailable) {
+        try {
+          page = await engine.loadMore(limit: 15);
+        } catch (error) {
+          _youtubeTemporarilyUnavailable = true;
+          _lastSourceErrors = {
+            ..._lastSourceErrors,
+            'YouTube': error.toString(),
+          };
+        }
+      } else if (_continuationQueryIndex < _continuationQueries.length) {
         final query = _continuationQueries[_continuationQueryIndex++];
         final report = await _discovery.searchAll(query, limitPerEngine: 15);
+        _lastSourceErrors = {
+          ..._lastSourceErrors,
+          ...report.engineErrors,
+        };
         page = report.videos;
       }
 
@@ -199,7 +243,20 @@ class VideoService {
       if (videos.isNotEmpty) {
         videos.sort((a, b) =>
             _recommendationScore(b).compareTo(_recommendationScore(a)));
+        final existing = _cache[_lastSearchTerm!.toLowerCase()];
+        if (existing != null) {
+          _cache[_lastSearchTerm!.toLowerCase()] = _VideoCacheEntry(
+            List<SmartVideo>.unmodifiable([...existing.videos, ...videos]),
+            DateTime.now(),
+          );
+        }
         return List.unmodifiable(videos);
+      }
+
+      // An empty YouTube page can still have a continuation token. If it
+      // does not, the next iteration rotates to the independent providers.
+      if (engine != null && engine.hasMore && !_youtubeTemporarilyUnavailable) {
+        continue;
       }
     }
     return const [];
@@ -220,4 +277,10 @@ class VideoService {
   );
 
   void dispose() { _client?.close(); }
+}
+
+class _VideoCacheEntry {
+  const _VideoCacheEntry(this.videos, this.savedAt);
+  final List<SmartVideo> videos;
+  final DateTime savedAt;
 }
