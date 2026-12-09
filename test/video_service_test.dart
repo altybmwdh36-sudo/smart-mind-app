@@ -73,32 +73,25 @@ void main() {
       if (request.url.host == 'youtube.googleapis.com') {
         final query = request.url.queryParameters['q'] ?? '';
         youtubeQueries.add(query);
-        final id = youtubeQueries.length == 1 ? 'FIRST-VIDEO' : 'NEXT-VIDEO';
-        return http.Response(jsonEncode({
-          'items': [
-            {
-              'id': {'videoId': id},
-              'snippet': {
-                'title': 'مقطع تعليمي باللغة العربية',
-                'description': 'شرح معرفي مفيد للطلاب',
-                'thumbnails': {
-                  'high': {'url': 'https://img.example/$id.jpg'}
-                }
-              }
-            }
-          ]
-        }), 200);
+        if (youtubeQueries.length == 1) {
+          return http.Response('{"items":[]}', 200,
+              headers: {'content-type': 'application/json; charset=utf-8'});
+        }
+        return http.Response(
+          '{"items":[{"id":{"videoId":"NEXT-VIDEO"},"snippet":{"title":"مقطع تعليمي باللغة العربية","description":"شرح معرفي مفيد للطلاب","thumbnails":{"high":{"url":"https://img.example/NEXT-VIDEO.jpg"}}}}]}',
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
       }
-      return http.Response(jsonEncode({
-        'response': {'docs': []},
-        'collection': {'items': []},
-        'query': {'pages': {}}
-      }), 200);
+      return http.Response(
+        '{"response":{"docs":[]},"collection":{"items":[]},"query":{"pages":{}}}',
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
     });
 
     final service = VideoService(client: client, youtubeApiKey: 'test-key');
-    final first = await service.search('اختراعات');
-    expect(first.map((video) => video.id), contains('YouTube:FIRST-VIDEO'));
+    expect(await service.search('اختراعات'), isEmpty);
     expect(service.hasMoreYouTube, isTrue);
 
     final next = await service.loadMore();
