@@ -1,311 +1,44 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'admin_video_panel.dart';
-
-/// Dashboard entry is shown only to trusted roles. Supabase RLS/RPC policies
-/// remain the security boundary for every data operation.
 class AdminDashboardScreen extends StatefulWidget {
   const AdminDashboardScreen({super.key});
-
   @override
   State<AdminDashboardScreen> createState() => _AdminDashboardScreenState();
 }
-
 class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
-  final _client = Supabase.instance.client;
-  bool _loading = true;
-  bool _authorized = false;
-  String _role = 'member';
-  int? _subscriberCount;
-  String? _error;
-
-  bool get _isOwner => _role == 'owner' || _role == 'super_admin';
-
+  SupabaseClient get db => Supabase.instance.client;
+  late Future<dynamic> summary, members, reports;
+  late Future<List<Map<String,dynamic>>> videos;
   @override
-  void initState() {
-    super.initState();
-    _loadAccess();
+  void initState() { super.initState(); reload(); db.rpc('touch_smart_mind_activity').catchError((_) {}); }
+  void reload() {
+    summary=db.rpc('get_smart_mind_dashboard_summary');
+    members=db.rpc('get_smart_mind_dashboard_subscribers');
+    reports=db.rpc('get_smart_mind_dashboard_reports');
+    videos=db.from('video_submissions').select('id,title,status,created_at').order('created_at',ascending:false).limit(100);
   }
-
-  Future<void> _loadAccess() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-      _authorized = false;
-    });
-    try {
-      final user = _client.auth.currentUser;
-      if (user == null) throw StateError('لا توجد جلسة مستخدم موثوقة.');
-      final profile = await _client.from('profiles')
-          .select('role').eq('id', user.id).maybeSingle();
-      final role = (profile?['role'] ?? 'member').toString();
-      if (role != 'owner' && role != 'admin' && role != 'super_admin') {
-        if (!mounted) return;
-        setState(() {
-          _role = role;
-          _authorized = false;
-        });
-        return;
-      }
-      final count = await _client.rpc('get_smart_mind_subscriber_count');
-      if (!mounted) return;
-      setState(() {
-        _role = role;
-        _authorized = true;
-        _subscriberCount = (count as num).toInt();
-      });
-    } catch (_) {
-      if (mounted) setState(() {
-        _authorized = false;
-        _error = 'تعذر التحقق من صلاحية الدخول. تحقق من الاتصال وصلاحيات قاعدة البيانات.';
-      });
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
+  List<Map<String,dynamic>> rows(AsyncSnapshot<dynamic> s)=>s.hasData?List<Map<String,dynamic>>.from(s.data as List):<Map<String,dynamic>>[];
+  void notice(String s){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s)));}
+  String date(dynamic v){final d=DateTime.tryParse((v??'').toString())?.toLocal();return d==null?'لم يسجل نشاط':d.toString().substring(0,16);}
+  Future<void> subscription(String id,String status) async {try{await db.rpc('set_smart_mind_subscription_status',params:{'p_user_id':id,'p_status':status});if(mounted){setState(reload);notice('تم تحديث الاشتراك.');}}catch(e){notice('تعذر تعديل الاشتراك: '+e.toString());}}
+  Future<void> report(int id,String status) async {try{await db.rpc('set_smart_mind_report_status',params:{'p_report_id':id,'p_status':status});if(mounted){setState(reload);notice('تم تحديث البلاغ.');}}catch(e){notice('تعذر تحديث البلاغ: '+e.toString());}}
+  Future<void> removeVideo(int id) async {
+    final yes=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('تأكيد الحذف'),content:const Text('سيحذف سجل الفيديو من التطبيق ويختفي من المنشورات.'),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('حذف'))]));
+    if(yes!=true)return;
+    try{await db.rpc('delete_smart_mind_video',params:{'p_video_id':id});if(mounted){setState(reload);notice('تم حذف سجل الفيديو.');}}catch(e){notice('تعذر الحذف: '+e.toString());}
   }
-
-  Future<void> _setSubscriptionStatus(String userId, String status) async {
-    try {
-      await _client.rpc('set_smart_mind_subscription_status', params: {
-        'p_user_id': userId,
-        'p_status': status,
-      });
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(status == 'active' ? 'تم تفعيل الاشتراك.' : 'تم إيقاف الاشتراك.'),
-      ));
-      setState(() {});
-      _loadAccess();
-    } catch (_) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('تعذر تعديل الاشتراك. تحقق من صلاحيات المدير.')),
-      );
-    }
-  }
-
-  Widget _ownerManagers() => FutureBuilder<List<Map<String, dynamic>>>(
-    future: _client.rpc('get_smart_mind_admin_users').then(
-      (rows) => List<Map<String, dynamic>>.from(rows as List),
-    ),
-    builder: (context, snapshot) {
-      if (snapshot.connectionState == ConnectionState.waiting) {
-        return const Padding(
-          padding: EdgeInsets.all(12),
-          child: Center(child: CircularProgressIndicator()),
-        );
-      }
-      if (snapshot.hasError) return const Text('تعذر تحميل قائمة المديرين.');
-      final rows = snapshot.data ?? [];
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const SizedBox(height: 18),
-          const Text('إدارة المديرين المساعدين', style: TextStyle(
-            fontSize: 18, fontWeight: FontWeight.w900,
-          )),
-          if (rows.isEmpty) const Text('لا يوجد مديرون مساعدون حالياً.'),
-          ...rows.map((row) => Card(
-            child: ListTile(
-              title: Text((row['username'] ?? 'مدير مساعد').toString()),
-              subtitle: const Text('صلاحيات إدارة محدودة'),
-              trailing: TextButton(
-                onPressed: () => _setAdminRole(row['user_id'].toString(), false),
-                child: const Text('سحب الصلاحية'),
-              ),
-            ),
-          )),
-          const SizedBox(height: 8),
-          _ownerManagerCandidates(),
-        ],
-      );
-    },
-  );
-
-  Widget _ownerManagerCandidates() => FutureBuilder<List<Map<String, dynamic>>>(
-    future: _client.rpc('get_smart_mind_manager_candidates').then(
-      (rows) => List<Map<String, dynamic>>.from(rows as List),
-    ),
-    builder: (context, snapshot) {
-      if (snapshot.connectionState == ConnectionState.waiting) {
-        return const Center(child: CircularProgressIndicator());
-      }
-      if (snapshot.hasError) return const Text('تعذر تحميل المرشحين للإدارة.');
-      final rows = snapshot.data ?? [];
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text('تعيين مدير مساعد', style: TextStyle(fontWeight: FontWeight.bold)),
-          if (rows.isEmpty) const Text('لا يوجد أعضاء مؤهلون حالياً.'),
-          ...rows.map((row) => Card(
-            child: ListTile(
-              title: Text((row['username'] ?? 'مشترك').toString()),
-              trailing: TextButton(
-                onPressed: () => _setAdminRole(row['user_id'].toString(), true),
-                child: const Text('تعيين مدير'),
-              ),
-            ),
-          )),
-        ],
-      );
-    },
-  );
-
-  Future<void> _setAdminRole(String userId, bool makeAdmin) async {
-    try {
-      await _client.rpc('set_smart_mind_admin_role', params: {
-        'p_user_id': userId,
-        'p_make_admin': makeAdmin,
-      });
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(makeAdmin ? 'تم تعيين المدير.' : 'تم سحب صلاحية المدير.'),
-      ));
-      setState(() {});
-    } catch (_) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('هذه العملية متاحة للمالك فقط.')),
-      );
-    }
-  }
-
-  Widget _subscriberManagement() => FutureBuilder<List<Map<String, dynamic>>>(
-    future: _client.rpc('get_smart_mind_admin_subscribers').then(
-      (rows) => List<Map<String, dynamic>>.from(rows as List),
-    ),
-    builder: (context, snapshot) {
-      if (snapshot.connectionState == ConnectionState.waiting) {
-        return const Center(child: Padding(
-          padding: EdgeInsets.all(16),
-          child: CircularProgressIndicator(),
-        ));
-      }
-      if (snapshot.hasError) {
-        return const Card(child: ListTile(
-          leading: Icon(Icons.lock_outline),
-          title: Text('قائمة المشتركين غير متاحة'),
-          subtitle: Text('تحقق من صلاحيات المدير في قاعدة البيانات.'),
-        ));
-      }
-      final rows = snapshot.data ?? [];
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 10),
-            child: Text('المشتركون', style: TextStyle(
-              fontSize: 18, fontWeight: FontWeight.w900,
-            )),
-          ),
-          if (rows.isEmpty) const Text('لا يوجد مشتركون لعرضهم حالياً.'),
-          ...rows.map((row) {
-            final active = row['status'] == 'active';
-            return Card(
-              child: ListTile(
-                leading: Icon(active ? Icons.verified_user : Icons.pause_circle_outline),
-                title: Text((row['username'] ?? 'مشترك').toString()),
-                subtitle: Text(active ? 'اشتراك مجاني نشط' : 'الاشتراك غير نشط'),
-                trailing: TextButton(
-                  onPressed: () => _setSubscriptionStatus(
-                    row['user_id'].toString(), active ? 'cancelled' : 'active',
-                  ),
-                  child: Text(active ? 'إيقاف' : 'تفعيل'),
-                ),
-              ),
-            );
-          }),
-        ],
-      );
-    },
-  );
-
+  Widget section(String title,Widget child)=>Card(margin:const EdgeInsets.only(bottom:12),child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(title,style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),const SizedBox(height:10),child])));
+  Widget metric(String title,dynamic n)=>Container(width:145,padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:Theme.of(context).colorScheme.surfaceContainerHighest,borderRadius:BorderRadius.circular(12)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text((n??0).toString(),style:const TextStyle(fontSize:24,fontWeight:FontWeight.bold)),Text(title,style:const TextStyle(fontSize:12))]));
   @override
-  Widget build(BuildContext context) {
-    return Directionality(
-      textDirection: TextDirection.rtl,
-      child: Scaffold(
-        appBar: AppBar(
-          title: Text(_isOwner ? 'لوحة تحكم المالك' : 'لوحة تحكم المدير'),
-          actions: [
-            IconButton(
-              tooltip: 'تحديث',
-              onPressed: _loadAccess,
-              icon: const Icon(Icons.refresh),
-            ),
-          ],
-        ),
-        body: _loading
-            ? const Center(child: CircularProgressIndicator())
-            : !_authorized
-                ? Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.lock_outline, size: 48),
-                          const SizedBox(height: 12),
-                          Text(_error ?? 'هذه الصفحة مخصصة للمالك والمديرين المصرّح لهم فقط.',
-                              textAlign: TextAlign.center),
-                          const SizedBox(height: 12),
-                          FilledButton.tonal(
-                            onPressed: _loadAccess,
-                            child: const Text('إعادة التحقق'),
-                          ),
-                        ],
-                      ),
-                    ),
-                  )
-                : ListView(
-                    padding: const EdgeInsets.all(16),
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(18),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(20),
-                          gradient: const LinearGradient(
-                            colors: [Color(0xFF071525), Color(0xFF12364A)],
-                          ),
-                          border: Border.all(color: const Color(0xFF00D9D0)),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(_isOwner ? Icons.workspace_premium : Icons.admin_panel_settings,
-                                color: const Color(0xFFD6B76C), size: 34),
-                            const SizedBox(width: 12),
-                            Expanded(child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(_isOwner ? 'مرحباً بمالك التطبيق' : 'مرحباً بك في الإدارة',
-                                  style: const TextStyle(
-                                    color: Color(0xFF65F5E8),
-                                    fontWeight: FontWeight.w900, fontSize: 17,
-                                  )),
-                                const SizedBox(height: 4),
-                                Text(_isOwner ? 'صلاحيات المالك الرئيسية' : 'صلاحيات المدير الممنوحة',
-                                  style: const TextStyle(color: Colors.white70)),
-                              ],
-                            )),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      Card(
-                        child: ListTile(
-                          leading: const Icon(Icons.people_alt_outlined),
-                          title: const Text('المشتركون النشطون'),
-                          trailing: Text(_subscriberCount?.toString() ?? '—',
-                            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      _subscriberManagement(),
-                      if (_isOwner) _ownerManagers(),
-                      const SizedBox(height: 18),
-                      const AdminVideoPanel(),
-                    ],
-                  ),
-      ),
-    );
-  }
+  Widget build(BuildContext context)=>Directionality(textDirection:TextDirection.rtl,child:Scaffold(
+    appBar:AppBar(title:const Text('لوحة تحكم المالك والمدير'),actions:[IconButton(onPressed:()=>setState(reload),icon:const Icon(Icons.refresh))]),
+    body:RefreshIndicator(onRefresh:()async{setState(reload);await Future.wait([summary,members,reports,videos]);},child:ListView(padding:const EdgeInsets.all(14),children:[
+      section('ملخص التطبيق',FutureBuilder<dynamic>(future:summary,builder:(c,s){if(s.connectionState==ConnectionState.waiting)return const LinearProgressIndicator();if(s.hasError||!s.hasData)return const Text('تعذر تحميل الإحصاءات؛ تحقق من ترحيل قاعدة البيانات.');final a=(s.data as List).isEmpty?<String,dynamic>{}:Map<String,dynamic>.from((s.data as List).first);return Wrap(spacing:8,runSpacing:8,children:[metric('المشتركون النشطون',a['active_subscribers']),metric('إجمالي المشتركين',a['total_subscribers']),metric('البلاغات المفتوحة',a['open_reports']),metric('الفيديوهات المنشورة',a['published_videos'])]);})),
+      section('نشاط المشتركين وإدارة العضويات',FutureBuilder<dynamic>(future:members,builder:(c,s){if(s.connectionState==ConnectionState.waiting)return const LinearProgressIndicator();if(s.hasError)return const Text('تعذر تحميل المشتركين.');final a=rows(s);if(a.isEmpty)return const Text('لا يوجد مشتركون.');return Column(children:a.map((r){final active=r['subscription_status']=='active';return ListTile(contentPadding:EdgeInsets.zero,leading:Icon(Icons.account_circle,color:active?Colors.teal:Colors.grey,size:30),title:Text((r['username']??'مشترك').toString()),subtitle:Text('آخر نشاط: '+date(r['last_seen_at'])+'\nمرات فتح التطبيق: '+(r['app_open_count']??0).toString()),isThreeLine:true,trailing:TextButton(onPressed:()=>subscription(r['user_id'].toString(),active?'cancelled':'active'),child:Text(active?'إيقاف':'تفعيل')));}).toList());})),
+      section('البلاغات الواردة',FutureBuilder<dynamic>(future:reports,builder:(c,s){if(s.connectionState==ConnectionState.waiting)return const LinearProgressIndicator();if(s.hasError)return const Text('تعذر تحميل البلاغات.');final a=rows(s);if(a.isEmpty)return const Text('لا توجد بلاغات حالياً.');return Column(children:a.map((r){final open=r['report_status']=='open';return ListTile(contentPadding:EdgeInsets.zero,title:Text((r['video_title']??'فيديو غير متاح').toString()),subtitle:Text('المبلّغ: '+(r['reporter_username']??'عضو').toString()+'\nالسبب: '+r['reason'].toString()+'\nالحالة: '+r['report_status'].toString()),isThreeLine:true,trailing:open?PopupMenuButton<String>(onSelected:(v)=>report((r['report_id'] as num).toInt(),v),itemBuilder:(c)=>const [PopupMenuItem(value:'reviewed',child:Text('تمت المراجعة')),PopupMenuItem(value:'dismissed',child:Text('إغلاق البلاغ'))]):const Icon(Icons.check_circle_outline));}).toList());})),
+      section('إدارة الفيديوهات وحذف غير المناسب',FutureBuilder<List<Map<String,dynamic>>>(future:videos,builder:(c,s){if(s.connectionState==ConnectionState.waiting)return const LinearProgressIndicator();if(s.hasError)return const Text('تعذر تحميل الفيديوهات.');final a=s.data??[];if(a.isEmpty)return const Text('لا توجد فيديوهات.');return Column(children:a.map((r)=>ListTile(contentPadding:EdgeInsets.zero,title:Text((r['title']??'فيديو').toString()),subtitle:Text('الحالة: '+r['status'].toString()),trailing:IconButton(onPressed:()=>removeVideo((r['id'] as num).toInt()),icon:const Icon(Icons.delete_outline,color:Colors.red)))).toList());})),
+      const Text('النشاط المعروض هو مرات فتح التطبيق وآخر اتصال مسجل، وليس مدة المشاهدة.',style:TextStyle(fontSize:12,color:Colors.grey))
+    ])))
+  ));
 }
