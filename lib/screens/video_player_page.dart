@@ -237,9 +237,11 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
           const videoRatio = 16 / 9;
           final viewportWidth = constraints.maxWidth;
           final viewportHeight = constraints.maxHeight;
-          final playerWidth = viewportWidth / viewportHeight > videoRatio
+          final playerWidth = widget.embedded
               ? viewportHeight * videoRatio
-              : viewportWidth;
+              : (viewportWidth / viewportHeight > videoRatio
+                  ? viewportHeight * videoRatio
+                  : viewportWidth);
           final playerHeight = playerWidth / videoRatio;
           return ClipRect(
             child: Stack(
@@ -281,7 +283,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
           _cinematicBackdrop(),
           // Preserve the complete source frame and its original aspect ratio.
           FittedBox(
-            fit: BoxFit.contain,
+            fit: widget.embedded ? BoxFit.cover : BoxFit.contain,
             clipBehavior: Clip.hardEdge,
             child: SizedBox(
               width: controller.value.size.width,
@@ -380,7 +382,157 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     );
   }
 
+  Widget _reelsFeedPage(int pageIndex) {
+    final video = _videos[pageIndex];
+    final isCurrent = pageIndex == _index;
+    return Container(
+      color: _screenNavy,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (isCurrent) _player()
+          else const Center(child: CircularProgressIndicator(color: _turquoise)),
+          const Positioned.fill(
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Color(0x99071525),
+                      Colors.transparent,
+                      Colors.transparent,
+                      Color(0xEE071525),
+                    ],
+                    stops: [0, .22, .55, 1],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          SafeArea(
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Text('لك', style: TextStyle(
+                      color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900)),
+                    const SizedBox(width: 22),
+                    Text('المتابَعون', style: TextStyle(
+                      color: Colors.white.withValues(alpha: .68),
+                      fontSize: 15, fontWeight: FontWeight.w700)),
+                    const SizedBox(width: 14),
+                    Container(width: 4, height: 4, decoration: const BoxDecoration(
+                      color: _turquoiseGlow, shape: BoxShape.circle)),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            right: 7,
+            bottom: 118,
+            child: VideoSocialActions(
+              videoKey: video.id,
+              videoTitle: video.title,
+              videoUrl: video.videoUrl,
+              downloadable: video.sourceName == 'SMART MIND',
+              channelId: video.channelId,
+              channelName: video.channelName,
+              vertical: true,
+            ),
+          ),
+          Positioned(
+            left: 14,
+            right: 76,
+            bottom: 12,
+            child: SafeArea(
+              top: false,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if ((video.channelName ?? '').isNotEmpty)
+                    Text('@${video.channelName}', maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Colors.white,
+                        fontSize: 13, fontWeight: FontWeight.w900)),
+                  const SizedBox(height: 6),
+                  Text(video.title, maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    textDirection: TextDirection.rtl,
+                    textAlign: TextAlign.right,
+                    style: const TextStyle(color: Colors.white,
+                      fontSize: 15, fontWeight: FontWeight.w900, height: 1.3)),
+                  if (video.description.isNotEmpty) ...[
+                    const SizedBox(height: 5),
+                    Text(video.description, maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      textDirection: TextDirection.rtl,
+                      textAlign: TextAlign.right,
+                      style: const TextStyle(color: Colors.white70,
+                        fontSize: 11, height: 1.3)),
+                  ],
+                  const SizedBox(height: 9),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: _turquoiseGlow,
+                          side: const BorderSide(color: _turquoise),
+                          visualDensity: VisualDensity.compact,
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        ),
+                        onPressed: () => SmartMindFeatures.showBeyondVideo(
+                          context, title: video.title, description: video.description),
+                        icon: const Icon(Icons.auto_awesome, size: 15),
+                        label: const Text('ما وراء الفيديو'),
+                      ),
+                      OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: _gold,
+                          side: const BorderSide(color: _gold),
+                          visualDensity: VisualDensity.compact,
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        ),
+                        onPressed: () async {
+                          final added = await SmartMindFeatures.saveVideo(
+                            id: video.id, title: video.title, url: video.videoUrl,
+                            description: video.description,
+                            thumbnail: video.thumbnailUrl ?? '');
+                          if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text(added
+                              ? 'أُضيف الفيديو إلى مكتبة المعرفة.'
+                              : 'الفيديو محفوظ مسبقاً في مكتبتك.')));
+                        },
+                        icon: const Icon(Icons.bookmark_add_outlined, size: 15),
+                        label: const Text('حفظ'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (_error != null)
+            Center(child: Padding(
+              padding: const EdgeInsets.all(28),
+              child: Text(_error!, textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white)),
+            )),
+        ],
+      ),
+    );
+  }
+
   Widget _feedPage(int pageIndex) {
+    if (widget.embedded) return _reelsFeedPage(pageIndex);
     final video = _videos[pageIndex];
     final isCurrent = pageIndex == _index;
     return Container(
