@@ -127,7 +127,12 @@ class _RegistrationGateState extends State<RegistrationGate> {
         _message = null;
       });
     } on PostgrestException catch (error) {
-      if (mounted) setState(() => _message = 'تعذر حفظ الاشتراك: ${error.message}');
+      if (!mounted) return;
+      setState(() {
+        _message = error.code == '23505'
+            ? 'هذا الاسم مستخدم مسبقًا. إذا كنت صاحب الحساب، ارجع من نفس تثبيت التطبيق دون مسح بياناته؛ عند وجود جلستك السابقة سيُستعاد حسابك تلقائيًا. وإذا كان الاسم لشخص آخر، اختر اسمًا مختلفًا.'
+            : 'تعذر حفظ الاشتراك: ${error.message}';
+      });
     } catch (error) {
       if (mounted) setState(() => _message =
           'لم يكتمل الاشتراك المجاني. ${error.toString().replaceFirst('Exception: ', '')}');
@@ -174,7 +179,7 @@ class _RegistrationGateState extends State<RegistrationGate> {
                                     fontWeight: FontWeight.w900)),
                             const SizedBox(height: 8),
                             const Text(
-                              'أكمل اشتراكك المجاني باسم المستخدم فقط، ثم ابدأ المشاهدة والنشر.',
+                              'أكمل اشتراكك المجاني باسم المستخدم فقط، ثم ابدأ المشاهدة والنشر. عند عودتك من الجهاز نفسه ستُستعاد عضويتك تلقائيًا ما دامت جلسة التطبيق محفوظة.',
                               textAlign: TextAlign.center,
                               style: TextStyle(color: Colors.white70, height: 1.6)),
                             const SizedBox(height: 22),
