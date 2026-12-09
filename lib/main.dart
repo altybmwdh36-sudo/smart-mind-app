@@ -210,7 +210,6 @@ class _HomePageState extends State<HomePage> {
       NavigationDestination(icon: Icon(Icons.video_library_rounded), label: 'ريلز'),
       NavigationDestination(icon: Icon(Icons.add_circle_outline), label: 'نشر'),
       NavigationDestination(icon: Icon(Icons.bookmark_border), label: 'المحفوظات'),
-      NavigationDestination(icon: Icon(Icons.person_outline), label: 'حسابي'),
     ]),
   ));
 
