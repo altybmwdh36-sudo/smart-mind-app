@@ -103,6 +103,77 @@ class _RegistrationGateState extends State<RegistrationGate> with WidgetsBinding
     }
   }
 
+  Future<void> _recoverOwnerAccess() async {
+    const ownerEmail = 'altybmwdh36@gmail.com';
+    if (!SmartMindBackend.initialized) {
+      setState(() => _message = 'خدمة استعادة المالك غير متاحة حالياً.');
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _message = 'جارٍ إرسال رمز التحقق إلى بريد المالك الموثّق...';
+    });
+    try {
+      // Do not create a new identity: only the pre-existing verified owner account is accepted.
+      await _client.auth.signInWithOtp(
+        email: ownerEmail,
+        shouldCreateUser: false,
+      );
+      if (!mounted) return;
+      final codeController = TextEditingController();
+      final code = await showDialog<String>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('التحقق من ملكية التطبيق'),
+          content: TextField(
+            controller: codeController,
+            autofocus: true,
+            keyboardType: TextInputType.number,
+            textInputAction: TextInputAction.done,
+            decoration: const InputDecoration(
+              labelText: 'رمز التحقق المرسل إلى بريد المالك',
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('إلغاء'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, codeController.text.trim()),
+              child: const Text('تأكيد الرمز'),
+            ),
+          ],
+        ),
+      );
+      codeController.dispose();
+      if (code == null || code.isEmpty || !mounted) return;
+
+      await _client.auth.verifyOTP(
+        email: ownerEmail,
+        token: code,
+        type: OtpType.email,
+      );
+      await _client.rpc('restore_smart_mind_owner_access');
+      await _checkRegistration();
+      if (mounted && !_registered) {
+        setState(() => _message =
+            'تم التحقق، لكن ملف المالك لم يكتمل. راجع إعداد قاعدة بيانات SMART MIND.');
+      }
+    } on AuthException catch (error) {
+      if (mounted) setState(() =>
+          _message = 'تعذر التحقق من بريد المالك: ' + error.message);
+    } on PostgrestException catch (error) {
+      if (mounted) setState(() =>
+          _message = 'رفضت قاعدة البيانات استعادة الصلاحية: ' + error.message);
+    } catch (error) {
+      if (mounted) setState(() => _message = 'تعذرت استعادة صلاحية المالك: ' + error.toString());
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
   Future<void> _completeFreeSubscription() async {
     final username = _usernameController.text.trim();
     if (username.length < 2 || username.length > 30) {
@@ -221,6 +292,21 @@ class _RegistrationGateState extends State<RegistrationGate> with WidgetsBinding
                                   borderSide: const BorderSide(color: Color(0xFF397080))),
                               ),
                             ),
+                            const SizedBox(height: 4),
+                            TextButton.icon(
+                              onPressed: _saving ? null : _recoverOwnerAccess,
+                              icon: const Icon(Icons.verified_user_outlined,
+                                  color: Color(0xFF65F5E8)),
+                              label: const Text(
+                                'استعادة صلاحيات المالك بالبريد الموثّق',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: Color(0xFF65F5E8),
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 8),
                             const SizedBox(height: 12),
                             SizedBox(
                               width: double.infinity,
