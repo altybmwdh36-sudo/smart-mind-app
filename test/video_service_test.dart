@@ -67,4 +67,38 @@ void main() {
     expect(nasaQueries, contains('student learning study motivation success'));
     service.dispose();
   });
+  test('Google YouTube feed continues with new Arabic topics after a page ends', () async {
+    final youtubeQueries = <String>[];
+    final client = MockClient((request) async {
+      if (request.url.host == 'youtube.googleapis.com') {
+        final query = request.url.queryParameters['q'] ?? '';
+        youtubeQueries.add(query);
+        if (youtubeQueries.length == 1) {
+          return http.Response('{"items":[]}', 200,
+              headers: {'content-type': 'application/json; charset=utf-8'});
+        }
+        return http.Response(
+          '{"items":[{"id":{"videoId":"NEXT-VIDEO"},"snippet":{"title":"مقطع تعليمي باللغة العربية","description":"شرح معرفي مفيد للطلاب","thumbnails":{"high":{"url":"https://img.example/NEXT-VIDEO.jpg"}}}}]}',
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+      return http.Response(
+        '{"response":{"docs":[]},"collection":{"items":[]},"query":{"pages":{}}}',
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+    });
+
+    final service = VideoService(client: client, youtubeApiKey: 'test-key');
+    expect(await service.search('اختراعات'), isEmpty);
+    expect(service.hasMoreYouTube, isTrue);
+
+    final next = await service.loadMore();
+    expect(next.map((video) => video.id), contains('YouTube:NEXT-VIDEO'));
+    expect(youtubeQueries, ['اختراعات', 'التعليم والدروس المدرسية']);
+
+    service.dispose();
+  });
+
 }
