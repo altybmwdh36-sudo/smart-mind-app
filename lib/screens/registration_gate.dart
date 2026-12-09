@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../services/backend.dart';
 
@@ -22,9 +23,39 @@ class _RegistrationGateState extends State<RegistrationGate> {
   SupabaseClient get _client => Supabase.instance.client;
 
   @override
+  static const _savedUsernameKey = 'smart_mind_last_username';
+
   void initState() {
     super.initState();
+    _restoreRememberedUsername();
     _checkRegistration();
+  }
+
+  Future<void> _restoreRememberedUsername() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = (prefs.getString(_savedUsernameKey) ?? '').trim();
+      if (mounted && _usernameController.text.trim().isEmpty && saved.isNotEmpty) {
+        _usernameController.text = saved;
+        setState(() {});
+      }
+    } catch (_) {
+      // Remembering a display name is best-effort; authentication remains server-controlled.
+    }
+  }
+
+  Future<void> _rememberUsername(String value) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final normalized = value.trim();
+      if (normalized.isEmpty) {
+        await prefs.remove(_savedUsernameKey);
+      } else {
+        await prefs.setString(_savedUsernameKey, normalized);
+      }
+    } catch (_) {
+      // A local preference failure must not block registration.
+    }
   }
 
   @override
@@ -60,7 +91,10 @@ class _RegistrationGateState extends State<RegistrationGate> {
       }
 
       final username = (profile['username'] ?? '').toString().trim();
-      _usernameController.text = username;
+      if (username.isNotEmpty) {
+        _usernameController.text = username;
+        await _rememberUsername(username);
+      }
       final role = (profile['role'] ?? 'member').toString();
       if (username.length >= 2 &&
           (role == 'owner' || role == 'admin' || role == 'super_admin')) {
@@ -111,6 +145,7 @@ class _RegistrationGateState extends State<RegistrationGate> {
           .select('username, role')
           .maybeSingle();
       if (updated == null) throw StateError('تعذر حفظ اسم المستخدم في ملف العضوية.');
+      await _rememberUsername(username);
 
       final role = (updated['role'] ?? 'member').toString();
       if (role != 'owner' && role != 'admin' && role != 'super_admin') {
@@ -130,7 +165,7 @@ class _RegistrationGateState extends State<RegistrationGate> {
       if (!mounted) return;
       setState(() {
         _message = error.code == '23505'
-            ? 'هذا الاسم مستخدم مسبقًا. إذا كنت صاحب الحساب، ارجع من نفس تثبيت التطبيق دون مسح بياناته؛ عند وجود جلستك السابقة سيُستعاد حسابك تلقائيًا. وإذا كان الاسم لشخص آخر، اختر اسمًا مختلفًا.'
+            ? 'هذا الاسم مرتبط بعضوية سابقة، لكن التطبيق لم يتعرف على جلسة تلك العضوية. لا تنشئ اسمًا جديدًا ولا تغيّر اسمك؛ يلزم استعادة الحساب بالتحقق من وسيلة دخول موثقة.'
             : 'تعذر حفظ الاشتراك: ${error.message}';
       });
     } catch (error) {
@@ -188,6 +223,7 @@ class _RegistrationGateState extends State<RegistrationGate> {
                               enabled: !_saving,
                               maxLength: 30,
                               textInputAction: TextInputAction.done,
+                              onChanged: _rememberUsername,
                               onSubmitted: (_) => _completeFreeSubscription(),
                               style: const TextStyle(color: Colors.white),
                               decoration: InputDecoration(
