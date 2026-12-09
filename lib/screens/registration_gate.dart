@@ -120,6 +120,83 @@ class _RegistrationGateState extends State<RegistrationGate> {
     }
   }
 
+  Future<void> _recoverOwnerAccount() async {
+    final emailController = TextEditingController(text: 'altybmwdh36@gmail.com');
+    final email = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('استعادة حساب المالك'),
+        content: TextField(
+          controller: emailController,
+          keyboardType: TextInputType.emailAddress,
+          decoration: const InputDecoration(
+            labelText: 'البريد الإلكتروني للمالك',
+            hintText: 'أدخل البريد الموثّق',
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('إلغاء')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, emailController.text.trim()), child: const Text('إرسال رمز التحقق')),
+        ],
+      ),
+    );
+    emailController.dispose();
+    if (email == null || email.isEmpty || !mounted) return;
+
+    setState(() {
+      _saving = true;
+      _message = 'جارٍ إرسال رمز التحقق إلى البريد الإلكتروني...';
+    });
+    try {
+      await _client.auth.signInWithOtp(email: email, shouldCreateUser: true);
+      if (!mounted) return;
+      final codeController = TextEditingController();
+      final code = await showDialog<String>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('تأكيد ملكية الحساب'),
+          content: TextField(
+            controller: codeController,
+            keyboardType: TextInputType.number,
+            autofocus: true,
+            decoration: const InputDecoration(labelText: 'رمز التحقق المرسل إلى بريدك'),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('إلغاء')),
+            FilledButton(onPressed: () => Navigator.pop(dialogContext, codeController.text.trim()), child: const Text('تأكيد')),
+          ],
+        ),
+      );
+      codeController.dispose();
+      if (code == null || code.isEmpty || !mounted) return;
+
+      await _client.auth.verifyOTP(
+        email: email,
+        token: code,
+        type: OtpType.email,
+      );
+      await _client.rpc('claim_smart_mind_owner_account');
+      await _rememberUsername('أبو الطيب معوضه');
+      if (mounted) {
+        setState(() {
+          _message = 'تم التحقق من حساب المالك واستعادته. جارٍ فتح التطبيق...';
+        });
+        await _checkRegistration();
+      }
+    } on PostgrestException catch (error) {
+      if (mounted) setState(() => _message =
+          'تعذرت استعادة الحساب: ${error.message}. تأكد من تنفيذ تحديث استعادة المالك في قاعدة بيانات SMART MIND.');
+    } on AuthException catch (error) {
+      if (mounted) setState(() => _message =
+          'تعذر التحقق من البريد: ${error.message}. تأكد من صحة البريد وإعداد إرسال رموز التحقق في Supabase.');
+    } catch (error) {
+      if (mounted) setState(() => _message = 'تعذرت استعادة الحساب. $error');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
   Future<void> _completeFreeSubscription() async {
     final username = _usernameController.text.trim();
     if (username.length < 2 || username.length > 30) {
@@ -243,6 +320,14 @@ class _RegistrationGateState extends State<RegistrationGate> {
                               ),
                             ),
                             const SizedBox(height: 12),
+                            TextButton.icon(
+                              onPressed: _saving ? null : _recoverOwnerAccount,
+                              icon: const Icon(Icons.verified_user_outlined, color: Color(0xFF65F5E8)),
+                              label: const Text('استعادة حساب المالك بعد تغيير الجهاز أو إعادة التثبيت',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(color: Color(0xFF65F5E8), fontWeight: FontWeight.w800)),
+                            ),
+                            const SizedBox(height: 8),
                             SizedBox(
                               width: double.infinity,
                               child: FilledButton.icon(
