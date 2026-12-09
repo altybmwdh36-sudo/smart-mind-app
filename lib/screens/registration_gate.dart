@@ -12,7 +12,7 @@ class RegistrationGate extends StatefulWidget {
   State<RegistrationGate> createState() => _RegistrationGateState();
 }
 
-class _RegistrationGateState extends State<RegistrationGate> {
+class _RegistrationGateState extends State<RegistrationGate> with WidgetsBindingObserver {
   final _usernameController = TextEditingController();
   bool _loading = true;
   bool _saving = false;
@@ -24,13 +24,29 @@ class _RegistrationGateState extends State<RegistrationGate> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _checkRegistration();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _usernameController.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _touchActivity();
+  }
+
+  Future<void> _touchActivity() async {
+    if (!SmartMindBackend.initialized || _client.auth.currentUser == null) return;
+    try {
+      await _client.rpc('touch_smart_mind_activity');
+    } catch (_) {
+      // Activity analytics are optional until the matching SQL migration is applied.
+    }
   }
 
   Future<void> _checkRegistration() async {
@@ -52,6 +68,7 @@ class _RegistrationGateState extends State<RegistrationGate> {
         user = response.user;
       }
       if (user == null) throw StateError('تعذر إنشاء جلسة مستخدم آمنة.');
+      await _touchActivity();
 
       final profile = await _client.from('profiles')
           .select('username, role').eq('id', user.id).maybeSingle();
