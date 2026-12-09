@@ -6,7 +6,6 @@ import '../widgets/video_social_actions.dart';
 import 'smart_mind_features_screen.dart';
 
 const _screenNavy = Color(0xFF071525);
-const _stageNavy = Color(0xFF10283A);
 const _turquoise = Color(0xFF00D9D0);
 const _turquoiseGlow = Color(0xFF65F5E8);
 const _gold = Color(0xFFD6B76C);
@@ -199,7 +198,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     if (_isYoutube && _youtubeController != null) {
       return LayoutBuilder(
         builder: (context, constraints) {
-          // Fit the complete 16:9 video inside the available viewport without cropping.
+          // Fill the portrait viewport with a 16:9 YouTube player and clip its sides.
           final videoRatio = 16 / 9;
           final viewportWidth = constraints.maxWidth;
           final viewportHeight = constraints.maxHeight;
@@ -247,7 +246,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
         fit: StackFit.expand,
         alignment: Alignment.center,
         children: [
-          // Preserve the complete source frame and its original aspect ratio.
+          // Fill the available stage; portrait playback may crop the outer edges of landscape videos.
           FittedBox(
             fit: BoxFit.cover,
             clipBehavior: Clip.hardEdge,
