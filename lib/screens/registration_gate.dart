@@ -145,7 +145,7 @@ class _RegistrationGateState extends State<RegistrationGate> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: const Color(0xFF071525),
+        backgroundColor: const Color(0xFF071D1B),
         body: SafeArea(
           child: Center(
             child: SingleChildScrollView(
@@ -155,21 +155,21 @@ class _RegistrationGateState extends State<RegistrationGate> {
                 child: Container(
                   padding: const EdgeInsets.all(24),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF10283A),
+                    color: const Color(0xFF0D302A),
                     borderRadius: BorderRadius.circular(26),
-                    border: Border.all(color: const Color(0xFF00D9D0).withValues(alpha: .65)),
+                    border: Border.all(color: const Color(0xFF16A68A).withValues(alpha: .65)),
                     boxShadow: [BoxShadow(
-                      color: const Color(0xFF00D9D0).withValues(alpha: .12),
+                      color: const Color(0xFF16A68A).withValues(alpha: .12),
                       blurRadius: 28, spreadRadius: 2,
                     )],
                   ),
                   child: _loading
-                      ? const Center(child: CircularProgressIndicator(color: Color(0xFF65F5E8)))
+                      ? const Center(child: CircularProgressIndicator(color: Color(0xFF16A68A)))
                       : Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             const Icon(Icons.psychology_alt_rounded,
-                                color: Color(0xFF65F5E8), size: 62),
+                                color: Color(0xFF16A68A), size: 62),
                             const SizedBox(height: 14),
                             const Text('مرحباً بك في الذكاء العقلي',
                                 textAlign: TextAlign.center,
@@ -195,13 +195,13 @@ class _RegistrationGateState extends State<RegistrationGate> {
                                 hintText: 'اكتب اسم المشترك',
                                 hintStyle: const TextStyle(color: Colors.white38),
                                 prefixIcon: const Icon(Icons.person_outline,
-                                    color: Color(0xFF65F5E8)),
+                                    color: Color(0xFF16A68A)),
                                 filled: true,
-                                fillColor: const Color(0xFF071525),
+                                fillColor: const Color(0xFF071D1B),
                                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(15)),
                                 enabledBorder: OutlineInputBorder(
                                   borderRadius: BorderRadius.circular(15),
-                                  borderSide: const BorderSide(color: Color(0xFF397080))),
+                                  borderSide: const BorderSide(color: Color(0xFF477B6C))),
                               ),
                             ),
                             const SizedBox(height: 12),
@@ -210,14 +210,14 @@ class _RegistrationGateState extends State<RegistrationGate> {
                               child: FilledButton.icon(
                                 onPressed: _saving ? null : _completeFreeSubscription,
                                 style: FilledButton.styleFrom(
-                                  backgroundColor: const Color(0xFF00D9D0),
-                                  foregroundColor: const Color(0xFF071525),
+                                  backgroundColor: const Color(0xFF16A68A),
+                                  foregroundColor: const Color(0xFF071D1B),
                                   padding: const EdgeInsets.symmetric(vertical: 15),
                                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15))),
                                 icon: _saving
                                     ? const SizedBox(width: 18, height: 18,
                                         child: CircularProgressIndicator(strokeWidth: 2,
-                                            color: Color(0xFF071525)))
+                                            color: Color(0xFF071D1B)))
                                     : const Icon(Icons.workspace_premium_rounded),
                                 label: Text(_saving ? 'جارٍ الاشتراك...' : 'اشتراك مجاني',
                                     style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
@@ -226,11 +226,11 @@ class _RegistrationGateState extends State<RegistrationGate> {
                             if (_message != null) ...[
                               const SizedBox(height: 15),
                               Text(_message!, textAlign: TextAlign.center,
-                                  style: const TextStyle(color: Color(0xFFFFD28A), height: 1.5)),
+                                  style: const TextStyle(color: Color(0xFFD6B66C), height: 1.5)),
                               TextButton(
                                 onPressed: _saving ? null : _checkRegistration,
                                 child: const Text('إعادة المحاولة',
-                                    style: TextStyle(color: Color(0xFF65F5E8))),
+                                    style: TextStyle(color: Color(0xFF16A68A))),
                               ),
                             ],
                           ],

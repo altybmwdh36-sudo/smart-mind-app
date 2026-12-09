@@ -5,10 +5,10 @@ import '../services/video_service.dart';
 import '../widgets/video_social_actions.dart';
 import 'smart_mind_features_screen.dart';
 
-const _screenNavy = Color(0xFF071525);
-const _turquoise = Color(0xFF00D9D0);
-const _turquoiseGlow = Color(0xFF65F5E8);
-const _gold = Color(0xFFD6B76C);
+const _screenNavy = Color(0xFF071D1B);
+const _turquoise = Color(0xFF16A68A);
+const _turquoiseGlow = Color(0xFF16A68A);
+const _gold = Color(0xFFD6B66C);
 
 class VideoPlayerPage extends StatefulWidget {
   const VideoPlayerPage({
@@ -318,7 +318,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: const Color(0xFF10283A),
+      backgroundColor: const Color(0xFF0D302A),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
@@ -526,7 +526,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                         Row(children: [
                           CircleAvatar(
                             radius: 17,
-                            backgroundColor: const Color(0xFF24485A),
+                            backgroundColor: const Color(0xFF17483E),
                             child: const Icon(Icons.person_rounded,
                               color: Colors.white, size: 20),
                           ),
@@ -561,7 +561,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                   Container(
                     width: 42, height: 42,
                     decoration: BoxDecoration(
-                      color: const Color(0xFF24485A),
+                      color: const Color(0xFF17483E),
                       borderRadius: BorderRadius.circular(9),
                       border: Border.all(color: Colors.white24)),
                     child: const Icon(Icons.graphic_eq_rounded,
@@ -633,7 +633,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [Color(0x0010283A), Color(0xFF10283A), Color(0xFF091A2A)],
+                  colors: [Color(0x0010283A), Color(0xFF0D302A), Color(0xFF071D1B)],
                 ),
               ),
               child: Column(
@@ -661,7 +661,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.right,
-                      style: const TextStyle(color: Color(0xFFD5DCE8), fontSize: 12, height: 1.35),
+                      style: const TextStyle(color: Color(0xFFE4ECE7), fontSize: 12, height: 1.35),
                       textDirection: TextDirection.rtl,
                     ),
                   ],

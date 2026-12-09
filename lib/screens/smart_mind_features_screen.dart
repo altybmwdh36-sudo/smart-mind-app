@@ -3,11 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'search_browser_page.dart';
 
-const _navy = Color(0xFF071525);
-const _panel = Color(0xFF10283A);
-const _teal = Color(0xFF00D9D0);
-const _glow = Color(0xFF65F5E8);
-const _gold = Color(0xFFD6B76C);
+const _navy = Color(0xFF071D1B);
+const _panel = Color(0xFF0D302A);
+const _teal = Color(0xFF16A68A);
+const _glow = Color(0xFF16A68A);
+const _gold = Color(0xFFD6B66C);
 
 class SmartMindFeatures {
   static const _libraryKey = 'smart_mind_knowledge_library_v1';
