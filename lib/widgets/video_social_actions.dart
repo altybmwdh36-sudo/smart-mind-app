@@ -16,6 +16,7 @@ class VideoSocialActions extends StatefulWidget {
     required this.downloadable,
     this.channelId,
     this.channelName,
+    this.vertical = false,
   });
 
   final String videoKey;
@@ -24,6 +25,7 @@ class VideoSocialActions extends StatefulWidget {
   final bool downloadable;
   final String? channelId;
   final String? channelName;
+  final bool vertical;
 
   @override
   State<VideoSocialActions> createState() => _VideoSocialActionsState();
@@ -327,29 +329,35 @@ class _VideoSocialActionsState extends State<VideoSocialActions> {
       );
 
   @override
-  Widget build(BuildContext context) => Directionality(
-    textDirection: TextDirection.rtl,
-    child: Wrap(
-      alignment: WrapAlignment.spaceBetween,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: 2,
-      runSpacing: 4,
-      children: [
-        _action(Icons.share_outlined, 'مشاركة', _shareVideo),
-        _action(Icons.mode_comment_outlined, 'تعليق', _openComments),
-        _action(_busy ? Icons.hourglass_top : Icons.download_outlined, 'تنزيل', _downloadVideo),
-        if (_hasChannel) ...[
-          _action(_subscribed ? Icons.notifications_active : Icons.notifications_none,
-              'التنبيهات', _toggleAlerts, active: _alertsEnabled),
-          _action(_subscribed ? Icons.check_circle : Icons.add_circle_outline,
-              _subscribed ? 'مشترك' : 'اشتراك', _toggleSubscription, active: _subscribed),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 7),
-            child: Text('$_subscriberCount مشترك', style: const TextStyle(color: Colors.white70, fontSize: 10)),
-          ),
-        ],
-        _action(Icons.notifications, 'صندوق الوارد', _openNotifications),
+  Widget build(BuildContext context) {
+    final actions = <Widget>[
+      _action(Icons.share_outlined, 'مشاركة', _shareVideo),
+      _action(Icons.mode_comment_outlined, 'تعليق', _openComments),
+      _action(_busy ? Icons.hourglass_top : Icons.download_outlined, 'تنزيل', _downloadVideo),
+      if (_hasChannel) ...[
+        _action(_subscribed ? Icons.notifications_active : Icons.notifications_none,
+            'التنبيهات', _toggleAlerts, active: _alertsEnabled),
+        _action(_subscribed ? Icons.check_circle : Icons.add_circle_outline,
+            _subscribed ? 'مشترك' : 'اشتراك', _toggleSubscription, active: _subscribed),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 7),
+          child: Text('$_subscriberCount مشترك',
+            style: const TextStyle(color: Colors.white70, fontSize: 10)),
+        ),
       ],
-    ),
-  );
+      _action(Icons.notifications, 'صندوق الوارد', _openNotifications),
+    ];
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: widget.vertical
+          ? Column(mainAxisSize: MainAxisSize.min, children: actions)
+          : Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 2,
+              runSpacing: 4,
+              children: actions,
+            ),
+    );
+  }
 }

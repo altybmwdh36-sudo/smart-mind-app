@@ -7,6 +7,7 @@ import 'screens/account_screen.dart';
 import 'screens/publish_screen.dart';
 import 'screens/registration_gate.dart';
 import 'screens/search_browser_page.dart';
+import 'screens/smart_mind_features_screen.dart';
 import 'services/backend.dart';
 import 'services/app_settings.dart';
 import 'services/video_service.dart';
@@ -192,7 +193,7 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) => Directionality(textDirection: TextDirection.rtl, child: Scaffold(
-    appBar: AppBar(toolbarHeight: 58, title: const Row(children: [Icon(Icons.psychology_alt_rounded, color: gold, size: 26), SizedBox(width: 8), Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [Text('الذكاء العقلي', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17, color: gold)), Text('اكتشف • تعلّم • ابتكر', style: TextStyle(fontSize: 10, color: Colors.white70))])])),
+    appBar: _tab == 2 ? null : AppBar(toolbarHeight: 58, title: const Row(children: [Icon(Icons.psychology_alt_rounded, color: gold, size: 26), SizedBox(width: 8), Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [Text('الذكاء العقلي', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17, color: gold)), Text('اكتشف • تعلّم • ابتكر', style: TextStyle(fontSize: 10, color: Colors.white70))])]), actions: [IconButton(tooltip: 'حسابي', onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AccountScreen())), icon: const Icon(Icons.account_circle_rounded, color: gold, size: 28)), const SizedBox(width: 6)]),
     body: NotificationListener<ScrollNotification>(
       onNotification: (notification) {
         if (notification.metrics.axis == Axis.vertical &&
@@ -201,14 +202,14 @@ class _HomePageState extends State<HomePage> {
         }
         return false;
       },
-      child: IndexedStack(index: _tab, children: [_home(), _discover(), PublishScreen(isActive: _tab == 2), _simple(Icons.bookmark_border, 'المحفوظات', 'ميزة حفظ الفيديوهات ستضاف لاحقاً.'), const AccountScreen()]),
+      child: IndexedStack(index: _tab, children: [_home(), _discover(), _reels(), PublishScreen(isActive: _tab == 3), SmartMindFeaturesScreen()]),
     ),
     bottomNavigationBar: NavigationBar(selectedIndex: _tab, onDestinationSelected: (v) => setState(() => _tab = v), destinations: const [
       NavigationDestination(icon: Icon(Icons.home_rounded), label: 'الرئيسية'),
       NavigationDestination(icon: Icon(Icons.grid_view_rounded), label: 'اكتشف'),
+      NavigationDestination(icon: Icon(Icons.video_library_rounded), label: 'ريلز'),
       NavigationDestination(icon: Icon(Icons.add_circle_outline), label: 'نشر'),
       NavigationDestination(icon: Icon(Icons.bookmark_border), label: 'المحفوظات'),
-      NavigationDestination(icon: Icon(Icons.person_outline), label: 'حسابي'),
     ]),
   ));
 
@@ -216,6 +217,8 @@ class _HomePageState extends State<HomePage> {
     onRefresh: _refreshRecommendations,
     child: ListView(padding: const EdgeInsets.fromLTRB(12, 10, 12, 18), children: [
       _heroBanner(),
+      const SizedBox(height: 12),
+      _featuresEntry(),
       const SizedBox(height: 13),
       _searchBox(),
       const SizedBox(height: 15),
@@ -242,6 +245,36 @@ class _HomePageState extends State<HomePage> {
         itemBuilder: (context, index) => _categoryCard(index),
       ),
     ]),
+  );
+
+  Widget _featuresEntry() => InkWell(
+    borderRadius: BorderRadius.circular(18),
+    onTap: () => Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => const SmartMindFeaturesScreen(),
+    )),
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 14),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(18),
+        gradient: const LinearGradient(
+          colors: [Color(0xFF071525), Color(0xFF12364A)],
+        ),
+        border: Border.all(color: const Color(0xFF65F5E8), width: 1.1),
+        boxShadow: const [BoxShadow(color: Color(0x2235C9C5), blurRadius: 14)],
+      ),
+      child: const Row(children: [
+        Icon(Icons.auto_awesome, color: Color(0xFFD6B76C), size: 27),
+        SizedBox(width: 11),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('عالم المعرفة الذكي', style: TextStyle(
+            color: Color(0xFF65F5E8), fontWeight: FontWeight.w900, fontSize: 15)),
+          SizedBox(height: 3),
+          Text('خريطة العقل • تحدّي اليوم • ما وراء الفيديو • مكتبتي',
+            style: TextStyle(color: Colors.white70, fontSize: 10)),
+        ])),
+        Icon(Icons.chevron_left_rounded, color: Color(0xFF65F5E8)),
+      ]),
+    ),
   );
 
   Widget _heroBanner() => Container(
@@ -388,6 +421,42 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  Widget _reels() {
+    if (_videos.isEmpty) {
+      return Container(
+        color: const Color(0xFF071525),
+        alignment: Alignment.center,
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.video_library_rounded, color: Color(0xFF65F5E8), size: 54),
+            const SizedBox(height: 14),
+            const Text('ريلز العقل', style: TextStyle(
+              color: Color(0xFF65F5E8), fontSize: 22, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 8),
+            const Text('مقاطع معرفية قصيرة في تجربة مشاهدة عمودية.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.white70, fontSize: 13)),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              onPressed: _refreshRecommendations,
+              icon: const Icon(Icons.refresh_rounded),
+              label: const Text('تحميل المقاطع'),
+            ),
+          ],
+        ),
+      );
+    }
+    return VideoPlayerPage(
+      key: ValueKey('reels-${_videos.first.id}'),
+      videos: _videos,
+      initialIndex: 0,
+      onLoadMore: _loadMoreVideos,
+      embedded: true,
+    );
+  }
+
   Widget _discover() => ListView(padding: const EdgeInsets.all(13), children: [
     const Text('المزيد من المجالات', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: navy)),
     const SizedBox(height: 5),
@@ -485,9 +554,4 @@ class _HomePageState extends State<HomePage> {
     child: const Center(child: Icon(Icons.ondemand_video_rounded, color: teal, size: 48)),
   );
 
-  Widget _simple(IconData icon, String title, String subtitle) => Center(child: Padding(padding: const EdgeInsets.all(28), child: Column(mainAxisSize: MainAxisSize.min, children: [
-    Icon(icon, color: teal, size: 54), const SizedBox(height: 14),
-    Text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: navy)),
-    const SizedBox(height: 8), Text(subtitle, textAlign: TextAlign.center, style: const TextStyle(color: Colors.black54)),
-  ])));
 }

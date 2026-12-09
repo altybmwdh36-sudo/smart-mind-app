@@ -21,6 +21,7 @@ dependencies:
   share_plus: ^10.1.4
   file_saver: ^0.2.14
   webview_flutter: ^4.10.0
+  shared_preferences: ^2.3.5
 
 dev_dependencies:
   flutter_test:

@@ -4,6 +4,7 @@ import 'package:video_player/video_player.dart';
 import 'package:youtube_player_iframe/youtube_player_iframe.dart';
 import '../services/video_service.dart';
 import '../widgets/video_social_actions.dart';
+import 'smart_mind_features_screen.dart';
 
 const _screenNavy = Color(0xFF071525);
 const _stageNavy = Color(0xFF10283A);
@@ -17,10 +18,12 @@ class VideoPlayerPage extends StatefulWidget {
     required this.videos,
     required this.initialIndex,
     this.onLoadMore,
+    this.embedded = false,
   });
   final List<SmartVideo> videos;
   final int initialIndex;
   final Future<List<SmartVideo>> Function()? onLoadMore;
+  final bool embedded;
   @override
   State<VideoPlayerPage> createState() => _VideoPlayerPageState();
 }
@@ -59,9 +62,9 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
         final controller = YoutubePlayerController.fromVideoId(
           videoId: id,
           autoPlay: true,
-          params: const YoutubePlayerParams(
-            showControls: true,
-            showFullscreenButton: true,
+          params: YoutubePlayerParams(
+            showControls: !widget.embedded,
+            showFullscreenButton: !widget.embedded,
             interfaceLanguage: 'ar',
             strictRelatedVideos: true,
             origin: 'https://www.youtube-nocookie.com',
@@ -231,13 +234,15 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
       return LayoutBuilder(
         builder: (context, constraints) {
           // Fit the complete 16:9 video inside the available viewport without cropping.
-          const videoRatio = 16 / 9;
+          final videoRatio = widget.embedded ? 9 / 16 : 16 / 9;
           final viewportWidth = constraints.maxWidth;
           final viewportHeight = constraints.maxHeight;
-          final playerWidth = viewportWidth / viewportHeight > videoRatio
-              ? viewportHeight * videoRatio
-              : viewportWidth;
-          final playerHeight = playerWidth / videoRatio;
+          final playerWidth = widget.embedded
+              ? viewportWidth
+              : (viewportWidth / viewportHeight > videoRatio
+                  ? viewportHeight * videoRatio
+                  : viewportWidth);
+          final playerHeight = widget.embedded ? viewportHeight : playerWidth / videoRatio;
           return ClipRect(
             child: Stack(
               fit: StackFit.expand,
@@ -254,8 +259,10 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                           controller: _youtubeController!,
                           aspectRatio: videoRatio,
                         ),
-                        _seekControl(forward: false),
-                        _seekControl(forward: true),
+                        if (!widget.embedded) ...[
+                          _seekControl(forward: false),
+                          _seekControl(forward: true),
+                        ],
                       ],
                     ),
                   ),
@@ -278,7 +285,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
           _cinematicBackdrop(),
           // Preserve the complete source frame and its original aspect ratio.
           FittedBox(
-            fit: BoxFit.contain,
+            fit: widget.embedded ? BoxFit.cover : BoxFit.contain,
             clipBehavior: Clip.hardEdge,
             child: SizedBox(
               width: controller.value.size.width,
@@ -286,8 +293,10 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
               child: VideoPlayer(controller),
             ),
           ),
-          _seekControl(forward: false),
-          _seekControl(forward: true),
+          if (!widget.embedded) ...[
+            _seekControl(forward: false),
+            _seekControl(forward: true),
+          ],
           ValueListenableBuilder<VideoPlayerValue>(
             valueListenable: controller,
             builder: (context, value, child) => AnimatedOpacity(
@@ -307,6 +316,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
               ),
             ),
           ),
+          if (!widget.embedded)
           Positioned(
             left: 10,
             right: 10,
@@ -321,6 +331,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
               ),
             ),
           ),
+          if (!widget.embedded)
           Positioned(
             right: 8,
             bottom: 18,
@@ -377,7 +388,251 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     );
   }
 
+  Future<void> _showReelsDetails(SmartVideo video) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFF10283A),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Center(child: Container(width: 38, height: 4,
+                  decoration: BoxDecoration(color: Colors.white30,
+                    borderRadius: BorderRadius.circular(8)))),
+                const SizedBox(height: 18),
+                Text(video.title, textAlign: TextAlign.right,
+                  style: const TextStyle(color: Colors.white,
+                    fontSize: 18, fontWeight: FontWeight.w900)),
+                const SizedBox(height: 12),
+                Text(video.description.isEmpty ? 'لا يوجد وصف إضافي.' : video.description,
+                  textAlign: TextAlign.right,
+                  style: const TextStyle(color: Colors.white70, height: 1.6)),
+                const SizedBox(height: 16),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  textColor: Colors.white,
+                  iconColor: _turquoiseGlow,
+                  leading: const Icon(Icons.auto_awesome),
+                  title: const Text('ما وراء الفيديو'),
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    SmartMindFeatures.showBeyondVideo(context,
+                      title: video.title, description: video.description);
+                  },
+                ),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  textColor: Colors.white,
+                  iconColor: _gold,
+                  leading: const Icon(Icons.bookmark_add_outlined),
+                  title: const Text('إلى مكتبتي'),
+                  onTap: () async {
+                    Navigator.pop(sheetContext);
+                    final added = await SmartMindFeatures.saveVideo(
+                      id: video.id, title: video.title, url: video.videoUrl,
+                      description: video.description,
+                      thumbnail: video.thumbnailUrl ?? '');
+                    if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(added
+                        ? 'أُضيف الفيديو إلى مكتبتك.'
+                        : 'الفيديو محفوظ مسبقاً.')));
+                  },
+                ),
+                if (video.sourceName == 'SMART MIND')
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    textColor: Colors.white,
+                    iconColor: _turquoiseGlow,
+                    leading: const Icon(Icons.download_outlined),
+                    title: const Text('تنزيل'),
+                    onTap: () {
+                      Navigator.pop(sheetContext);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('استخدم خيار التنزيل من أدوات الفيديو.')));
+                    },
+                  ),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  textColor: Colors.white,
+                  iconColor: Colors.white70,
+                  leading: const Icon(Icons.flag_outlined),
+                  title: const Text('إبلاغ'),
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('سيُتاح الإبلاغ عند تفعيل نظام البلاغات.')));
+                  },
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _reelsFeedPage(int pageIndex) {
+    final video = _videos[pageIndex];
+    final isCurrent = pageIndex == _index;
+    return Container(
+      color: _screenNavy,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (isCurrent)
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () async {
+                if (_isYoutube && _youtubeController != null) {
+                  final state = await _youtubeController!.playerState;
+                  if (state == PlayerState.playing) {
+                    await _youtubeController!.pauseVideo();
+                  } else {
+                    await _youtubeController!.playVideo();
+                  }
+                } else {
+                  final c = _fileController;
+                  if (c != null && c.value.isInitialized) {
+                    c.value.isPlaying ? await c.pause() : await c.play();
+                  }
+                }
+                if (mounted) setState(() {});
+              },
+              child: _player(),
+            )
+          else
+            const Center(child: CircularProgressIndicator(color: _turquoise)),
+          const Positioned.fill(
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Color(0xAA071525), Colors.transparent,
+                      Colors.transparent, Color(0xF2071525)],
+                    stops: [0, .20, .55, 1],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text('ريلز', style: TextStyle(color: Colors.white,
+                    fontSize: 19, fontWeight: FontWeight.w900)),
+                  IconButton(
+                    tooltip: 'إنشاء مقطع',
+                    onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('لإنشاء مقطع، افتح تبويب نشر.'))),
+                    icon: const Icon(Icons.camera_alt_outlined,
+                      color: Colors.white, size: 25),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          Positioned(
+            left: 5,
+            bottom: 108,
+            child: VideoSocialActions(
+              videoKey: video.id,
+              videoTitle: video.title,
+              videoUrl: video.videoUrl,
+              downloadable: video.sourceName == 'SMART MIND',
+              channelId: video.channelId,
+              channelName: video.channelName,
+              vertical: true,
+            ),
+          ),
+          Positioned(
+            right: 14,
+            left: 82,
+            bottom: 12,
+            child: SafeArea(
+              top: false,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Row(children: [
+                          CircleAvatar(
+                            radius: 17,
+                            backgroundColor: const Color(0xFF24485A),
+                            child: const Icon(Icons.person_rounded,
+                              color: Colors.white, size: 20),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(child: Text(
+                            (video.channelName?.trim().isNotEmpty ?? false)
+                              ? video.channelName! : video.sourceName,
+                            maxLines: 1, overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: Colors.white,
+                              fontWeight: FontWeight.w900, fontSize: 13))),
+                          const SizedBox(width: 8),
+                          if (video.channelId != null && video.channelId!.isNotEmpty)
+                            const Icon(Icons.verified_rounded,
+                              color: _turquoiseGlow, size: 15),
+                        ]),
+                        const SizedBox(height: 8),
+                        InkWell(
+                          onTap: () => _showReelsDetails(video),
+                          child: Text(
+                            video.description.isEmpty ? video.title : video.description,
+                            maxLines: 2, overflow: TextOverflow.ellipsis,
+                            textDirection: TextDirection.rtl,
+                            textAlign: TextAlign.right,
+                            style: const TextStyle(color: Colors.white,
+                              fontSize: 12, height: 1.35,
+                              fontWeight: FontWeight.w600)),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    width: 42, height: 42,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF24485A),
+                      borderRadius: BorderRadius.circular(9),
+                      border: Border.all(color: Colors.white24)),
+                    child: const Icon(Icons.graphic_eq_rounded,
+                      color: _turquoiseGlow, size: 22),
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton(
+                    tooltip: 'المزيد من الخيارات',
+                    onPressed: () => _showReelsDetails(video),
+                    icon: const Icon(Icons.more_vert_rounded,
+                      color: Colors.white, size: 25),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _feedPage(int pageIndex) {
+    if (widget.embedded) return _reelsFeedPage(pageIndex);
     final video = _videos[pageIndex];
     final isCurrent = pageIndex == _index;
     return Container(
@@ -385,6 +640,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
       child: SafeArea(
         child: Column(
           children: [
+            if (!widget.embedded)
             Padding(
               padding: const EdgeInsets.fromLTRB(8, 2, 8, 8),
               child: Row(
@@ -460,6 +716,44 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                       textDirection: TextDirection.rtl,
                     ),
                   ],
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    children: [
+                      OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: _turquoiseGlow,
+                          side: const BorderSide(color: _turquoise),
+                        ),
+                        onPressed: () => SmartMindFeatures.showBeyondVideo(
+                          context, title: video.title, description: video.description,
+                        ),
+                        icon: const Icon(Icons.auto_awesome, size: 17),
+                        label: const Text('ما وراء الفيديو'),
+                      ),
+                      OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: _gold,
+                          side: const BorderSide(color: _gold),
+                        ),
+                        onPressed: () async {
+                          final added = await SmartMindFeatures.saveVideo(
+                            id: video.id, title: video.title, url: video.videoUrl,
+                            description: video.description,
+                            thumbnail: video.thumbnailUrl ?? '',
+                          );
+                          if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text(added
+                              ? 'أُضيف الفيديو إلى مكتبة المعرفة.'
+                              : 'الفيديو محفوظ مسبقاً في مكتبتك.')),
+                          );
+                        },
+                        icon: const Icon(Icons.bookmark_add_outlined, size: 17),
+                        label: const Text('إلى مكتبتي'),
+                      ),
+                    ],
+                  ),
                   const SizedBox(height: 8),
                   VideoSocialActions(
                     videoKey: video.id,
