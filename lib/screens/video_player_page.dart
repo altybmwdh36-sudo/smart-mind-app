@@ -1,4 +1,3 @@
-import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 import 'package:youtube_player_iframe/youtube_player_iframe.dart';
@@ -187,39 +186,6 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     super.dispose();
   }
 
-  // A soft, blurred extension of the video's own thumbnail fills the unused
-  // stage area while the original video remains fully visible and uncropped.
-  Widget _cinematicBackdrop() {
-    final thumbnail = _video.thumbnailUrl;
-    if (thumbnail == null || thumbnail.isEmpty) {
-      return const DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFF10283A), Color(0xFF071525), Color(0xFF18394A)],
-          ),
-        ),
-      );
-    }
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        ImageFiltered(
-          imageFilter: ui.ImageFilter.blur(sigmaX: 22, sigmaY: 22),
-          child: Image.network(
-            thumbnail,
-            fit: BoxFit.cover,
-            errorBuilder: (_, __, ___) => const ColoredBox(color: _stageNavy),
-          ),
-        ),
-        const DecoratedBox(
-          decoration: BoxDecoration(color: Color(0x99071525)),
-        ),
-      ],
-    );
-  }
-
   Widget _player() {
     if (_error != null) {
       return Center(child: Padding(
@@ -234,20 +200,19 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
       return LayoutBuilder(
         builder: (context, constraints) {
           // Fit the complete 16:9 video inside the available viewport without cropping.
-          final videoRatio = widget.embedded ? 9 / 16 : 16 / 9;
+          final videoRatio = 16 / 9;
           final viewportWidth = constraints.maxWidth;
           final viewportHeight = constraints.maxHeight;
-          final playerWidth = widget.embedded
+          // Scale the 16:9 player to cover the available portrait stage.
+          // The stage clips the sides instead of leaving dark bands above/below.
+          final playerWidth = viewportWidth / viewportHeight > videoRatio
               ? viewportWidth
-              : (viewportWidth / viewportHeight > videoRatio
-                  ? viewportHeight * videoRatio
-                  : viewportWidth);
-          final playerHeight = widget.embedded ? viewportHeight : playerWidth / videoRatio;
+              : viewportHeight * videoRatio;
+          final playerHeight = playerWidth / videoRatio;
           return ClipRect(
             child: Stack(
               fit: StackFit.expand,
               children: [
-                _cinematicBackdrop(),
                 Center(
                   child: SizedBox(
                     width: playerWidth,
@@ -282,10 +247,9 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
         fit: StackFit.expand,
         alignment: Alignment.center,
         children: [
-          _cinematicBackdrop(),
           // Preserve the complete source frame and its original aspect ratio.
           FittedBox(
-            fit: widget.embedded ? BoxFit.cover : BoxFit.contain,
+            fit: BoxFit.cover,
             clipBehavior: Clip.hardEdge,
             child: SizedBox(
               width: controller.value.size.width,
@@ -346,44 +310,6 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _framedPlayer() {
-    return LayoutBuilder(
-      builder: (context, constraints) => SizedBox(
-        width: constraints.maxWidth,
-        height: constraints.maxHeight,
-        child: Container(
-          padding: const EdgeInsets.all(2.2),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(23),
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [_turquoiseGlow, _turquoise, _gold],
-              stops: [0, .58, 1],
-            ),
-            boxShadow: const [
-              BoxShadow(color: Color(0x5535E7DE), blurRadius: 24, spreadRadius: 1),
-              BoxShadow(color: Color(0x334D9CB8), blurRadius: 42, offset: Offset(0, 12)),
-            ],
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(21),
-            child: DecoratedBox(
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [Color(0xFF071522), _stageNavy, Color(0xFF081522)],
-                ),
-              ),
-              child: _player(),
-            ),
-          ),
-        ),
       ),
     );
   }
@@ -670,12 +596,9 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
               ),
             ),
             Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
-                child: isCurrent
-                    ? _framedPlayer()
-                    : const Center(child: CircularProgressIndicator(color: _turquoise)),
-              ),
+              child: isCurrent
+                  ? ClipRect(child: _player())
+                  : const Center(child: CircularProgressIndicator(color: _turquoise)),
             ),
             Container(
               width: double.infinity,
