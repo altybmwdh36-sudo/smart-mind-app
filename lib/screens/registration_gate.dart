@@ -350,7 +350,7 @@ class _RegistrationGateState extends State<RegistrationGate> {
                                     fontWeight: FontWeight.w900)),
                             const SizedBox(height: 8),
                             const Text(
-                              'أكمل اشتراكك المجاني باسم المستخدم فقط، ثم ابدأ المشاهدة والنشر. عند عودتك من الجهاز نفسه ستُستعاد عضويتك تلقائيًا ما دامت جلسة التطبيق محفوظة.',
+                              'اكتب اسم المستخدم، ثم تابع بالبريد الإلكتروني أو حساب Google لحفظ عضويتك واستعادتها بعد تحديث التطبيق أو إعادة تثبيته.',
                               textAlign: TextAlign.center,
                               style: TextStyle(color: Colors.white70, height: 1.6)),
                             const SizedBox(height: 22),
