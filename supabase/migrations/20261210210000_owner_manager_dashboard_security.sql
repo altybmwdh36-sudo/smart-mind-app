@@ -53,15 +53,19 @@ create or replace function public.guard_smart_mind_privileged_profile_role()
 returns trigger language plpgsql security definer
 set search_path = '' as $$
 begin
+  if tg_op = 'INSERT' then
+    if new.role in ('admin','owner','super_admin')
+       and not public.is_smart_mind_owner() then
+      raise exception 'Only the registered SMART MIND owner can create privileged profile roles'
+        using errcode = '42501';
+    end if;
+    return new;
+  end if;
+
   if new.role is distinct from old.role
      and new.role in ('admin','owner','super_admin')
      and not public.is_smart_mind_owner() then
     raise exception 'Only the registered SMART MIND owner can grant privileged profile roles'
-      using errcode = '42501';
-  end if;
-  if tg_op = 'INSERT' and new.role in ('admin','owner','super_admin')
-     and not public.is_smart_mind_owner() then
-    raise exception 'Only the registered SMART MIND owner can create privileged profile roles'
       using errcode = '42501';
   end if;
   return new;
