@@ -3,7 +3,8 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers":
+    "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
@@ -14,12 +15,16 @@ const json = (body: Record<string, unknown>, status = 200) =>
   });
 
 Deno.serve(async (req: Request) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method === "OPTIONS") {
+    return new Response("ok", { headers: corsHeaders });
+  }
   if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405);
 
   const authorization = req.headers.get("authorization") ?? "";
-  const token = authorization.replace(/^Bearer\s+/i, "");
-  if (!token || token === authorization) return json({ error: "authentication_required" }, 401);
+  const token = authorization.replace(/^Bearer\\s+/i, "");
+  if (!token || token === authorization) {
+    return json({ error: "authentication_required" }, 401);
+  }
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const secretKeysRaw = Deno.env.get("SUPABASE_SECRET_KEYS");
@@ -47,13 +52,17 @@ Deno.serve(async (req: Request) => {
     ? payload as Record<string, unknown>
     : {};
   const title = typeof data.title === "string" ? data.title.trim() : "";
-  const description = typeof data.description === "string" ? data.description.trim() : "";
+  const description = typeof data.description === "string"
+    ? data.description.trim()
+    : "";
   if (title.length < 3 || title.length > 140 || description.length > 2000) {
     return json({ error: "invalid_metadata" }, 400);
   }
   const metadata = { title, description };
 
-  const objectPath = typeof data.storage_path === "string" ? data.storage_path : "";
+  const objectPath = typeof data.storage_path === "string"
+    ? data.storage_path
+    : "";
   const pathParts = objectPath.split("/");
   if (
     pathParts.length !== 2 ||
@@ -77,13 +86,18 @@ Deno.serve(async (req: Request) => {
       return json({ error: "storage_path_not_owned" }, 403);
     }
 
-    const [{ data: profile, error: profileError }, { data: ban, error: banError }] =
-      await Promise.all([
-        admin.from("profiles").select("username, role").eq("id", user.id).maybeSingle(),
-        admin.from("smart_mind_bans").select("id").eq("user_id", user.id)
-          .is("revoked_at", null).limit(1).maybeSingle(),
-      ]);
-    if (profileError || banError) return json({ error: "account_check_failed" }, 503);
+    const [
+      { data: profile, error: profileError },
+      { data: ban, error: banError },
+    ] = await Promise.all([
+      admin.from("profiles").select("username, role").eq("id", user.id)
+        .maybeSingle(),
+      admin.from("smart_mind_bans").select("id").eq("user_id", user.id)
+        .is("revoked_at", null).limit(1).maybeSingle(),
+    ]);
+    if (profileError || banError) {
+      return json({ error: "account_check_failed" }, 503);
+    }
     if (!profile || (profile.username ?? "").trim().length < 2) {
       return json({ error: "profile_incomplete" }, 403);
     }
@@ -100,10 +114,15 @@ Deno.serve(async (req: Request) => {
     }
     if (!privileged) {
       const { data: subscription, error: subscriptionError } = await admin
-        .from("subscriptions").select("status, plan").eq("user_id", user.id).maybeSingle();
-      if (subscriptionError) return json({ error: "subscription_check_failed" }, 503);
-      if (role !== "member" || !subscription ||
-          subscription.status !== "active" || subscription.plan !== "free") {
+        .from("subscriptions").select("status, plan").eq("user_id", user.id)
+        .maybeSingle();
+      if (subscriptionError) {
+        return json({ error: "subscription_check_failed" }, 503);
+      }
+      if (
+        role !== "member" || !subscription ||
+        subscription.status !== "active" || subscription.plan !== "free"
+      ) {
         return json({ error: "active_free_membership_required" }, 403);
       }
     }
@@ -113,34 +132,52 @@ Deno.serve(async (req: Request) => {
       limit: 100,
       search: pathParts[1],
     });
-    if (listError) return json({ error: "uploaded_video_check_failed" }, 503);
+    if (listError) {
+      return json({ error: "uploaded_video_check_failed" }, 503);
+    }
     if (!objects?.some((item) => item.name === pathParts[1])) {
       return json({ error: "uploaded_video_not_found" }, 404);
     }
 
     const { data: existing, error: existingError } = await admin
-      .from("video_submissions").select("id").eq("storage_path", objectPath).maybeSingle();
-    if (existingError) return json({ error: "submission_check_failed" }, 503);
-    if (existing) return json({ decision: "published", video_id: existing.id, duplicate: true });
+      .from("video_submissions").select("id").eq("storage_path", objectPath)
+      .maybeSingle();
+    if (existingError) {
+      return json({ error: "submission_check_failed" }, 503);
+    }
+    if (existing) {
+      return json({
+        decision: "published",
+        video_id: existing.id,
+        duplicate: true,
+      });
+    }
 
     let moderationResponse: Response;
     try {
-      moderationResponse = await fetch("https://api.openai.com/v1/moderations", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${openAiKey}`,
-          "Content-Type": "application/json",
+      moderationResponse = await fetch(
+        "https://api.openai.com/v1/moderations",
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${openAiKey}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            model: "omni-moderation-latest",
+            input: [metadata.title, metadata.description].filter(Boolean).join(
+              "\n\n",
+            ),
+          }),
+          signal: AbortSignal.timeout(12000),
         },
-        body: JSON.stringify({
-          model: "omni-moderation-latest",
-          input: [metadata.title, metadata.description].filter(Boolean).join("\n\n"),
-        }),
-        signal: AbortSignal.timeout(12000),
-      });
+      );
     } catch {
       return json({ error: "moderation_unavailable_retry" }, 503);
     }
-    if (!moderationResponse.ok) return json({ error: "moderation_unavailable_retry" }, 503);
+    if (!moderationResponse.ok) {
+      return json({ error: "moderation_unavailable_retry" }, 503);
+    }
 
     let moderationPayload: unknown;
     try {
@@ -149,7 +186,11 @@ Deno.serve(async (req: Request) => {
       return json({ error: "moderation_response_invalid" }, 503);
     }
     const results = moderationPayload && typeof moderationPayload === "object"
-      ? (moderationPayload as { results?: Array<{ flagged?: unknown; categories?: Record<string, boolean> }> }).results
+      ? (moderationPayload as {
+        results?: Array<
+          { flagged?: unknown; categories?: Record<string, boolean> }
+        >;
+      }).results
       : undefined;
     const moderation = results?.[0];
     if (!moderation || typeof moderation.flagged !== "boolean") {
@@ -171,8 +212,11 @@ Deno.serve(async (req: Request) => {
 
     let channelId: string | null = null;
     if (typeof data.channel_id === "string" && data.channel_id.length > 0) {
-      const { data: channel, error: channelError } = await admin.from("channels")
-        .select("id").eq("id", data.channel_id).eq("owner_id", user.id).maybeSingle();
+      const { data: channel, error: channelError } = await admin.from(
+        "channels",
+      )
+        .select("id").eq("id", data.channel_id).eq("owner_id", user.id)
+        .maybeSingle();
       if (channelError) return json({ error: "channel_check_failed" }, 503);
       if (!channel) return json({ error: "channel_not_owned" }, 403);
       channelId = channel.id;
