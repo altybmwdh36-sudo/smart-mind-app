@@ -25,7 +25,9 @@ class _SmartMindReportsScreenState extends State<SmartMindReportsScreen> {
     return rows.whereType<Map>().map((row) => Map<String, dynamic>.from(row)).toList();
   }
 
-  void _refresh() => setState(() => _future = _load());
+  void _refresh() {
+    if (mounted) setState(() => _future = _load());
+  }
 
   void _notice(String message) {
     if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
