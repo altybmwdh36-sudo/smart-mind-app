@@ -173,38 +173,6 @@ class _PublishScreenState extends State<PublishScreen> {
       _message = 'جارٍ التحقق من الاشتراك...';
     });
     try {
-      // The UI check gives immediate feedback; the database trigger remains the authoritative guard.
-      try {
-        if (await client.rpc('is_smart_mind_user_banned') == true) {
-          setState(() => _message = 'تم إيقاف هذا الحساب، ولا يمكنه نشر الفيديوهات.');
-          return;
-        }
-      } catch (_) {}
-      final profile = await client
-          .from('profiles')
-          .select('username, role')
-          .eq('id', user.id)
-          .maybeSingle();
-      if (profile == null ||
-          (profile['username'] ?? '').toString().trim().length < 2) {
-        setState(() => _message = 'أكمل الاشتراك المجاني باسم المستخدم أولاً.');
-        return;
-      }
-      final role = (profile['role'] ?? 'member').toString();
-      final isPrivilegedPublisher = role == 'owner' || role == 'admin';
-      if (!isPrivilegedPublisher) {
-        final subscription = await client
-            .from('subscriptions')
-            .select('status, plan')
-            .eq('user_id', user.id)
-            .maybeSingle();
-        if (role != 'member' || subscription == null ||
-            subscription['status'] != 'active' || subscription['plan'] != 'free') {
-          setState(() => _message = 'اشتراكك المجاني غير نشط حالياً. راجع حسابك.');
-          return;
-        }
-      }
-
       setState(() => _message = 'جارٍ رفع الفيديو إلى التخزين السحابي...');
       final objectPath =
           '${user.id}/${DateTime.now().toUtc().microsecondsSinceEpoch}.$extension';
@@ -216,18 +184,6 @@ class _PublishScreenState extends State<PublishScreen> {
           upsert: false,
         ),
       );
-      String? channelId;
-      try {
-        final channel = await client
-            .from('channels')
-            .select('id')
-            .eq('owner_id', user.id)
-            .maybeSingle();
-        channelId = channel?['id']?.toString();
-      } catch (_) {
-        channelId = null;
-      }
-
       setState(() => _message = 'اكتمل الرفع، جارٍ فحص العنوان والوصف...');
       final publishResponse = await client.functions.invoke(
         'publish-video-after-text-check',
@@ -235,7 +191,6 @@ class _PublishScreenState extends State<PublishScreen> {
           'title': title,
           'description': description,
           'storage_path': objectPath,
-          if (channelId != null) 'channel_id': channelId,
         },
       );
       final publishResult = publishResponse.data;
