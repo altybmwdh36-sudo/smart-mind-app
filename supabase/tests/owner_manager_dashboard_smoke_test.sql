@@ -48,6 +48,31 @@ begin
   end if;
   perform public.set_smart_mind_manager(v_member,false);
 
+  -- A normal member cannot ban accounts.
+  perform set_config('request.jwt.claim.sub',v_member::text,true);
+  begin
+    perform public.set_smart_mind_user_ban(v_owner,'unauthorized test',true);
+    raise exception 'FAIL: ordinary member was able to ban an account';
+  exception when insufficient_privilege then
+    null;
+  end;
+
+  -- Owner can ban a member; the member gate must detect the active ban.
+  perform set_config('request.jwt.claim.sub',v_owner::text,true);
+  perform public.set_smart_mind_user_ban(v_member,'staging smoke test',true);
+  perform set_config('request.jwt.claim.sub',v_member::text,true);
+  if not public.is_smart_mind_user_banned() then
+    raise exception 'FAIL: active member ban was not detected';
+  end if;
+
+  -- Owner can revoke the ban and restore access.
+  perform set_config('request.jwt.claim.sub',v_owner::text,true);
+  perform public.set_smart_mind_user_ban(v_member,'',false);
+  perform set_config('request.jwt.claim.sub',v_member::text,true);
+  if public.is_smart_mind_user_banned() then
+    raise exception 'FAIL: revoked member ban still blocks access';
+  end if;
+
   raise notice 'PASS: owner verified; member escalation blocked; owner can grant and revoke manager access.';
 end;
 $$;
