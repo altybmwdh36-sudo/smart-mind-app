@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' as supabase;
+import 'smart_mind_reports_screen.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
   const AdminDashboardScreen({super.key});
@@ -173,40 +174,112 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
   Widget _section(String title, Widget child, {IconData icon = Icons.dashboard_outlined}) {
     return Card(
-      margin: const EdgeInsets.only(bottom: 12),
+      margin: const EdgeInsets.only(bottom: 14),
+      elevation: 2,
+      color: Theme.of(context).brightness == Brightness.dark
+          ? const Color(0xFF0D302A)
+          : Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(color: const Color(0xFF0B806D).withValues(alpha: .16)),
+      ),
       child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(children: [
-              Icon(icon, color: Theme.of(context).colorScheme.primary),
-              const SizedBox(width: 8),
-              Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-            ]),
-            const SizedBox(height: 12),
-            child,
-          ],
-        ),
+        padding: const EdgeInsets.all(16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: const Color(0xFF0B806D).withValues(alpha: .12),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(icon, color: const Color(0xFF0B806D)),
+            ),
+            const SizedBox(width: 10),
+            Expanded(child: Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900))),
+          ]),
+          const SizedBox(height: 14),
+          child,
+        ]),
       ),
     );
   }
 
   Widget _metric(String label, dynamic value, IconData icon) {
     return SizedBox(
-      width: 145,
-      child: Card(
-        color: Theme.of(context).colorScheme.surfaceContainerHighest,
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Icon(icon, color: Theme.of(context).colorScheme.primary),
-            const SizedBox(height: 8),
-            Text((value ?? 0).toString(), style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w900)),
-            Text(label, style: const TextStyle(fontSize: 12)),
-          ]),
+      width: 150,
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            begin: Alignment.topRight,
+            end: Alignment.bottomLeft,
+            colors: [Color(0xFF104B43), Color(0xFF071D1B)],
+          ),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: const Color(0xFFD6B66C).withValues(alpha: .38)),
+          boxShadow: const [BoxShadow(color: Color(0x14071D1B), blurRadius: 12, offset: Offset(0, 5))],
         ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(icon, color: const Color(0xFFD6B66C), size: 22),
+          const SizedBox(height: 10),
+          Text((value ?? 0).toString(), style: const TextStyle(
+            color: Colors.white, fontSize: 25, fontWeight: FontWeight.w900,
+          )),
+          Text(label, style: const TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w700)),
+        ]),
       ),
+    );
+  }
+
+  Widget _hero() {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+          colors: [Color(0xFF155D51), Color(0xFF071D1B), Color(0xFF0B2925)],
+        ),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: const Color(0xFFD6B66C).withValues(alpha: .55)),
+        boxShadow: const [BoxShadow(color: Color(0x1F071D1B), blurRadius: 18, offset: Offset(0, 8))],
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const Icon(Icons.psychology_alt_rounded, color: Color(0xFFD6B66C), size: 30),
+          const SizedBox(width: 9),
+          const Expanded(child: Text('SMART MIND', style: TextStyle(
+            color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900, letterSpacing: 1.2,
+          ))),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: const Color(0xFFD6B66C).withValues(alpha: .16),
+              borderRadius: BorderRadius.circular(30),
+            ),
+            child: Text(_owner ? 'المالك' : 'الإدارة', style: const TextStyle(
+              color: Color(0xFFD6B66C), fontWeight: FontWeight.w800, fontSize: 11,
+            )),
+          ),
+        ]),
+        const SizedBox(height: 14),
+        const Text('مركز القيادة الذكي', style: TextStyle(
+          color: Colors.white, fontSize: 23, fontWeight: FontWeight.w900,
+        )),
+        const SizedBox(height: 6),
+        const Text('راقب النشاط، أدر العضويات، وراجع البلاغات من مكان واحد.',
+          style: TextStyle(color: Colors.white70, height: 1.5)),
+        const SizedBox(height: 14),
+        Row(children: [
+          const Icon(Icons.shield_rounded, color: Color(0xFFD6B66C), size: 16),
+          const SizedBox(width: 6),
+          Text('وصول محمي • تحديث مباشر عند السحب للأسفل',
+            style: TextStyle(color: Colors.white.withValues(alpha: .82), fontSize: 11)),
+        ]),
+      ]),
     );
   }
 
@@ -216,7 +289,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       textDirection: TextDirection.rtl,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('لوحة تحكم المالك والمدير'),
+          backgroundColor: const Color(0xFF071D1B),
+          foregroundColor: Colors.white,
+          title: const Text('مركز قيادة SMART MIND'),
           actions: [IconButton(
             tooltip: 'تحديث',
             onPressed: _checking ? null : _load,
@@ -247,6 +322,20 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     child: ListView(
                       padding: const EdgeInsets.all(14),
                       children: [
+                        _hero(),
+                        _section('مركز البلاغات المستقل', ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: const CircleAvatar(
+                            backgroundColor: Color(0xFFE5F2ED),
+                            child: Icon(Icons.flag_rounded, color: Color(0xFF0B806D)),
+                          ),
+                          title: const Text('فتح مركز البلاغات', style: TextStyle(fontWeight: FontWeight.w900)),
+                          subtitle: const Text('مراجعة البلاغات وتحديد صاحب الفيديو وإدارة الحظر وفك الحظر.'),
+                          trailing: const Icon(Icons.arrow_back_ios_new_rounded, size: 17),
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute(builder: (_) => const SmartMindReportsScreen()),
+                          ),
+                        ), icon: Icons.fact_check_rounded),
                         _section('ملخص التطبيق', FutureBuilder<dynamic>(
                           future: _summary,
                           builder: (context, snapshot) {
