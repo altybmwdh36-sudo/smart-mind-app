@@ -1,29 +1,53 @@
-export type ModerationResponse = {
-  results?: Array<{
-    flagged?: boolean;
-    categories?: Record<string, boolean>;
-  }>;
-};
+const BLOCKED_TERMS = [
+  // Conservative starter list. Add/remove exact words and phrases after owner review.
+  "يا غبي",
+  "غبي",
+  "احمق",
+  "أحمق",
+  "كلب",
+  "حيوان",
+  "لعنة",
+  "تباً",
+  "fuck",
+  "shit",
+  "bitch",
+  "asshole",
+];
 
-export type ModerationDecision =
-  | {
-    decision: "text_clear";
-    categories: Record<string, boolean>;
-    publish_authorized: false;
-  }
-  | {
-    decision: "rejected";
-    reason: "content_policy_violation";
-    categories: Record<string, boolean>;
-    publish_authorized: false;
-  }
-  | {
-    decision: "blocked";
-    reason: "moderation_unavailable" | "invalid_moderation_response";
-    publish_authorized: false;
-  };
+export type TextCheckResult =
+  | { decision: "clear"; matched_terms: string[] }
+  | { decision: "rejected"; matched_terms: string[] };
 
-export function parseMetadata(payload: unknown):
+function normalizeText(value: string): string {
+  return value
+    .normalize("NFKC")
+    .toLocaleLowerCase()
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
+    .replace(/[أإآ]/g, "ا")
+    .replace(/ى/g, "ي")
+    .replace(/ؤ/g, "و")
+    .replace(/ئ/g, "ي")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim()
+    .replace(/\s+/g, " ");
+}
+
+export function checkMetadataText(
+  title: string,
+  description: string,
+): TextCheckResult {
+  const normalized = normalizeText(`${title} ${description}`);
+  const matched = BLOCKED_TERMS.filter((term) => {
+    const normalizedTerm = normalizeText(term);
+    return normalizedTerm.length > 0 &&
+      ` ${normalized} `.includes(` ${normalizedTerm} `);
+  });
+  return matched.length > 0
+    ? { decision: "rejected", matched_terms: matched }
+    : { decision: "clear", matched_terms: [] };
+}
+
+export function validateMetadata(payload: unknown):
   | { ok: true; title: string; description: string }
   | { ok: false } {
   if (!payload || typeof payload !== "object") return { ok: false };
@@ -36,27 +60,4 @@ export function parseMetadata(payload: unknown):
     return { ok: false };
   }
   return { ok: true, title, description };
-}
-
-export function decideModeration(
-  result: ModerationResponse,
-): ModerationDecision {
-  const moderation = result.results?.[0];
-  if (!moderation || typeof moderation.flagged !== "boolean") {
-    return {
-      decision: "blocked",
-      reason: "invalid_moderation_response",
-      publish_authorized: false,
-    };
-  }
-  return {
-    ...(moderation.flagged
-      ? {
-        decision: "rejected" as const,
-        reason: "content_policy_violation" as const,
-      }
-      : { decision: "text_clear" as const }),
-    categories: moderation.categories ?? {},
-    publish_authorized: false,
-  };
 }
