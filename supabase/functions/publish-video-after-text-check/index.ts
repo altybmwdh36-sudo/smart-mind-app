@@ -28,15 +28,7 @@ Deno.serve(async (req: Request) => {
   }
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
-  const secretKeysRaw = Deno.env.get("SUPABASE_SECRET_KEYS");
-  let serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (secretKeysRaw) {
-    try {
-      serviceRoleKey = JSON.parse(secretKeysRaw).default ?? serviceRoleKey;
-    } catch {
-      return json({ error: "publishing_service_unavailable" }, 503);
-    }
-  }
+  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!supabaseUrl || !serviceRoleKey) {
     return json({ error: "publishing_service_unavailable" }, 503);
   }
@@ -106,17 +98,29 @@ Deno.serve(async (req: Request) => {
     if (ban) return json({ error: "account_banned" }, 403);
 
     const role = String(profile.role ?? "member");
-    let privileged = role === "admin" || role === "super_admin";
+    let privileged = role === "owner" || role === "admin" ||
+      role === "super_admin";
     if (!privileged) {
-      const { data: owner } = await admin.from("smart_mind_owners")
-        .select("user_id").eq("user_id", user.id).maybeSingle();
-      const { data: manager } = await admin.from("smart_mind_managers")
-        .select("user_id").eq("user_id", user.id).maybeSingle();
+      const [
+        { data: owner, error: ownerError },
+        { data: manager, error: managerError },
+      ] = await Promise.all([
+        admin.from("smart_mind_owners").select("user_id")
+          .eq("user_id", user.id).maybeSingle(),
+        admin.from("smart_mind_managers").select("user_id")
+          .eq("user_id", user.id).maybeSingle(),
+      ]);
+      if (ownerError || managerError) {
+        return json({ error: "staff_check_failed" }, 503);
+      }
       privileged = Boolean(owner || manager);
     }
     if (!privileged) {
       const { data: subscription, error: subscriptionError } = await admin
-        .from("subscriptions").select("status, plan").eq("user_id", user.id)
+        .from("subscriptions").select("status, plan")
+        .eq("user_id", user.id)
+        .order("started_at", { ascending: false })
+        .limit(1)
         .maybeSingle();
       if (subscriptionError) {
         return json({ error: "subscription_check_failed" }, 503);
@@ -169,18 +173,6 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    let channelId: string | null = null;
-    if (typeof data.channel_id === "string" && data.channel_id.length > 0) {
-      const { data: channel, error: channelError } = await admin.from(
-        "channels",
-      )
-        .select("id").eq("id", data.channel_id).eq("owner_id", user.id)
-        .maybeSingle();
-      if (channelError) return json({ error: "channel_check_failed" }, 503);
-      if (!channel) return json({ error: "channel_not_owned" }, 403);
-      channelId = channel.id;
-    }
-
     const videoUrl = bucket.getPublicUrl(objectPath).data.publicUrl;
     const { data: submission, error: insertError } = await admin
       .from("video_submissions")
@@ -191,7 +183,6 @@ Deno.serve(async (req: Request) => {
         video_url: videoUrl,
         storage_path: objectPath,
         status: "approved",
-        ...(channelId ? { channel_id: channelId } : {}),
       })
       .select("id")
       .single();
