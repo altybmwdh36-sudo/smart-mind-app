@@ -222,9 +222,14 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                       child: Stack(
                         fit: StackFit.expand,
                         children: [
-                          YoutubePlayer(
-                            controller: _youtubeController!,
-                            aspectRatio: videoRatio,
+                          // In Reels, let vertical swipes reach the parent PageView.
+                          // The embedded YouTube surface otherwise captures touch input.
+                          IgnorePointer(
+                            ignoring: widget.embedded,
+                            child: YoutubePlayer(
+                              controller: _youtubeController!,
+                              aspectRatio: videoRatio,
+                            ),
                           ),
                           if (!widget.embedded) ...[
                             _seekControl(forward: false),
