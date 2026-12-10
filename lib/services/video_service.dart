@@ -35,18 +35,19 @@ class VideoSearchException implements Exception {
 }
 
 class VideoService {
-  VideoService({http.Client? client, String? youtubeApiKey}) : _client = client {
+  VideoService({http.Client? client, String? youtubeApiKey})
+      : _client = client ?? http.Client() {
     final key = youtubeApiKey ?? const String.fromEnvironment('YOUTUBE_API_KEY');
-    _youtubeEngine = key.isNotEmpty ? YouTubeDataEngine(client: client, apiKey: key) : null;
+    _youtubeEngine = key.isNotEmpty ? YouTubeDataEngine(client: _client, apiKey: key) : null;
     _discovery = VideoDiscoveryService(engines: [
       if (_youtubeEngine != null) _youtubeEngine,
-      WikimediaEngine(client: client),
-      InternetArchiveEngine(client: client),
-      NasaVideoEngine(client: client),
+      WikimediaEngine(client: _client),
+      InternetArchiveEngine(client: _client),
+      NasaVideoEngine(client: _client),
     ]);
   }
 
-  final http.Client? _client;
+  final http.Client _client;
   late final YouTubeDataEngine? _youtubeEngine;
   late final VideoDiscoveryService _discovery;
   String? _lastSearchTerm;
@@ -411,7 +412,7 @@ class VideoService {
     downloadable: _hasReusableDownloadLicense(video.license),
   );
 
-  void dispose() { _client?.close(); }
+  void dispose() { _client.close(); }
 }
 
 class _VideoCacheEntry {

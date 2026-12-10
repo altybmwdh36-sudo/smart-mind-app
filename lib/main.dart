@@ -10,6 +10,7 @@ import 'screens/search_browser_page.dart';
 import 'screens/smart_mind_features_screen.dart';
 import 'services/backend.dart';
 import 'services/app_settings.dart';
+import 'services/central_content_engine.dart';
 import 'services/video_service.dart';
 
 Future<void> main() async { WidgetsFlutterBinding.ensureInitialized(); await SmartMindBackend.initialize(); runApp(const SmartMindApp()); }
@@ -38,7 +39,7 @@ class HomePage extends StatefulWidget {
 }
 class _HomePageState extends State<HomePage> {
   final _searchController = TextEditingController();
-  final _videoService = VideoService();
+  final _videoService = CentralContentEngine();
   final SpeechToText _speech = SpeechToText();
   bool _voiceListening = false;
   List<SmartVideo> _videos = [];
@@ -150,7 +151,7 @@ class _HomePageState extends State<HomePage> {
     if (updateSearchField) _searchController.text = rawTerm;
     setState(() { _loading = true; _error = null; });
     try {
-      final results = await _videoService.search(term);
+      final results = await _videoService.searchVideos(term);
       if (!mounted || requestId != _searchRequestId) return;
       setState(() {
         _videos = results;
@@ -169,10 +170,10 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<List<SmartVideo>> _loadMoreVideos() async {
-    if (_loadingMore || !_videoService.hasMoreYouTube) return const [];
+    if (_loadingMore || !_videoService.hasMoreVideos) return const [];
     setState(() => _loadingMore = true);
     try {
-      final next = await _videoService.loadMore();
+      final next = await _videoService.loadMoreVideos();
       if (!mounted) return const [];
       final known = _videos.map((video) => video.id).toSet();
       final added = next.where((video) => known.add(video.id)).toList();
