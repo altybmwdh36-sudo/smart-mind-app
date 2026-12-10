@@ -17,6 +17,7 @@ class _RegistrationGateState extends State<RegistrationGate> {
   bool _loading = true;
   bool _saving = false;
   bool _registered = false;
+  bool _blocked = false;
   String? _message;
 
   SupabaseClient get _client => Supabase.instance.client;
@@ -52,6 +53,14 @@ class _RegistrationGateState extends State<RegistrationGate> {
         user = response.user;
       }
       if (user == null) throw StateError('تعذر إنشاء جلسة مستخدم آمنة.');
+
+      // Best-effort compatibility before the isolated ban migration is installed.
+      var banned = false;
+      try { banned = await _client.rpc('is_smart_mind_user_banned') == true; } catch (_) {}
+      if (banned) {
+        if (mounted) setState(() => _blocked = true);
+        return;
+      }
 
       final profile = await _client.from('profiles')
           .select('username, role').eq('id', user.id).maybeSingle();
@@ -104,6 +113,12 @@ class _RegistrationGateState extends State<RegistrationGate> {
     try {
       final user = _client.auth.currentUser;
       if (user == null) throw StateError('جلسة العضوية غير موجودة. أعد المحاولة.');
+      try {
+        if (await _client.rpc('is_smart_mind_user_banned') == true) {
+          if (mounted) setState(() => _blocked = true);
+          return;
+        }
+      } catch (_) {}
 
       final updated = await _client.from('profiles')
           .update({'username': username})
@@ -142,6 +157,24 @@ class _RegistrationGateState extends State<RegistrationGate> {
   @override
   Widget build(BuildContext context) {
     if (_registered) return widget.child;
+    if (_blocked) {
+      return const Directionality(
+        textDirection: TextDirection.rtl,
+        child: Scaffold(
+          backgroundColor: Color(0xFF071D1B),
+          body: Center(child: Padding(
+            padding: EdgeInsets.all(28),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Icon(Icons.gpp_bad_rounded, color: Color(0xFFD6B66C), size: 64),
+              SizedBox(height: 18),
+              Text('تم إيقاف هذا الحساب', style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900)),
+              SizedBox(height: 10),
+              Text('تم تقييد الوصول إلى التطبيق وفق إجراء إداري. إذا كنت ترى أن القرار غير صحيح، تواصل مع إدارة SMART MIND.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white70, height: 1.6)),
+            ]),
+          )),
+        ),
+      );
+    }
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
