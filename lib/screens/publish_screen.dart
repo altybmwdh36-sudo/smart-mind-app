@@ -216,9 +216,6 @@ class _PublishScreenState extends State<PublishScreen> {
           upsert: false,
         ),
       );
-      final videoUrl =
-          client.storage.from('smart-mind-videos').getPublicUrl(objectPath);
-
       String? channelId;
       try {
         final channel = await client
