@@ -84,21 +84,19 @@ begin
   if not public.is_smart_mind_admin_or_owner() then
     raise exception 'not authorized' using errcode = '42501';
   end if;
-  -- Multiple historical profiles with the same subscriber name are shown as
-  -- one subscriber, avoiding inflated counts after app reinstalls/updates.
+  -- Count authenticated profile IDs, never merge people by display name.
+  -- If duplicate accounts are later verified as one person, use an explicit
+  -- owner-reviewed identity mapping rather than assuming equal names match.
   return query
     select
-      (select count(distinct lower(trim(p.username))) from public.profiles p
-        where p.role='member' and length(trim(coalesce(p.username,''))) >= 2
+      (select count(distinct p.id) from public.profiles p
+        where p.role='member'
           and exists (
-            select 1 from public.profiles duplicate_profile
-            join public.subscriptions s on s.user_id=duplicate_profile.id
-            where duplicate_profile.role='member'
-              and lower(trim(duplicate_profile.username))=lower(trim(p.username))
-              and s.plan='free' and s.status='active'
+            select 1 from public.subscriptions s
+            where s.user_id=p.id and s.plan='free' and s.status='active'
           )),
-      (select count(distinct lower(trim(p.username))) from public.profiles p
-        where p.role='member' and length(trim(coalesce(p.username,''))) >= 2),
+      (select count(distinct p.id) from public.profiles p
+        where p.role='member'),
       (select count(*) from public.smart_mind_reports r where r.status='open'),
       (select count(*) from public.video_submissions v where v.status='approved');
 end;
@@ -113,26 +111,18 @@ begin
     raise exception 'not authorized' using errcode = '42501';
   end if;
   return query
-    with unique_members as (
-      select distinct on (lower(trim(p.username)))
-        p.id,p.username,p.created_at
-      from public.profiles p
-      where p.role='member' and length(trim(coalesce(p.username,''))) >= 2
-      order by lower(trim(p.username)),p.created_at desc
-    )
     select p.id,p.username,
       coalesce(s.status,'inactive'),p.created_at,a.last_seen_at,
       coalesce(a.app_open_count,0)
-    from unique_members p
+    from public.profiles p
     left join lateral (
       select case when bool_or(sub.status='active' and sub.plan='free') then 'active'
                   when count(sub.user_id) > 0 then 'inactive' else null end as status
-      from public.profiles duplicate_profile
-      left join public.subscriptions sub on sub.user_id=duplicate_profile.id
-      where duplicate_profile.role='member'
-        and lower(trim(duplicate_profile.username))=lower(trim(p.username))
+      from public.subscriptions sub
+      where sub.user_id=p.id
     ) s on true
     left join public.smart_mind_activity a on a.user_id=p.id
+    where p.role='member'
     order by a.last_seen_at desc nulls last,p.created_at desc;
 end;
 $$;
