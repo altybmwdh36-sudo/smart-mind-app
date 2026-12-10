@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 import 'package:youtube_player_iframe/youtube_player_iframe.dart';
@@ -115,7 +117,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     _fileController = null;
     _youtubeController = null;
     setState(() { _index = nextIndex; _loading = true; _error = null; });
-    await oldFile?.dispose();
+    if (oldFile != null) unawaited(oldFile.dispose());
     oldYoutube?.close();
     if (mounted) {
       await _initializeVideo();
@@ -705,6 +707,12 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     body: PageView.builder(
       controller: _pageController,
       scrollDirection: Axis.vertical,
+      physics: const BouncingScrollPhysics(
+        parent: AlwaysScrollableScrollPhysics(),
+      ),
+      dragStartBehavior: DragStartBehavior.down,
+      allowImplicitScrolling: true,
+      pageSnapping: true,
       itemCount: _videos.length,
       onPageChanged: _changeVideo,
       itemBuilder: (context, pageIndex) => _feedPage(pageIndex),
