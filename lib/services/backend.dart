@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -35,5 +37,12 @@ class SmartMindBackend {
     }
 
     initialized = true;
+    // Best-effort activity telemetry. A missing migration or network failure
+    // must never block app startup or affect browsing.
+    unawaited(
+      Supabase.instance.client.rpc('touch_smart_mind_activity')
+          .then<void>((_) {})
+          .catchError((Object _) {}),
+    );
   }
 }
