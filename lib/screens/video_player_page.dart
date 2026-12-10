@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 import 'package:youtube_player_iframe/youtube_player_iframe.dart';
@@ -181,6 +183,29 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     super.dispose();
   }
 
+  Widget _videoBackdrop() {
+    final thumbnail = _video.thumbnailUrl;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (thumbnail != null && thumbnail.isNotEmpty)
+          ImageFiltered(
+            imageFilter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+            child: Image.network(
+              thumbnail,
+              fit: BoxFit.cover,
+              filterQuality: FilterQuality.high,
+              errorBuilder: (context, error, stackTrace) =>
+                  const ColoredBox(color: _screenNavy),
+            ),
+          )
+        else
+          const ColoredBox(color: _screenNavy),
+        ColoredBox(color: Colors.black.withValues(alpha: .30)),
+      ],
+    );
+  }
+
   Widget _player() {
     if (_error != null) {
       return Center(child: Padding(
@@ -194,41 +219,34 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     if (_isYoutube && _youtubeController != null) {
       return LayoutBuilder(
         builder: (context, constraints) {
-          // Fill the portrait viewport with a 16:9 YouTube player and clip its sides.
-          final videoRatio = 16 / 9;
-          final viewportWidth = constraints.maxWidth;
-          final viewportHeight = constraints.maxHeight;
-          // Scale the 16:9 player to cover the available portrait stage.
-          // The stage clips the sides instead of leaving dark bands above/below.
-          final playerWidth = viewportWidth / viewportHeight > videoRatio
-              ? viewportWidth
-              : viewportHeight * videoRatio;
+          // Keep the complete 16:9 source visible inside the portrait reel.
+          // A soft, enlarged thumbnail fills the remaining space without cropping the video.
+          const videoRatio = 16 / 9;
+          final playerWidth = constraints.maxWidth < constraints.maxHeight * videoRatio
+              ? constraints.maxWidth
+              : constraints.maxHeight * videoRatio;
           final playerHeight = playerWidth / videoRatio;
           return ClipRect(
             child: Stack(
               fit: StackFit.expand,
               children: [
+                _videoBackdrop(),
                 Center(
-                  child: OverflowBox(
-                    maxWidth: double.infinity,
-                    maxHeight: double.infinity,
-                    alignment: Alignment.center,
-                    child: SizedBox(
-                      width: playerWidth,
-                      height: playerHeight,
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          YoutubePlayer(
-                            controller: _youtubeController!,
-                            aspectRatio: videoRatio,
-                          ),
-                          if (!widget.embedded) ...[
-                            _seekControl(forward: false),
-                            _seekControl(forward: true),
-                          ],
+                  child: SizedBox(
+                    width: playerWidth,
+                    height: playerHeight,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        YoutubePlayer(
+                          controller: _youtubeController!,
+                          aspectRatio: videoRatio,
+                        ),
+                        if (!widget.embedded) ...[
+                          _seekControl(forward: false),
+                          _seekControl(forward: true),
                         ],
-                      ),
+                      ],
                     ),
                   ),
                 ),
@@ -247,13 +265,12 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
         fit: StackFit.expand,
         alignment: Alignment.center,
         children: [
-          // Fill the available stage; portrait playback may crop the outer edges of landscape videos.
-          FittedBox(
-            fit: BoxFit.cover,
-            clipBehavior: Clip.hardEdge,
-            child: SizedBox(
-              width: controller.value.size.width,
-              height: controller.value.size.height,
+          _videoBackdrop(),
+          // Contain preserves the original frame and its details; the backdrop
+          // fills unused portrait space instead of stretching or cropping the video.
+          Center(
+            child: AspectRatio(
+              aspectRatio: controller.value.aspectRatio,
               child: VideoPlayer(controller),
             ),
           ),
