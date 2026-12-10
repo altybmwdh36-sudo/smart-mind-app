@@ -405,12 +405,36 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     );
   }
 
+  Future<void> _toggleReelsPlayback() async {
+    if (_isYoutube && _youtubeController != null) {
+      final state = await _youtubeController!.playerState;
+      if (state == PlayerState.playing) {
+        await _youtubeController!.pauseVideo();
+      } else {
+        await _youtubeController!.playVideo();
+      }
+    } else {
+      final controller = _fileController;
+      if (controller != null && controller.value.isInitialized) {
+        if (controller.value.isPlaying) {
+          await controller.pause();
+        } else {
+          await controller.play();
+        }
+      }
+    }
+    if (mounted) setState(() {});
+  }
+
   Widget _reelsFeedPage(int pageIndex) {
     final video = _videos[pageIndex];
     final isCurrent = pageIndex == _index;
     return Container(
       color: _screenNavy,
-      child: Stack(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: _toggleReelsPlayback,
+        child: Stack(
         fit: StackFit.expand,
         children: [
           if (isCurrent)
@@ -418,45 +442,11 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
               padding: const EdgeInsets.all(7),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(16),
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () async {
-                    if (_isYoutube && _youtubeController != null) {
-                      final state = await _youtubeController!.playerState;
-                      if (state == PlayerState.playing) {
-                        await _youtubeController!.pauseVideo();
-                      } else {
-                        await _youtubeController!.playVideo();
-                      }
-                    } else {
-                      final c = _fileController;
-                      if (c != null && c.value.isInitialized) {
-                        c.value.isPlaying ? await c.pause() : await c.play();
-                      }
-                    }
-                    if (mounted) setState(() {});
-                  },
-                  child: _player(),
-                ),
+                child: _player(),
               ),
             )
           else
             const Center(child: CircularProgressIndicator(color: _turquoise)),
-          const Positioned.fill(
-            child: IgnorePointer(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [Color(0xAA071525), Colors.transparent,
-                      Colors.transparent, Color(0xF2071525)],
-                    stops: [0, .20, .55, 1],
-                  ),
-                ),
-              ),
-            ),
-          ),
           Positioned.fill(
             child: IgnorePointer(
               child: Padding(
@@ -579,6 +569,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
             ),
           ),
         ],
+        ),
       ),
     );
   }
