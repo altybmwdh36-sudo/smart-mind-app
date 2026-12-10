@@ -15,17 +15,28 @@ const json = (body: Record<string, unknown>, status = 200) =>
   });
 
 Deno.serve(async (req: Request) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
-  if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405);
+  if (req.method === "OPTIONS") {
+    return new Response("ok", { headers: corsHeaders });
+  }
+  if (req.method !== "POST") {
+    return json({ error: "method_not_allowed" }, 405);
+  }
   // JWT verification is enforced by the Supabase Edge Function gateway.
-  if (!req.headers.get("authorization")) return json({ error: "authentication_required" }, 401);
+  if (!req.headers.get("authorization")) {
+    return json({ error: "authentication_required" }, 401);
+  }
 
   let payload: unknown;
-  try { payload = await req.json(); }
-  catch { return json({ error: "invalid_json" }, 400); }
+  try {
+    payload = await req.json();
+  } catch {
+    return json({ error: "invalid_json" }, 400);
+  }
 
   const metadata = validateMetadata(payload);
-  if (!metadata.ok) return json({ error: "invalid_metadata" }, 400);
+  if (!metadata.ok) {
+    return json({ error: "invalid_metadata" }, 400);
+  }
 
   const result = checkMetadataText(metadata.title, metadata.description);
   if (result.decision === "rejected") {
