@@ -54,6 +54,10 @@ class _RegistrationGateState extends State<RegistrationGate> {
       }
       if (user == null) throw StateError('تعذر إنشاء جلسة مستخدم آمنة.');
 
+      // Owner access is based on the protected owner registry, not profiles.role.
+      var isOwner = false;
+      try { isOwner = await _client.rpc('is_smart_mind_owner') == true; } catch (_) {}
+
       // Best-effort compatibility before the isolated ban migration is installed.
       var banned = false;
       try { banned = await _client.rpc('is_smart_mind_user_banned') == true; } catch (_) {}
@@ -72,7 +76,7 @@ class _RegistrationGateState extends State<RegistrationGate> {
       _usernameController.text = username;
       final role = (profile['role'] ?? 'member').toString();
       if (username.length >= 2 &&
-          (role == 'owner' || role == 'admin' || role == 'super_admin')) {
+          (isOwner || role == 'owner' || role == 'admin' || role == 'super_admin')) {
         if (mounted) setState(() => _registered = true);
         return;
       }
@@ -128,7 +132,9 @@ class _RegistrationGateState extends State<RegistrationGate> {
       if (updated == null) throw StateError('تعذر حفظ اسم المستخدم في ملف العضوية.');
 
       final role = (updated['role'] ?? 'member').toString();
-      if (role != 'owner' && role != 'admin' && role != 'super_admin') {
+      var isOwner = false;
+      try { isOwner = await _client.rpc('is_smart_mind_owner') == true; } catch (_) {}
+      if (!isOwner && role != 'owner' && role != 'admin' && role != 'super_admin') {
         // The database trigger activates the free plan after username registration.
         final subscription = await _client.from('subscriptions')
             .select('status, plan').eq('user_id', user.id).maybeSingle();
