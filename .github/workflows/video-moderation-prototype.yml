@@ -6,15 +6,19 @@ on:
       - feat/video-moderation-text-gate-from-474-20261211
     paths:
       - "supabase/functions/moderate-video-metadata/**"
+      - "supabase/functions/publish-video-after-text-check/**"
       - "supabase/functions/VIDEO_MODERATION_PROTOTYPE.md"
       - ".github/workflows/video-moderation-prototype.yml"
+      - "lib/screens/publish_screen.dart"
   pull_request:
     branches:
       - feat/owner-dashboard-protected-from-474-20261210
     paths:
       - "supabase/functions/moderate-video-metadata/**"
+      - "supabase/functions/publish-video-after-text-check/**"
       - "supabase/functions/VIDEO_MODERATION_PROTOTYPE.md"
       - ".github/workflows/video-moderation-prototype.yml"
+      - "lib/screens/publish_screen.dart"
   workflow_dispatch:
 
 permissions:
@@ -22,7 +26,7 @@ permissions:
 
 jobs:
   deno-tests:
-    name: Deno moderation unit tests
+    name: Deno moderation and publishing checks
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -32,6 +36,10 @@ jobs:
         with:
           deno-version: v2.x
       - name: Format check
-        run: deno fmt --check supabase/functions/moderate-video-metadata
+        run: |
+          deno fmt --check supabase/functions/moderate-video-metadata
+          deno fmt --check supabase/functions/publish-video-after-text-check
+      - name: Type check
+        run: deno check supabase/functions/moderate-video-metadata/index.ts supabase/functions/publish-video-after-text-check/index.ts
       - name: Unit tests
         run: deno test supabase/functions/moderate-video-metadata/moderation_test.ts
