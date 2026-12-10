@@ -465,13 +465,6 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(color: _turquoiseGlow, width: 4.5),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: Color(0x4435E8DC),
-                        blurRadius: 15,
-                        spreadRadius: 1,
-                      ),
-                    ],
                   ),
                 ),
               ),
