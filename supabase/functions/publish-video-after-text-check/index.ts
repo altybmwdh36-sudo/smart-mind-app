@@ -157,13 +157,16 @@ Deno.serve(async (req: Request) => {
     }
     const categories = moderation.categories ?? {};
     if (moderation.flagged) {
-      await bucket.remove([objectPath]);
+      const { error: cleanupError } = await bucket.remove([objectPath]);
+      if (cleanupError) {
+        return json({ error: "rejected_video_cleanup_failed" }, 503);
+      }
       return json({
         decision: "rejected",
         reason: "content_policy_violation",
         categories,
         scope: "title_and_description_only",
-      }, 422);
+      });
     }
 
     let channelId: string | null = null;
