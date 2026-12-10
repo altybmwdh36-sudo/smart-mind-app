@@ -15,7 +15,7 @@ This work is isolated in a draft pull request and does not modify the protected 
 
 - `moderate-video-metadata`: isolated metadata moderation prototype.
 - `publish-video-after-text-check`: server-side publishing endpoint. It validates the caller's Supabase session, checks profile/membership/ban status, verifies that the uploaded object belongs to the caller, checks title/description, rejects flagged text, and creates the approved row only after a clear moderation result.
-- Flutter's publish screen now calls the server endpoint instead of inserting `status=approved` directly.
+- Flutter's publish screen now calls the server endpoint instead of inserting `status=approved` directly. A text-flagged response is returned to the app as a normal decision so it can show the automatic rejection message.
 
 ## Critical activation blocker
 
