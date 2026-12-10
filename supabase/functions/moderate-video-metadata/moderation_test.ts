@@ -11,9 +11,10 @@ Deno.test("metadata validation rejects too-short title", () => {
   assertEquals(parseMetadata({ title: "x", description: "" }), { ok: false });
 });
 
-Deno.test("flagged text goes to review, never direct publish", () => {
+Deno.test("flagged text is rejected automatically, never sent to human review", () => {
   assertEquals(decideModeration({ results: [{ flagged: true, categories: { harassment: true } }] }), {
-    decision: "needs_review",
+    decision: "rejected",
+    reason: "content_policy_violation",
     categories: { harassment: true },
     publish_authorized: false,
   });
