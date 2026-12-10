@@ -9,7 +9,9 @@ Deno.test("metadata validation trims valid title and description", () => {
 });
 
 Deno.test("metadata validation rejects too-short title", () => {
-  assertEquals(validateMetadata({ title: "x", description: "" }), { ok: false });
+  assertEquals(validateMetadata({ title: "x", description: "" }), {
+    ok: false,
+  });
 });
 
 Deno.test("blocked Arabic terms are rejected", () => {
