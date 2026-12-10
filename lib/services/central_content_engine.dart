@@ -23,6 +23,15 @@ class CentralContentEngine {
   final bool _ownsTrends;
   final bool _ownsVideos;
 
+  /// Shared video discovery API used by the app's home, discover and Reels
+  /// surfaces. It delegates to the existing multi-provider service so playback,
+  /// pagination, caching, filtering and source fallback retain their behavior.
+  Future<List<SmartVideo>> searchVideos(String query) => _videos.search(query);
+
+  bool get hasMoreVideos => _videos.hasMoreYouTube;
+
+  Future<List<SmartVideo>> loadMoreVideos() => _videos.loadMore();
+
   /// Collect independent content streams. Failure of Google Trends must not
   /// block video discovery, and failure of video providers must not block
   /// topic discovery.
