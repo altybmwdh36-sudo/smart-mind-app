@@ -1,6 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { decideModeration, parseMetadata } from "../moderate-video-metadata/moderation.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -23,7 +22,15 @@ Deno.serve(async (req: Request) => {
   if (!token || token === authorization) return json({ error: "authentication_required" }, 401);
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
-  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const secretKeysRaw = Deno.env.get("SUPABASE_SECRET_KEYS");
+  let serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (secretKeysRaw) {
+    try {
+      serviceRoleKey = JSON.parse(secretKeysRaw).default ?? serviceRoleKey;
+    } catch {
+      return json({ error: "publishing_service_unavailable" }, 503);
+    }
+  }
   const openAiKey = Deno.env.get("OPENAI_API_KEY");
   if (!supabaseUrl || !serviceRoleKey || !openAiKey) {
     return json({ error: "publishing_service_unavailable" }, 503);
@@ -39,8 +46,12 @@ Deno.serve(async (req: Request) => {
   const data = payload && typeof payload === "object"
     ? payload as Record<string, unknown>
     : {};
-  const metadata = parseMetadata({ title: data.title, description: data.description });
-  if (!metadata.ok) return json({ error: "invalid_metadata" }, 400);
+  const title = typeof data.title === "string" ? data.title.trim() : "";
+  const description = typeof data.description === "string" ? data.description.trim() : "";
+  if (title.length < 3 || title.length > 140 || description.length > 2000) {
+    return json({ error: "invalid_metadata" }, 400);
+  }
+  const metadata = { title, description };
 
   const objectPath = typeof data.storage_path === "string" ? data.storage_path : "";
   const pathParts = objectPath.split("/");
@@ -137,16 +148,20 @@ Deno.serve(async (req: Request) => {
     } catch {
       return json({ error: "moderation_response_invalid" }, 503);
     }
-    const decision = decideModeration(moderationPayload);
-    if (decision.decision === "blocked") {
+    const results = moderationPayload && typeof moderationPayload === "object"
+      ? (moderationPayload as { results?: Array<{ flagged?: unknown; categories?: Record<string, boolean> }> }).results
+      : undefined;
+    const moderation = results?.[0];
+    if (!moderation || typeof moderation.flagged !== "boolean") {
       return json({ error: "moderation_response_invalid" }, 503);
     }
-    if (decision.decision === "rejected") {
+    const categories = moderation.categories ?? {};
+    if (moderation.flagged) {
       await bucket.remove([objectPath]);
       return json({
         decision: "rejected",
         reason: "content_policy_violation",
-        categories: decision.categories,
+        categories,
         scope: "title_and_description_only",
       }, 422);
     }
