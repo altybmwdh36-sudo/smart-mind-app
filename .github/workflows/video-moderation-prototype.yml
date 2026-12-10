@@ -1,0 +1,29 @@
+name: Video moderation prototype tests
+
+on:
+  pull_request:
+    branches:
+      - feat/owner-dashboard-protected-from-474-20261210
+    paths:
+      - "supabase/functions/moderate-video-metadata/**"
+      - "supabase/functions/VIDEO_MODERATION_PROTOTYPE.md"
+      - ".github/workflows/video-moderation-prototype.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  deno-tests:
+    name: Deno moderation unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Format check
+        run: deno fmt --check supabase/functions/moderate-video-metadata
+      - name: Unit tests
+        run: deno test supabase/functions/moderate-video-metadata/moderation_test.ts
