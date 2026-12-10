@@ -20,7 +20,13 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   Future<dynamic>? _reports;
   Future<dynamic>? _videos;
   Future<dynamic>? _managers;
-  Future<dynamic>? _candidates;
+  final TextEditingController _managerIdController = TextEditingController();
+
+  @override
+  void dispose() {
+    _managerIdController.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -53,7 +59,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         _reports = _db.rpc('get_smart_mind_dashboard_reports');
         _videos = _db.rpc('get_smart_mind_dashboard_videos');
         _managers = owner ? _db.rpc('get_smart_mind_managers') : null;
-        _candidates = owner ? _db.rpc('get_smart_mind_manager_candidates') : null;
         _checking = false;
       });
     } catch (error) {
@@ -340,6 +345,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                                 return Column(children: managers.map((manager) => ListTile(
                                   contentPadding: EdgeInsets.zero,
                                   title: Text((manager['username'] ?? 'مدير').toString()),
+                                  subtitle: Text('معرّف الحساب: ${manager['user_id'].toString().substring(0, 8)}…'),
                                   trailing: TextButton(
                                     onPressed: () => _setManager(manager['user_id'].toString(), false),
                                     child: const Text('سحب الصلاحية'),
@@ -348,23 +354,53 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                               },
                             ),
                             const Divider(),
-                            const Text('تعيين مدير جديد', style: TextStyle(fontWeight: FontWeight.w700)),
-                            FutureBuilder<dynamic>(
-                              future: _candidates,
-                              builder: (context, snapshot) {
-                                if (snapshot.connectionState == ConnectionState.waiting) return const LinearProgressIndicator();
-                                if (snapshot.hasError) return const Text('تعذر تحميل قائمة المرشحين.');
-                                final candidates = _rows(snapshot);
-                                if (candidates.isEmpty) return const Text('لا يوجد أعضاء متاحون للتعيين.');
-                                return Column(children: candidates.map((candidate) => ListTile(
-                                  contentPadding: EdgeInsets.zero,
-                                  title: Text((candidate['username'] ?? 'عضو').toString()),
-                                  trailing: TextButton(
-                                    onPressed: () => _setManager(candidate['user_id'].toString(), true),
-                                    child: const Text('تعيين مدير'),
-                                  ),
-                                )).toList());
-                              },
+                            const Text(
+                              'تعيين مدير باستخدام معرّف حساب موثّق',
+                              style: TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                            const SizedBox(height: 8),
+                            TextField(
+                              controller: _managerIdController,
+                              textDirection: TextDirection.ltr,
+                              decoration: const InputDecoration(
+                                hintText: 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx',
+                                labelText: 'معرّف حساب العضو (UUID)',
+                                border: OutlineInputBorder(),
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: FilledButton.icon(
+                                onPressed: () {
+                                  final id = _managerIdController.text.trim();
+                                  final valid = RegExp(
+                                    r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}
+                          ],
+                        ), icon: Icons.admin_panel_settings_outlined),
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 8),
+                          child: Text('يعرض النشاط عدد مرات فتح التطبيق وآخر اتصال مسجل، وليس مدة المشاهدة.', style: TextStyle(fontSize: 12, color: Colors.grey)),
+                        ),
+                      ],
+                    ),
+                  ),
+      ),
+    );
+  }
+}
+,
+                                  ).hasMatch(id);
+                                  if (!valid) {
+                                    _notice('أدخل معرّف حساب صحيحاً قبل التعيين.');
+                                    return;
+                                  }
+                                  _setManager(id, true);
+                                  _managerIdController.clear();
+                                },
+                                icon: const Icon(Icons.person_add_alt_1),
+                                label: const Text('تعيين مدير'),
+                              ),
                             ),
                           ],
                         ), icon: Icons.admin_panel_settings_outlined),
