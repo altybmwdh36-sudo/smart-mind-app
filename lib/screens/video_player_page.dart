@@ -442,21 +442,6 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
             )
           else
             const Center(child: CircularProgressIndicator(color: _turquoise)),
-          const Positioned.fill(
-            child: IgnorePointer(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [Color(0xAA071525), Colors.transparent,
-                      Colors.transparent, Color(0xF2071525)],
-                    stops: [0, .20, .55, 1],
-                  ),
-                ),
-              ),
-            ),
-          ),
           Positioned.fill(
             child: IgnorePointer(
               child: Padding(
