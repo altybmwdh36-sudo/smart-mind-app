@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../services/backend.dart';
 import 'channels_screen.dart';
-import 'admin_dashboard_screen.dart';
+import 'admin_dashboard_screen.dart' show AdminDashboardScreen;
 import 'settings_screen.dart';
 
 class AccountScreen extends StatefulWidget {
