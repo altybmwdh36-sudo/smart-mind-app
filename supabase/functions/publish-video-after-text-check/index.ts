@@ -153,58 +153,15 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    let moderationResponse: Response;
-    try {
-      moderationResponse = await fetch(
-        "https://api.openai.com/v1/moderations",
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${openAiKey}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            model: "omni-moderation-latest",
-            input: [metadata.title, metadata.description].filter(Boolean).join(
-              "\n\n",
-            ),
-          }),
-          signal: AbortSignal.timeout(12000),
-        },
-      );
-    } catch {
-      return json({ error: "moderation_unavailable_retry" }, 503);
-    }
-    if (!moderationResponse.ok) {
-      return json({ error: "moderation_unavailable_retry" }, 503);
-    }
-
-    let moderationPayload: unknown;
-    try {
-      moderationPayload = await moderationResponse.json();
-    } catch {
-      return json({ error: "moderation_response_invalid" }, 503);
-    }
-    const results = moderationPayload && typeof moderationPayload === "object"
-      ? (moderationPayload as {
-        results?: Array<
-          { flagged?: unknown; categories?: Record<string, boolean> }
-        >;
-      }).results
-      : undefined;
-    const moderation = results?.[0];
-    if (!moderation || typeof moderation.flagged !== "boolean") {
-      return json({ error: "moderation_response_invalid" }, 503);
-    }
-    const categories = moderation.categories ?? {};
-    if (moderation.flagged) {
+    const textCheck = checkMetadataText(metadata.title, metadata.description);
+    if (textCheck.decision === "rejected") {
       const { error: cleanupError } = await bucket.remove([objectPath]);
       if (cleanupError) {
         return json({ error: "rejected_video_cleanup_failed" }, 503);
       }
       return json({
         decision: "rejected",
-        reason: "content_policy_violation",
+        reason: "blocked_term_detected",
         matched_terms: textCheck.matched_terms,
         scope: "title_and_description_only",
       });
