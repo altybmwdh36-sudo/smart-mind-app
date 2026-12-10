@@ -6,7 +6,7 @@ This branch is isolated from production and from the protected reference build 4
 
 - `moderate-video-metadata` accepts an authenticated POST request.
 - It submits only the title and description to the OpenAI Moderation API.
-- Flagged text returns `needs_review`.
+- Flagged text is rejected automatically (`rejected`); no human-review queue is created.
 - Clear text returns `text_clear`, **not** an approval to publish.
 - Missing credentials, provider errors, malformed responses, and timeouts fail closed.
 - The function never inserts into `video_submissions`, never changes storage, and never authorizes publication.
@@ -22,7 +22,7 @@ This prototype does not inspect the video binary, sampled frames, soundtrack, sp
 3. Extract representative frames and run image moderation on those frames.
 4. Extract audio and transcribe speech using an explicitly approved transcription provider or a tested self-hosted worker. Do not assume this is free.
 5. Moderate the transcript and user-provided metadata.
-6. Combine results: clear only when every required check completed; uncertain or flagged results go to review; any technical failure blocks publication.
+6. Combine results: clear only when every required check completed; flagged results are rejected automatically (never sent to human review); uncertain results and any technical failure block publication without publishing.
 7. Add a server-controlled state transition so clients cannot set `approved` directly.
 8. Test owner, admin, member, banned-user, retry, timeout, duplicate-upload, and cleanup cases.
 9. Benchmark latency and cost with representative safe test videos before promising speed or free operation.
