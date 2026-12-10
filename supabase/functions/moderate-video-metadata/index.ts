@@ -3,7 +3,8 @@ import { decideModeration, parseMetadata } from "./moderation.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers":
+    "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
@@ -14,7 +15,9 @@ Deno.serve(async (req: Request) => {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
 
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method === "OPTIONS") {
+    return new Response("ok", { headers: corsHeaders });
+  }
   if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405);
 
   // Keep Supabase's deployed JWT verification enabled.
@@ -24,7 +27,11 @@ Deno.serve(async (req: Request) => {
 
   const apiKey = Deno.env.get("OPENAI_API_KEY");
   if (!apiKey) {
-    return json({ decision: "blocked", reason: "moderation_unavailable", publish_authorized: false }, 503);
+    return json({
+      decision: "blocked",
+      reason: "moderation_unavailable",
+      publish_authorized: false,
+    }, 503);
   }
 
   let payload: unknown;
@@ -46,13 +53,19 @@ Deno.serve(async (req: Request) => {
       },
       body: JSON.stringify({
         model: "omni-moderation-latest",
-        input: [metadata.title, metadata.description].filter(Boolean).join("\n\n"),
+        input: [metadata.title, metadata.description].filter(Boolean).join(
+          "\n\n",
+        ),
       }),
       signal: AbortSignal.timeout(12000),
     });
 
     if (!response.ok) {
-      return json({ decision: "blocked", reason: "moderation_unavailable", publish_authorized: false }, 503);
+      return json({
+        decision: "blocked",
+        reason: "moderation_unavailable",
+        publish_authorized: false,
+      }, 503);
     }
 
     const result = await response.json();
@@ -60,6 +73,10 @@ Deno.serve(async (req: Request) => {
     if (decision.decision === "blocked") return json(decision, 503);
     return json({ ...decision, scope: "title_and_description_only" });
   } catch {
-    return json({ decision: "blocked", reason: "moderation_unavailable", publish_authorized: false }, 503);
+    return json({
+      decision: "blocked",
+      reason: "moderation_unavailable",
+      publish_authorized: false,
+    }, 503);
   }
 });
