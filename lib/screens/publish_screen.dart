@@ -173,6 +173,13 @@ class _PublishScreenState extends State<PublishScreen> {
       _message = 'جارٍ التحقق من الاشتراك...';
     });
     try {
+      // The UI check gives immediate feedback; the database trigger remains the authoritative guard.
+      try {
+        if (await client.rpc('is_smart_mind_user_banned') == true) {
+          setState(() => _message = 'تم إيقاف هذا الحساب، ولا يمكنه نشر الفيديوهات.');
+          return;
+        }
+      } catch (_) {}
       final profile = await client
           .from('profiles')
           .select('username, role')
@@ -230,6 +237,7 @@ class _PublishScreenState extends State<PublishScreen> {
           'user_id': user.id,
           'title': title,
           'video_url': videoUrl,
+          'storage_path': objectPath,
           'description': description,
           'status': 'approved',
           if (channelId != null) 'channel_id': channelId,
