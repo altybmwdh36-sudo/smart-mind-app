@@ -1,35 +1,42 @@
-# SMART MIND video moderation prototype
+# SMART MIND text-only video metadata moderation prototype
 
 This branch is isolated from production and from the protected reference build 474.
 
+## Agreed scope for this stage
+
+- Check only the submitted video title and description before publication.
+- Do not inspect video frames, images, audio, speech, or soundtrack in this stage.
+- A clear text result should proceed to direct publication without a human approval queue.
+- A clear text result is not itself a publication authorization; the trusted server-side publishing flow must perform the state transition.
+- Clearly flagged text is rejected automatically. It must not be sent to a "pending review" queue.
+- If the moderation service is unavailable, times out, or returns an invalid result, do not publish. Return a retryable failure rather than a human-review status.
+- After publication, members can report content. The owner/manager report dashboard handles those reports and any moderation action.
+
 ## Current implementation
 
-- `moderate-video-metadata` accepts an authenticated POST request.
-- It submits only the title and description to the OpenAI Moderation API.
-- Flagged text is rejected automatically (`rejected`); no human-review queue is created.
-- Clear text returns `text_clear`, **not** an approval to publish.
+- `moderate-video-metadata` accepts a POST request and checks only title and description with the OpenAI Moderation API.
+- Flagged text returns `rejected`.
+- Clear text returns `text_clear`, never `approved` or `publish_authorized=true`.
 - Missing credentials, provider errors, malformed responses, and timeouts fail closed.
-- The function never inserts into `video_submissions`, never changes storage, and never authorizes publication.
+- The function does not insert into `video_submissions`, change storage, or authorize publication.
+- This prototype is not yet connected to the Flutter publishing flow.
 
-## Not implemented yet
+## Required before enabling direct publication
 
-This prototype does not inspect the video binary, sampled frames, soundtrack, speech, captions embedded in the picture, or comments. It is not yet connected to the Flutter publishing flow. Do not deploy it as a complete video moderation system and do not change the current publishing status logic based on this endpoint alone.
+1. Implement a server-controlled publishing endpoint that validates the Supabase user session and membership/ban status.
+2. The server must call this text moderation function (or share its trusted moderation logic) and set the publication state only after a clear result.
+3. Ensure the client cannot set `approved` directly; enforce this through server-side checks and verified database permissions.
+4. Keep the existing upload provider and video playback/fetch/broadcast paths unchanged.
+5. Add automated tests for member, owner/admin, banned user, flagged text, provider failure, retry, duplicate submission, and unauthorized direct status updates.
+6. Keep the post-publication report path available for owner/manager action.
 
-## Required next stages before any automatic publishing
+## Explicitly deferred
 
-1. Create a private/quarantined upload path with narrowly scoped authenticated upload permissions. Verify storage policies before changing them.
-2. Run server-side media validation and malware/container checks.
-3. Extract representative frames and run image moderation on those frames.
-4. Extract audio and transcribe speech using an explicitly approved transcription provider or a tested self-hosted worker. Do not assume this is free.
-5. Moderate the transcript and user-provided metadata.
-6. Combine results: clear only when every required check completed; flagged results are rejected automatically (never sent to human review); uncertain results and any technical failure block publication without publishing.
-7. Add a server-controlled state transition so clients cannot set `approved` directly.
-8. Test owner, admin, member, banned-user, retry, timeout, duplicate-upload, and cleanup cases.
-9. Benchmark latency and cost with representative safe test videos before promising speed or free operation.
+Video-frame/image moderation, audio extraction, speech transcription, and any additional paid media-analysis service are deferred. Text-only moderation cannot detect material inside the video itself; member reports remain important but are not a substitute for visual/audio screening.
 
 ## Security notes
 
 - Keep `OPENAI_API_KEY` only in Supabase Edge Function secrets.
-- Keep Edge Function JWT verification enabled and validate the caller's authenticated user and role before accepting upload-related actions.
+- Keep Edge Function JWT verification enabled and validate the caller's actual user identity server-side.
 - Never put Supabase service-role/secret keys in Flutter or GitHub.
-- Do not expose quarantined media through a public bucket.
+- Do not change production database or storage policies from this prototype.
