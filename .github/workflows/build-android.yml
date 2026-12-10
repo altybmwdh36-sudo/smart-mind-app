@@ -1,5 +1,5 @@
 name: Build SMART MIND Android APK
-# Validates the live YouTube key and builds the latest SMART MIND repair branch.
+# Validates the live YouTube key and builds SMART MIND, including isolated owner-dashboard branches.
 
 on:
   push:
