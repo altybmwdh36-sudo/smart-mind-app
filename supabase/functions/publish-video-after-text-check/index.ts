@@ -78,7 +78,9 @@ Deno.serve(async (req: Request) => {
   });
 
   try {
-    const { data: authData, error: authError } = await admin.auth.getUser(token);
+    const { data: authData, error: authError } = await admin.auth.getUser(
+      token,
+    );
     const user = authData.user;
     if (authError || !user) return json({ error: "invalid_session" }, 401);
 
