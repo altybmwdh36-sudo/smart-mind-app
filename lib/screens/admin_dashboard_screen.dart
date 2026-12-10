@@ -375,21 +375,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                                 onPressed: () {
                                   final id = _managerIdController.text.trim();
                                   final valid = RegExp(
-                                    r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}
-                          ],
-                        ), icon: Icons.admin_panel_settings_outlined),
-                        const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 8),
-                          child: Text('يعرض النشاط عدد مرات فتح التطبيق وآخر اتصال مسجل، وليس مدة المشاهدة.', style: TextStyle(fontSize: 12, color: Colors.grey)),
-                        ),
-                      ],
-                    ),
-                  ),
-      ),
-    );
-  }
-}
-,
+                                    r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
                                   ).hasMatch(id);
                                   if (!valid) {
                                     _notice('أدخل معرّف حساب صحيحاً قبل التعيين.');
