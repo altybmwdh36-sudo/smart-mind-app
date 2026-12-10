@@ -372,7 +372,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                         : 'الفيديو محفوظ مسبقاً.')));
                   },
                 ),
-                if (video.sourceName == 'SMART MIND')
+                if (video.downloadable)
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     textColor: Colors.white,
@@ -503,7 +503,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
               videoKey: video.id,
               videoTitle: video.title,
               videoUrl: video.videoUrl,
-              downloadable: video.sourceName == 'SMART MIND',
+              downloadable: video.downloadable,
               channelId: video.channelId,
               channelName: video.channelName,
               vertical: true,
