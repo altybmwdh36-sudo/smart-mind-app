@@ -7,7 +7,7 @@ export type ModerationResponse = {
 
 export type ModerationDecision =
   | { decision: "text_clear"; categories: Record<string, boolean>; publish_authorized: false }
-  | { decision: "needs_review"; categories: Record<string, boolean>; publish_authorized: false }
+  | { decision: "rejected"; reason: "content_policy_violation"; categories: Record<string, boolean>; publish_authorized: false }
   | { decision: "blocked"; reason: "moderation_unavailable" | "invalid_moderation_response"; publish_authorized: false };
 
 export function parseMetadata(payload: unknown):
@@ -29,7 +29,9 @@ export function decideModeration(result: ModerationResponse): ModerationDecision
     return { decision: "blocked", reason: "invalid_moderation_response", publish_authorized: false };
   }
   return {
-    decision: moderation.flagged ? "needs_review" : "text_clear",
+    ...(moderation.flagged
+      ? { decision: "rejected" as const, reason: "content_policy_violation" as const }
+      : { decision: "text_clear" as const }),
     categories: moderation.categories ?? {},
     publish_authorized: false,
   };
