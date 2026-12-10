@@ -150,16 +150,46 @@ class _VideoSocialActionsState extends State<VideoSocialActions> {
 
   Future<void> _downloadVideo() async {
     if (!widget.downloadable) {
-      _message('التنزيل متاح للفيديوهات المنشورة والمستضافة داخل SMART MIND فقط.');
+      _message('هذا المصدر لا يوفّر تصريحًا أو رابطًا مباشرًا موثوقًا للتنزيل.');
       return;
     }
     if (_busy) return;
     setState(() => _busy = true);
     try {
-      final response = await http.get(Uri.parse(widget.videoUrl));
-      if (response.statusCode < 200 || response.statusCode >= 300 || response.bodyBytes.isEmpty) {
-        throw StateError('download failed');
+      final uri = Uri.tryParse(widget.videoUrl);
+      if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) {
+        throw StateError('A secure direct video URL is required.');
       }
+      final response = await http.get(uri).timeout(const Duration(seconds: 60));
+      if (response.statusCode < 200 || response.statusCode >= 300 ||
+          response.bodyBytes.isEmpty) {
+        throw StateError('Video source rejected the download.');
+      }
+
+      final contentType = (response.headers['content-type'] ?? '')
+          .split(';').first.trim().toLowerCase();
+      if (contentType == 'text/html' || contentType == 'application/json' ||
+          contentType == 'text/plain') {
+        throw StateError('The URL returned a webpage, not a video file.');
+      }
+      final pathExtension = uri.pathSegments.isEmpty
+          ? ''
+          : uri.pathSegments.last.split('.').last.toLowerCase();
+      const allowedExtensions = {'mp4', 'm4v', 'webm', 'ogv', 'mov'};
+      final mimeExtension = contentType == 'video/mp4' ? 'mp4'
+          : contentType == 'video/webm' ? 'webm'
+          : contentType == 'video/ogg' ? 'ogv'
+          : contentType == 'video/quicktime' ? 'mov'
+          : '';
+      final extension = mimeExtension.isNotEmpty
+          ? mimeExtension
+          : (allowedExtensions.contains(pathExtension) ? pathExtension : '');
+      if (extension.isEmpty ||
+          (contentType.isNotEmpty && !contentType.startsWith('video/') &&
+              contentType != 'application/octet-stream')) {
+        throw StateError('The source did not return a supported video file.');
+      }
+
       final safeName = widget.videoTitle
           .replaceAll(RegExp(r'[^\u0600-\u06FFa-zA-Z0-9 _-]'), '')
           .trim()
@@ -167,11 +197,11 @@ class _VideoSocialActionsState extends State<VideoSocialActions> {
       await FileSaver.instance.saveFile(
         name: safeName.isEmpty ? 'smart_mind_video' : safeName,
         bytes: Uint8List.fromList(response.bodyBytes),
-        ext: 'mp4',
+        ext: extension,
       );
-      _message('تم تجهيز الفيديو وحفظه على الهاتف.');
+      _message('تم تنزيل الفيديو وحفظه على الهاتف.');
     } catch (_) {
-      _message('تعذر تنزيل الفيديو. تحقق من الاتصال أو مساحة التخزين.');
+      _message('تعذر تنزيل الملف. قد يكون المصدر رفض التنزيل أو أن الرابط ليس ملف فيديو مباشرًا.');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
