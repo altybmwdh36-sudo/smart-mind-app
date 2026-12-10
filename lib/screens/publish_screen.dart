@@ -231,25 +231,31 @@ class _PublishScreenState extends State<PublishScreen> {
         channelId = null;
       }
 
-      setState(() => _message = 'اكتمل الرفع، جارٍ نشر الفيديو...');
-      try {
-        await client.from('video_submissions').insert({
-          'user_id': user.id,
+      setState(() => _message = 'اكتمل الرفع، جارٍ فحص العنوان والوصف...');
+      final publishResponse = await client.functions.invoke(
+        'publish-video-after-text-check',
+        body: {
           'title': title,
-          'video_url': videoUrl,
-          'storage_path': objectPath,
           'description': description,
-          'status': 'approved',
+          'storage_path': objectPath,
           if (channelId != null) 'channel_id': channelId,
-        });
-      } catch (_) {
-        // Avoid leaving an uploaded object behind when the database insert fails.
-        try {
-          await client.storage.from('smart-mind-videos').remove([objectPath]);
-        } catch (_) {
-          // Preserve the original database error for the user-facing message.
+        },
+      );
+      final publishResult = publishResponse.data;
+      if (publishResult is! Map ||
+          publishResult['decision'] != 'published') {
+        if (publishResult is Map &&
+            publishResult['decision'] == 'rejected') {
+          if (!mounted) return;
+          setState(() {
+            _selectedVideo = null;
+            _titleController.clear();
+            _descriptionController.clear();
+            _message = 'تم رفض الفيديو تلقائياً بسبب مخالفة في العنوان أو الوصف.';
+          });
+          return;
         }
-        rethrow;
+        throw StateError('تعذر تأكيد نتيجة النشر.');
       }
 
       if (!mounted) return;
@@ -259,7 +265,7 @@ class _PublishScreenState extends State<PublishScreen> {
         _selectedVideo = null;
         _titleController.clear();
         _descriptionController.clear();
-        _message = 'تم نشر الفيديو بنجاح وأصبح متاحاً للمشتركين.';
+        _message = 'تم فحص النص ونشر الفيديو بنجاح.';
       });
     } on StorageException catch (e) {
       if (mounted) setState(() => _message = 'تعذر رفع الفيديو: ${e.message}');
