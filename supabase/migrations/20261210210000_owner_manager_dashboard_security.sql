@@ -292,3 +292,23 @@ grant execute on function public.set_smart_mind_manager(uuid,boolean) to authent
 
 comment on table public.smart_mind_owners is
   'Protected owner registry. Add the exact Auth UUID only through Supabase SQL Editor after verifying the owner device identity.';
+
+
+create or replace function public.get_smart_mind_manager_candidates()
+returns table(user_id uuid,username text)
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not public.is_smart_mind_owner() then
+    raise exception 'owner only' using errcode = '42501';
+  end if;
+  return query
+    select p.id,coalesce(p.username,'')
+    from public.profiles p
+    where p.role='member'
+      and not exists(select 1 from public.smart_mind_managers m where m.user_id=p.id)
+    order by p.created_at desc
+    limit 200;
+end;
+$$;
+revoke all on function public.get_smart_mind_manager_candidates() from public,anon;
+grant execute on function public.get_smart_mind_manager_candidates() to authenticated;
