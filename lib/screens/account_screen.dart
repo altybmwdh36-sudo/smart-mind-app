@@ -263,7 +263,7 @@ class _AccountScreenState extends State<AccountScreen> {
                 }
               },
               icon: const Icon(Icons.copy, size: 16),
-              label: const Text('نسخ معرّف الحساب لإعداد المالك'),
+              label: const Text('نسخ معرّف الحساب'),
             ),
           ),
         if (_message != null)
