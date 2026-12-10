@@ -11,6 +11,7 @@ import 'screens/smart_mind_features_screen.dart';
 import 'services/backend.dart';
 import 'services/app_settings.dart';
 import 'services/central_content_engine.dart';
+import 'services/video_service.dart';
 
 Future<void> main() async { WidgetsFlutterBinding.ensureInitialized(); await SmartMindBackend.initialize(); runApp(const SmartMindApp()); }
 const navy = Color(0xFF071D1B), teal = Color(0xFF075B50), gold = Color(0xFF16A68A), page = Color(0xFFF3F5F1), violet = Color(0xFFD6B66C);
