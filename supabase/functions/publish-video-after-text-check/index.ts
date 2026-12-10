@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { checkMetadataText } from "../moderate-video-metadata/moderation.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -36,8 +37,7 @@ Deno.serve(async (req: Request) => {
       return json({ error: "publishing_service_unavailable" }, 503);
     }
   }
-  const openAiKey = Deno.env.get("OPENAI_API_KEY");
-  if (!supabaseUrl || !serviceRoleKey || !openAiKey) {
+  if (!supabaseUrl || !serviceRoleKey) {
     return json({ error: "publishing_service_unavailable" }, 503);
   }
 
@@ -205,7 +205,7 @@ Deno.serve(async (req: Request) => {
       return json({
         decision: "rejected",
         reason: "content_policy_violation",
-        categories,
+        matched_terms: textCheck.matched_terms,
         scope: "title_and_description_only",
       });
     }
