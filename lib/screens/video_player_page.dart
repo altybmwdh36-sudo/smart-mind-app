@@ -249,7 +249,6 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
           FittedBox(
             fit: BoxFit.contain,
             clipBehavior: Clip.hardEdge,
-            filterQuality: FilterQuality.high,
             child: SizedBox(
               width: controller.value.size.width,
               height: controller.value.size.height,
