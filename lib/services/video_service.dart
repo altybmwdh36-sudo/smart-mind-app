@@ -20,9 +20,11 @@ class SmartVideo {
     this.submissionId,
     this.channelId,
     this.channelName,
+    this.downloadable = false,
   });
   final String id, title, description, videoUrl, sourceUrl, sourceName;
   final String? thumbnailUrl, submissionId, channelId, channelName;
+  final bool downloadable;
 }
 
 class VideoSearchException implements Exception {
@@ -92,6 +94,7 @@ class VideoService {
                     submissionId: row['submissionId']?.toString(),
                     channelId: row['channelId']?.toString(),
                     channelName: row['channelName']?.toString(),
+                    downloadable: row['downloadable'] == true,
                   ))
               .where((video) => video.id.isNotEmpty && video.videoUrl.isNotEmpty)
               .toList(growable: false);
@@ -122,6 +125,7 @@ class VideoService {
             'submissionId': video.submissionId,
             'channelId': video.channelId,
             'channelName': video.channelName,
+            'downloadable': video.downloadable,
           }).toList(growable: false);
       await preferences.setString('$_cachePrefix$key', jsonEncode({
         'savedAt': entry.savedAt.toIso8601String(),
@@ -270,7 +274,10 @@ class VideoService {
             description: (row['description'] ?? '').toString(),
             videoUrl: url,
             sourceUrl: url,
-            sourceName: youtubeId != null && youtubeId.isNotEmpty ? 'YouTube' : 'SMART MIND',
+            sourceName: youtubeId != null && youtubeId.isNotEmpty
+                ? 'YouTube'
+                : (_isSmartMindHostedVideoUrl(url) ? 'SMART MIND' : 'مصدر خارجي'),
+            downloadable: _isSmartMindHostedVideoUrl(url),
             submissionId: (row['id'] ?? '').toString(),
             channelId: row['channel_id']?.toString(),
             channelName: channel?['name']?.toString(),
@@ -369,6 +376,26 @@ class VideoService {
     return const [];
   }
 
+  bool _isSmartMindHostedVideoUrl(String rawUrl) {
+    final uri = Uri.tryParse(rawUrl);
+    const configuredBackend = String.fromEnvironment('SUPABASE_URL');
+    final backend = Uri.tryParse(configuredBackend);
+    if (uri == null || backend == null || backend.host.isEmpty ||
+        uri.scheme != 'https' || uri.host.toLowerCase() != backend.host.toLowerCase()) {
+      return false;
+    }
+    final parts = uri.pathSegments;
+    return parts.length >= 6 && parts[0] == 'storage' && parts[1] == 'v1' &&
+        parts[2] == 'object' && parts[3] == 'public' &&
+        parts[4] == 'smart-mind-videos';
+  }
+
+  bool _hasReusableDownloadLicense(String? rawLicense) {
+    final license = (rawLicense ?? '').toLowerCase().replaceAll('-', ' ').trim();
+    return license.contains('cc0') || license.contains('public domain') ||
+        license.contains('cc by') || license.contains('cc by sa');
+  }
+
   SmartVideo _toSmartVideo(VideoResult video) => SmartVideo(
     id: video.source == 'YouTube'
         ? 'YouTube:${video.id}'
@@ -381,6 +408,7 @@ class VideoService {
     sourceUrl: video.sourcePageUrl ?? video.videoUrl,
     sourceName: video.source,
     thumbnailUrl: video.thumbnailUrl,
+    downloadable: _hasReusableDownloadLicense(video.license),
   );
 
   void dispose() { _client?.close(); }

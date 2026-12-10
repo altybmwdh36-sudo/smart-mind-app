@@ -53,6 +53,8 @@ void main() {
     expect(videos.single.id, 'nasa:GOOD-1');
     expect(videos.single.title, 'Space video');
     expect(videos.single.videoUrl, 'https://images-assets.nasa.gov/video/good/movie.mp4');
+    expect(videos.single.downloadable, isFalse,
+        reason: 'A playable NASA URL alone is not proof of a download license.');
     service.dispose();
   });
 
@@ -236,6 +238,50 @@ void main() {
     expect(cachedResults.single.id, 'nasa:PERSIST-1');
     expect(secondClientRequests, 0);
     secondService.dispose();
+  });
+
+
+  test('Wikimedia results expose download only when a reusable license is present', () async {
+    final client = MockClient((request) async {
+      if (request.url.host == 'commons.wikimedia.org') {
+        return http.Response(
+          jsonEncode({
+            'query': {
+              'pages': {
+                '10': {
+                  'pageid': 10,
+                  'title': 'File:lesson.mp4',
+                  'imageinfo': [{
+                    'url': 'https://upload.wikimedia.org/example/lesson.mp4',
+                    'thumburl': 'https://upload.wikimedia.org/example/thumb.jpg',
+                    'extmetadata': {
+                      'LicenseShortName': {'value': 'CC BY-SA 4.0'},
+                      'ImageDescription': {'value': 'Educational video'}
+                    }
+                  }]
+                }
+              }
+            }
+          }),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+      if (request.url.host == 'archive.org') {
+        return http.Response('{"response":{"docs":[]}}', 200);
+      }
+      if (request.url.host == 'images-api.nasa.gov') {
+        return http.Response('{"collection":{"items":[]}}', 200);
+      }
+      return http.Response('not found', 404);
+    });
+
+    final service = VideoService(client: client);
+    final videos = await service.search('lesson');
+    expect(videos, hasLength(1));
+    expect(videos.single.sourceName, 'Wikimedia Commons');
+    expect(videos.single.downloadable, isTrue);
+    service.dispose();
   });
 
 }
