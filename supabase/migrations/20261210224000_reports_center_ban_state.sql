@@ -1,5 +1,7 @@
 -- Add a ban-state indicator to the independent reports center.
-create or replace function public.get_smart_mind_dashboard_reports()
+drop function if exists public.get_smart_mind_dashboard_reports();
+
+create function public.get_smart_mind_dashboard_reports()
 returns table(
   report_id bigint,
   reporter_username text,
