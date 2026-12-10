@@ -237,6 +237,7 @@ class _PublishScreenState extends State<PublishScreen> {
           'user_id': user.id,
           'title': title,
           'video_url': videoUrl,
+          'storage_path': objectPath,
           'description': description,
           'status': 'approved',
           if (channelId != null) 'channel_id': channelId,
