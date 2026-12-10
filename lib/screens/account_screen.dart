@@ -194,18 +194,22 @@ class _AccountScreenState extends State<AccountScreen> {
                   ),
           ),
         ),
-        const Card(
+        Card(
           child: ListTile(
-            leading: Icon(Icons.verified_user_outlined),
-            title: Text('مالك التطبيق'),
-            subtitle: Text('أبو الطيب معوضه'),
+            leading: const Icon(Icons.verified_user_outlined),
+            title: const Text('مالك التطبيق'),
+            subtitle: const Text('أبو الطيب معوضه • اضغط لفتح لوحة التحكم'),
+            trailing: const Icon(Icons.chevron_left),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const AdminDashboardScreen()),
+            ),
           ),
         ),
-        if (_isAdmin)
+        if (_isAdmin && !_isOwner)
           Card(
             child: ListTile(
               leading: const Icon(Icons.admin_panel_settings_outlined),
-              title: Text(_isOwner ? 'لوحة تحكم المالك' : 'لوحة تحكم المدير'),
+              title: const Text('لوحة تحكم المدير'),
               subtitle: const Text('إدارة المشتركين والنشاط والبلاغات والفيديوهات.'),
               trailing: const Icon(Icons.chevron_left),
               onTap: () => Navigator.of(context).push(
