@@ -3,7 +3,6 @@ const BLOCKED_TERMS = [
   "يا غبي",
   "غبي",
   "احمق",
-  "أحمق",
   "fuck",
   "shit",
   "bitch",
