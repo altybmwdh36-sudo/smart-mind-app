@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../services/backend.dart';
 import 'channels_screen.dart';
+import 'admin_dashboard_screen.dart';
 import 'settings_screen.dart';
 
 class AccountScreen extends StatefulWidget {
@@ -14,6 +16,8 @@ class _AccountScreenState extends State<AccountScreen> {
   int? _subscriberCount;
   String _username = '';
   bool _freeSubscriptionActive = false;
+  bool _isOwner = false;
+  bool _isAdmin = false;
   bool _loading = true;
   String? _message;
 
@@ -39,7 +43,15 @@ class _AccountScreenState extends State<AccountScreen> {
       final count = await _client.rpc('get_smart_mind_subscriber_count');
       String username = '';
       bool subscriptionActive = false;
+      bool isOwner = false;
+      bool isAdmin = false;
       if (_user != null) {
+        try {
+          isOwner = await _client.rpc('is_smart_mind_owner') == true;
+          isAdmin = await _client.rpc('is_smart_mind_admin_or_owner') == true;
+        } catch (_) {
+          // Dashboard stays hidden until the protected database migration is installed.
+        }
         final profile = await _client.from('profiles')
             .select('username')
             .eq('id', _user!.id)
@@ -58,6 +70,8 @@ class _AccountScreenState extends State<AccountScreen> {
         _subscriberCount = (count as num).toInt();
         _username = username;
         _freeSubscriptionActive = subscriptionActive;
+        _isOwner = isOwner;
+        _isAdmin = isAdmin;
         _message = null;
       });
     } catch (_) {
@@ -187,6 +201,18 @@ class _AccountScreenState extends State<AccountScreen> {
             subtitle: Text('أبو الطيب معوضه'),
           ),
         ),
+        if (_isAdmin)
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.admin_panel_settings_outlined),
+              title: Text(_isOwner ? 'لوحة تحكم المالك' : 'لوحة تحكم المدير'),
+              subtitle: const Text('إدارة المشتركين والنشاط والبلاغات والفيديوهات.'),
+              trailing: const Icon(Icons.chevron_left),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const AdminDashboardScreen()),
+              ),
+            ),
+          ),
         Card(
           child: ListTile(
             leading: const Icon(Icons.video_library_outlined),
@@ -224,6 +250,22 @@ class _AccountScreenState extends State<AccountScreen> {
             ]),
           ),
         ),
+        if (_user != null)
+          Align(
+            alignment: Alignment.center,
+            child: TextButton.icon(
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(text: _user!.id));
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('تم نسخ معرّف جلسة الحساب.')),
+                  );
+                }
+              },
+              icon: const Icon(Icons.copy, size: 16),
+              label: const Text('نسخ معرّف الحساب لإعداد المالك'),
+            ),
+          ),
         if (_message != null)
           Padding(
             padding: const EdgeInsets.only(top: 12),
