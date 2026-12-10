@@ -194,13 +194,11 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     if (_isYoutube && _youtubeController != null) {
       return LayoutBuilder(
         builder: (context, constraints) {
-          // Fill the portrait viewport with a 16:9 YouTube player and clip its sides.
+          // Keep the complete original YouTube frame visible without cropping.
           final videoRatio = 16 / 9;
           final viewportWidth = constraints.maxWidth;
           final viewportHeight = constraints.maxHeight;
-          // Scale the 16:9 player to cover the available portrait stage.
-          // The stage clips the sides instead of leaving dark bands above/below.
-          final playerWidth = viewportWidth / viewportHeight > videoRatio
+          final playerWidth = viewportWidth / viewportHeight < videoRatio
               ? viewportWidth
               : viewportHeight * videoRatio;
           final playerHeight = playerWidth / videoRatio;
@@ -247,10 +245,11 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
         fit: StackFit.expand,
         alignment: Alignment.center,
         children: [
-          // Fill the available stage; portrait playback may crop the outer edges of landscape videos.
+          // Preserve the source aspect ratio and show the complete frame.
           FittedBox(
-            fit: BoxFit.cover,
+            fit: BoxFit.contain,
             clipBehavior: Clip.hardEdge,
+            filterQuality: FilterQuality.high,
             child: SizedBox(
               width: controller.value.size.width,
               height: controller.value.size.height,
