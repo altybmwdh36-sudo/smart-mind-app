@@ -81,6 +81,8 @@ begin
 end;
 $$;
 
+drop function if exists public.get_smart_mind_dashboard_reports();
+
 create or replace function public.get_smart_mind_dashboard_reports()
 returns table(
   report_id bigint,
