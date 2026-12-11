@@ -15,7 +15,17 @@ class SmartMindBackend {
       throw StateError('Supabase URL or publishable key is missing from the release configuration.');
     }
 
-    await Supabase.initialize(url: url, publishableKey: key);
+    await Supabase.initialize(
+      url: url,
+      publishableKey: key,
+      authOptions: FlutterAuthClientOptions(
+        // Accept only SMART MIND's own magic-link callback. This makes the
+        // app-link handoff deterministic instead of relying on generic URI
+        // detection, while leaving unrelated app links untouched.
+        detectSessionInUriPredicate: (uri) =>
+            uri.scheme == 'smartmind' && uri.host == 'login-callback',
+      ),
+    );
     final auth = Supabase.instance.client.auth;
 
     // Supabase Flutter persists its auth session locally across normal app
