@@ -12,6 +12,7 @@ class YouTubeDataEngine implements VideoEngine {
   final String _apiKey;
   String? _nextPageToken;
   String? _lastQuery;
+  String? _lastChannelId;
 
   bool get hasMore => _nextPageToken != null && _nextPageToken!.isNotEmpty;
 
@@ -21,18 +22,36 @@ class YouTubeDataEngine implements VideoEngine {
   @override
   Future<List<VideoResult>> search(String query, {int limit = 15}) async {
     _lastQuery = query.trim();
+    _lastChannelId = null;
     _nextPageToken = null;
     return _fetchPage(_lastQuery!, limit: limit, pageToken: null);
+  }
+
+  Future<List<VideoResult>> searchFromChannel(
+    String channelId,
+    String query, {
+    int limit = 15,
+  }) async {
+    _lastQuery = query.trim();
+    _lastChannelId = channelId.trim();
+    _nextPageToken = null;
+    if (_lastChannelId!.isEmpty) return const [];
+    return _fetchPage(
+      _lastQuery!,
+      limit: limit,
+      pageToken: null,
+      channelId: _lastChannelId,
+    );
   }
 
   Future<List<VideoResult>> loadMore({int limit = 15}) async {
     final term = _lastQuery;
     final token = _nextPageToken;
     if (term == null || term.isEmpty || token == null || token.isEmpty) return [];
-    return _fetchPage(term, limit: limit, pageToken: token);
+    return _fetchPage(term, limit: limit, pageToken: token, channelId: _lastChannelId);
   }
 
-  Future<List<VideoResult>> _fetchPage(String term, {required int limit, required String? pageToken}) async {
+  Future<List<VideoResult>> _fetchPage(String term, {required int limit, required String? pageToken, String? channelId}) async {
     if (_apiKey.isEmpty) throw StateError('YOUTUBE_API_KEY is not configured');
     if (term.isEmpty) return [];
     final params = <String, String>{
@@ -40,6 +59,7 @@ class YouTubeDataEngine implements VideoEngine {
       'maxResults': limit.clamp(1, 15).toString(),
       'safeSearch': 'strict', 'videoEmbeddable': 'true',
       'regionCode': 'YE', 'relevanceLanguage': 'ar', 'key': _apiKey,
+      if (channelId != null && channelId.isNotEmpty) 'channelId': channelId,
     };
     if (pageToken != null && pageToken.isNotEmpty) params['pageToken'] = pageToken;
     final uri = Uri.https('youtube.googleapis.com', '/youtube/v3/search', params);
