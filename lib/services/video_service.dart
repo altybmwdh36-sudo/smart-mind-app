@@ -55,6 +55,7 @@ class VideoService {
   final Map<String, _VideoCacheEntry> _cache = <String, _VideoCacheEntry>{};
   Map<String, String> _lastSourceErrors = const {};
   bool _youtubeTemporarilyUnavailable = false;
+  bool _channelSearchActive = false;
   Future<void>? _cacheLoadFuture;
 
   static const Duration _cacheFreshFor = Duration(minutes: 5);
@@ -194,6 +195,7 @@ class VideoService {
     _lastSearchTerm = term;
     _continuationQueryIndex = 0;
     _youtubeTemporarilyUnavailable = false;
+    _channelSearchActive = true;
     _lastSourceErrors = const {};
     _seenVideoIds.clear();
     if (_youtubeEngine == null) {
@@ -220,6 +222,7 @@ class VideoService {
     _lastSearchTerm = term;
     _continuationQueryIndex = 0;
     _youtubeTemporarilyUnavailable = false;
+    _channelSearchActive = false;
     _lastSourceErrors = const {};
     _seenVideoIds.clear();
     await _ensureCacheLoaded();
@@ -328,14 +331,29 @@ class VideoService {
 
   /// True while any provider continuation topic remains. Kept under the
   /// legacy getter name because the UI already uses it to request more.
-  bool get hasMore =>
-      ((_youtubeEngine?.hasMore ?? false) && !_youtubeTemporarilyUnavailable) ||
-      _continuationQueryIndex < _continuationQueries.length;
+  bool get hasMore => _channelSearchActive
+      ? ((_youtubeEngine?.hasMore ?? false) && !_youtubeTemporarilyUnavailable)
+      : (((_youtubeEngine?.hasMore ?? false) && !_youtubeTemporarilyUnavailable) ||
+          _continuationQueryIndex < _continuationQueries.length);
 
   bool get hasMoreYouTube => hasMore;
 
   Future<List<SmartVideo>> loadMore() async {
     if (_lastSearchTerm == null || !hasMore) return const [];
+
+    if (_channelSearchActive) {
+      final engine = _youtubeEngine;
+      if (engine == null || !engine.hasMore) return const [];
+      final page = await engine.loadMore(limit: 15);
+      final videos = <SmartVideo>[];
+      for (final result in page) {
+        final video = _toSmartVideo(result);
+        if (_seenVideoIds.add(video.id) && !_isClearlyUnsuitable(video)) {
+          videos.add(video);
+        }
+      }
+      return List.unmodifiable(videos);
+    }
 
     // A failed YouTube request (including quota exhaustion) must not block
     // other independent providers. Mark it unavailable for this feed session
