@@ -474,12 +474,6 @@ class _HomePageState extends State<HomePage> {
   }
 
   Widget _reels() {
-    // IndexedStack builds every tab, including hidden Reels. Do not create its
-    // video player until the user opens Reels; otherwise autoPlay starts audio
-    // over the Home screen while the player itself is invisible.
-    if (_tab != 2) {
-      return const SizedBox.expand();
-    }
     if (_videos.isEmpty) {
       return Container(
         color: const Color(0xFF071D1B),
