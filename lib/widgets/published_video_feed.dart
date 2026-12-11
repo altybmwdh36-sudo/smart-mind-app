@@ -4,7 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../services/backend.dart';
 import '../services/video_service.dart';
 import '../widgets/video_social_actions.dart';
-import 'video_player_page.dart';
+import '../screens/video_player_page.dart';
 
 class PublishedVideoFeed extends StatefulWidget {
   const PublishedVideoFeed({super.key});
