@@ -668,11 +668,11 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
           header,
           Expanded(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(flex: 6, child: Container(
+              Expanded(flex: 7, child: Container(
                 color: Colors.black, alignment: Alignment.center,
                 child: isCurrent ? ClipRect(child: _player(containVideo: true))
                   : const Center(child: CircularProgressIndicator(color: _turquoise)))),
-              Expanded(flex: 4, child: Container(
+              Expanded(flex: 3, child: Container(
                 color: _screenNavy,
                 child: SingleChildScrollView(
                   physics: const ClampingScrollPhysics(),
