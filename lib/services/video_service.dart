@@ -198,10 +198,11 @@ class VideoService {
     _channelSearchActive = true;
     _lastSourceErrors = const {};
     _seenVideoIds.clear();
-    if (_youtubeEngine == null) {
+    final youtubeEngine = _youtubeEngine;
+    if (youtubeEngine == null) {
       throw const VideoSearchException('مصدر دروس الأستاذ محمد الدوكري غير متاح حالياً.');
     }
-    final results = await _youtubeEngine!.searchFromChannel(
+    final results = await youtubeEngine.searchFromChannel(
       channelId,
       term,
       limit: 15,
