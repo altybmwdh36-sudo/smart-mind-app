@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -20,6 +21,7 @@ class _AccountScreenState extends State<AccountScreen> {
   bool _isAdmin = false;
   bool _loading = true;
   String? _message;
+  StreamSubscription<AuthState>? _authSubscription;
 
   SupabaseClient get _client => Supabase.instance.client;
   User? get _user => _client.auth.currentUser;
@@ -27,7 +29,16 @@ class _AccountScreenState extends State<AccountScreen> {
   @override
   void initState() {
     super.initState();
+    _authSubscription = _client.auth.onAuthStateChange.listen((data) {
+      if (data.event == AuthChangeEvent.signedIn) _loadAccount();
+    });
     _loadAccount();
+  }
+
+  @override
+  void dispose() {
+    _authSubscription?.cancel();
+    super.dispose();
   }
 
   Future<void> _loadAccount() async {
@@ -39,46 +50,109 @@ class _AccountScreenState extends State<AccountScreen> {
       return;
     }
     if (mounted) setState(() => _loading = true);
-    try {
-      final count = await _client.rpc('get_smart_mind_subscriber_count');
-      String username = '';
-      bool subscriptionActive = false;
-      bool isOwner = false;
-      bool isAdmin = false;
-      if (_user != null) {
-        try {
-          isOwner = await _client.rpc('is_smart_mind_owner') == true;
-          isAdmin = await _client.rpc('is_smart_mind_admin_or_owner') == true;
-        } catch (_) {
-          // Dashboard stays hidden until the protected database migration is installed.
-        }
+
+    final user = _user;
+    String username = '';
+    bool subscriptionActive = false;
+    bool isOwner = false;
+    bool isAdmin = false;
+    int? count;
+    String? loadMessage;
+
+    // Check protected permissions independently so a count/profile query
+    // failure cannot hide the owner's entry point.
+    if (user != null) {
+      try { isOwner = await _client.rpc('is_smart_mind_owner') == true; } catch (_) {}
+      try { isAdmin = await _client.rpc('is_smart_mind_admin_or_owner') == true; } catch (_) {}
+      try {
         final profile = await _client.from('profiles')
             .select('username')
-            .eq('id', _user!.id)
+            .eq('id', user.id)
             .maybeSingle();
         username = (profile?['username'] ?? '').toString().trim();
+      } catch (_) {
+        loadMessage = 'تعذر تحميل اسم المشترك. تحقق من الاتصال.';
+      }
+      try {
         final subscription = await _client.from('subscriptions')
             .select('status, plan')
-            .eq('user_id', _user!.id)
+            .eq('user_id', user.id)
             .maybeSingle();
         subscriptionActive = subscription != null &&
             subscription['plan'] == 'free' &&
             subscription['status'] == 'active';
-      }
-      if (!mounted) return;
-      setState(() {
-        _subscriberCount = (count as num).toInt();
-        _username = username;
-        _freeSubscriptionActive = subscriptionActive;
-        _isOwner = isOwner;
-        _isAdmin = isAdmin;
-        _message = null;
-      });
+      } catch (_) {}
+    }
+
+    try {
+      final result = await _client.rpc('get_smart_mind_subscriber_count');
+      if (result is num) count = result.toInt();
     } catch (_) {
-      if (mounted) setState(() =>
-          _message = 'تعذر تحميل بيانات الحساب وعدد المشتركين. تحقق من الاتصال.');
-    } finally {
-      if (mounted) setState(() => _loading = false);
+      loadMessage ??= 'تعذر تحميل عدد المشتركين. تحقق من الاتصال.';
+    }
+
+    if (!mounted) return;
+    setState(() {
+      _subscriberCount = count;
+      _username = username;
+      _freeSubscriptionActive = subscriptionActive;
+      _isOwner = isOwner;
+      _isAdmin = isAdmin;
+      _message = loadMessage;
+      _loading = false;
+    });
+  }
+
+  Future<void> _signInOwner() async {
+    final controller = TextEditingController();
+    final email = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: const Text('دخول مالك التطبيق'),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            keyboardType: TextInputType.emailAddress,
+            textInputAction: TextInputAction.done,
+            decoration: const InputDecoration(
+              labelText: 'البريد الإلكتروني للمالك',
+              hintText: 'أدخل البريد المرتبط بحساب المالك',
+              prefixIcon: Icon(Icons.email_outlined),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('إلغاء'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, controller.text.trim()),
+              child: const Text('إرسال رابط الدخول'),
+            ),
+          ],
+        ),
+      ),
+    );
+    controller.dispose();
+    if (email == null || !mounted) return;
+    if (!email.contains('@') || email.startsWith('@') || email.endsWith('@')) {
+      setState(() => _message = 'أدخل بريداً إلكترونياً صحيحاً.');
+      return;
+    }
+    try {
+      await _client.auth.signInWithOtp(
+        email: email,
+        shouldCreateUser: false,
+        emailRedirectTo: 'smartmind://login-callback/',
+      );
+      if (mounted) setState(() => _message =
+          'إذا كان البريد مرتبطاً بحساب المالك، فسيصلك رابط دخول. افتح الرابط من هذا الهاتف للعودة إلى التطبيق.');
+    } on AuthException catch (error) {
+      if (mounted) setState(() => _message = 'تعذر إرسال رابط الدخول: ${error.message}');
+    } catch (_) {
+      if (mounted) setState(() => _message = 'تعذر إرسال رابط الدخول حالياً. تحقق من الاتصال وإعداد رابط العودة في Supabase.');
     }
   }
 
@@ -194,6 +268,16 @@ class _AccountScreenState extends State<AccountScreen> {
                   ),
           ),
         ),
+        if (!_isOwner)
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.lock_person_outlined),
+              title: const Text('دخول المالك'),
+              subtitle: const Text('استعادة جلسة المالك الآمنة عبر البريد الإلكتروني.'),
+              trailing: const Icon(Icons.chevron_left),
+              onTap: _signInOwner,
+            ),
+          ),
         if (_isOwner)
           Card(
             child: ListTile(
