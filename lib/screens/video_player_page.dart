@@ -44,6 +44,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
   Duration _filePositionBeforeLifecycle = Duration.zero;
   bool _resumeYoutubeAfterLifecycle = false;
   double _youtubePositionBeforeLifecycle = 0;
+  Future<void>? _pendingPlaybackCapture;
 
   SmartVideo get _video => _videos[_index];
   bool get _isYoutube => _video.sourceName == 'YouTube';
@@ -83,11 +84,17 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
       _filePositionBeforeLifecycle = file.value.position;
       _resumeFileAfterLifecycle = true;
     }
-    final youtube = _youtubeController;
-    if (youtube != null) unawaited(_captureYoutubePlayback(youtube));
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) unawaited(_restorePlaybackAfterInterruption());
-    });
+    // YouTube's iframe reports its playback state asynchronously. Wait for
+    // the position capture to finish before attempting to restore after resize;
+    // otherwise rotation can race the capture and leave the player paused.
+    final capture = _capturePlaybackBeforeInterruption();
+    _pendingPlaybackCapture = capture;
+    unawaited(capture.whenComplete(() {
+      if (!mounted) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_restorePlaybackAfterInterruption());
+      });
+    }));
   }
 
   Future<void> _capturePlaybackBeforeInterruption() async {
@@ -114,6 +121,11 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
 
   Future<void> _restorePlaybackAfterInterruption() async {
     if (!mounted || widget.embedded) return;
+    final pendingCapture = _pendingPlaybackCapture;
+    if (pendingCapture != null) {
+      try { await pendingCapture; } catch (_) {}
+      if (!mounted) return;
+    }
     final file = _fileController;
     if (_resumeFileAfterLifecycle &&
         file != null && file.value.isInitialized) {
