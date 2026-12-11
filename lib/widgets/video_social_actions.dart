@@ -33,6 +33,8 @@ class VideoSocialActions extends StatefulWidget {
 
 class _VideoSocialActionsState extends State<VideoSocialActions> {
   bool _busy = false;
+  bool _liked = false;
+  bool _likeBusy = false;
   bool _subscribed = false;
   bool _alertsEnabled = true;
   int _subscriberCount = 0;
@@ -44,12 +46,62 @@ class _VideoSocialActionsState extends State<VideoSocialActions> {
   void initState() {
     super.initState();
     _loadChannelState();
+    _loadLikeState();
   }
 
   @override
   void didUpdateWidget(covariant VideoSocialActions oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.channelId != widget.channelId) _loadChannelState();
+    if (oldWidget.videoKey != widget.videoKey) _loadLikeState();
+  }
+
+  Future<void> _loadLikeState() async {
+    final user = _db.auth.currentUser;
+    if (user == null) {
+      if (mounted) setState(() => _liked = false);
+      return;
+    }
+    try {
+      final row = await _db.from('video_likes')
+          .select('video_key')
+          .eq('video_key', widget.videoKey)
+          .eq('user_id', user.id)
+          .maybeSingle();
+      if (mounted) setState(() => _liked = row != null);
+    } catch (_) {
+      // Keep the action usable; the migration may still be propagating.
+    }
+  }
+
+  Future<void> _toggleLike() async {
+    final user = _db.auth.currentUser;
+    if (user == null) {
+      _message('سجّل الاشتراك المجاني أولاً للإعجاب بالفيديو.');
+      return;
+    }
+    if (_likeBusy) return;
+    setState(() => _likeBusy = true);
+    try {
+      if (_liked) {
+        await _db.from('video_likes').delete()
+            .eq('video_key', widget.videoKey)
+            .eq('user_id', user.id);
+        if (mounted) setState(() => _liked = false);
+      } else {
+        await _db.from('video_likes').insert({
+          'video_key': widget.videoKey,
+          'user_id': user.id,
+        });
+        if (mounted) setState(() => _liked = true);
+      }
+    } on PostgrestException catch (e) {
+      _message(e.message);
+    } catch (_) {
+      _message('تعذر تسجيل الإعجاب. حاول مرة أخرى.');
+    } finally {
+      if (mounted) setState(() => _likeBusy = false);
+    }
   }
 
   Future<void> _loadChannelState() async {
@@ -361,6 +413,8 @@ class _VideoSocialActionsState extends State<VideoSocialActions> {
   @override
   Widget build(BuildContext context) {
     final actions = <Widget>[
+      _action(_likeBusy ? Icons.hourglass_top : (_liked ? Icons.thumb_up : Icons.thumb_up_alt_outlined),
+          _liked ? 'أعجبني' : 'إعجاب', _toggleLike, active: _liked),
       _action(Icons.share_outlined, 'مشاركة', _shareVideo),
       _action(Icons.mode_comment_outlined, 'تعليق', _openComments),
       _action(_busy ? Icons.hourglass_top : Icons.download_outlined, 'تنزيل', _downloadVideo),
