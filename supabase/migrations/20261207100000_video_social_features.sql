@@ -70,7 +70,7 @@ create table if not exists public.user_notifications (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
   channel_id uuid references public.channels(id) on delete cascade,
-  video_id uuid references public.video_submissions(id) on delete cascade,
+  video_id bigint references public.video_submissions(id) on delete cascade,
   title text not null,
   created_at timestamptz not null default now(),
   read_at timestamptz
@@ -91,10 +91,12 @@ begin
     insert into public.user_notifications(user_id, channel_id, video_id, title)
     select s.subscriber_id, new.channel_id, new.id, 'فيديو جديد: ' || new.title
     from public.channel_subscriptions s
+    join public.channels c on c.id = s.channel_id
     left join public.channel_notification_preferences p
       on p.channel_id = s.channel_id and p.user_id = s.subscriber_id
     where s.channel_id = new.channel_id
       and s.subscriber_id <> new.user_id
+      and c.notifications_enabled
       and coalesce(p.enabled, true);
   end if;
   return new;

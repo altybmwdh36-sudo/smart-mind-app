@@ -29,7 +29,7 @@ class VideoPlayerPage extends StatefulWidget {
   State<VideoPlayerPage> createState() => _VideoPlayerPageState();
 }
 
-class _VideoPlayerPageState extends State<VideoPlayerPage> {
+class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingObserver {
   VideoPlayerController? _fileController;
   YoutubePlayerController? _youtubeController;
   late int _index;
@@ -40,6 +40,10 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
   String? _error;
   bool _loading = true;
   int _loadToken = 0;
+  bool _resumeFileAfterLifecycle = false;
+  Duration _filePositionBeforeLifecycle = Duration.zero;
+  bool _resumeYoutubeAfterLifecycle = false;
+  double _youtubePositionBeforeLifecycle = 0;
 
   SmartVideo get _video => _videos[_index];
   bool get _isYoutube => _video.sourceName == 'YouTube';
@@ -47,11 +51,92 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
   @override
   void initState() {
     super.initState();
+    if (!widget.embedded) WidgetsBinding.instance.addObserver(this);
     _videos = List<SmartVideo>.of(widget.videos);
     _hasMore = widget.onLoadMore != null;
     _index = widget.initialIndex.clamp(0, _videos.length - 1).toInt();
     _pageController = PageController(initialPage: _index);
     _initializeVideo();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (widget.embedded) return;
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      unawaited(_capturePlaybackBeforeInterruption());
+    } else if (state == AppLifecycleState.resumed) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_restorePlaybackAfterInterruption());
+      });
+    }
+  }
+
+  @override
+  void didChangeMetrics() {
+    if (widget.embedded) return;
+    // Rotation can resize the native video surface without disposing this page.
+    // Remember the active position and re-assert playback after the new layout.
+    final file = _fileController;
+    if (file != null && file.value.isInitialized && file.value.isPlaying) {
+      _filePositionBeforeLifecycle = file.value.position;
+      _resumeFileAfterLifecycle = true;
+    }
+    final youtube = _youtubeController;
+    if (youtube != null) unawaited(_captureYoutubePlayback(youtube));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_restorePlaybackAfterInterruption());
+    });
+  }
+
+  Future<void> _capturePlaybackBeforeInterruption() async {
+    final file = _fileController;
+    if (file != null && file.value.isInitialized && file.value.isPlaying) {
+      _filePositionBeforeLifecycle = file.value.position;
+      _resumeFileAfterLifecycle = true;
+    }
+    final youtube = _youtubeController;
+    if (youtube != null) await _captureYoutubePlayback(youtube);
+  }
+
+  Future<void> _captureYoutubePlayback(YoutubePlayerController controller) async {
+    try {
+      final state = await controller.playerState;
+      if (state == PlayerState.playing && identical(controller, _youtubeController)) {
+        _youtubePositionBeforeLifecycle = await controller.currentTime;
+        _resumeYoutubeAfterLifecycle = true;
+      }
+    } catch (_) {
+      // The embedded web player may be transitioning between native surfaces.
+    }
+  }
+
+  Future<void> _restorePlaybackAfterInterruption() async {
+    if (!mounted || widget.embedded) return;
+    final file = _fileController;
+    if (_resumeFileAfterLifecycle &&
+        file != null && file.value.isInitialized) {
+      final position = _filePositionBeforeLifecycle;
+      _resumeFileAfterLifecycle = false;
+      try {
+        await file.seekTo(position);
+        await file.play();
+      } catch (_) {
+        // Keep the current player state if the platform is still rebuilding its surface.
+      }
+    }
+    final youtube = _youtubeController;
+    if (_resumeYoutubeAfterLifecycle && youtube != null) {
+      final position = _youtubePositionBeforeLifecycle;
+      _resumeYoutubeAfterLifecycle = false;
+      try {
+        await youtube.seekTo(seconds: position, allowSeekAhead: true);
+        await youtube.playVideo();
+      } catch (_) {
+        // The iframe can briefly be unavailable during an orientation transition.
+      }
+    }
   }
 
   Future<void> _initializeVideo() async {
@@ -201,6 +286,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
 
   @override
   void dispose() {
+    if (!widget.embedded) WidgetsBinding.instance.removeObserver(this);
     _loadToken++;
     _pageController.dispose();
     if (widget.embedded) {

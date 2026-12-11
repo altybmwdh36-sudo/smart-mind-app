@@ -1,9 +1,34 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../services/app_settings.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
+
+  Future<void> _confirmExit(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: const Text('الخروج من التطبيق'),
+          content: const Text('هل تريد الخروج من التطبيق؟ لن يتم تسجيل الخروج من حسابك ولن تُحذف بياناتك.'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('إلغاء'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('خروج'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (confirmed == true) await SystemNavigator.pop();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -28,6 +53,15 @@ class SettingsScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 18),
+              const Text('الخروج', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.exit_to_app_rounded, color: Colors.redAccent),
+                  title: const Text('الخروج من التطبيق'),
+                  subtitle: const Text('إغلاق التطبيق دون تسجيل الخروج من حسابك أو حذف بياناتك.'),
+                  onTap: () => _confirmExit(context),
+                ),
+              ),
               const Text('حول التطبيق', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
               const Card(
                 child: ListTile(
