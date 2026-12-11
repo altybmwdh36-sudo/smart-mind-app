@@ -70,7 +70,7 @@ create table if not exists public.user_notifications (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
   channel_id uuid references public.channels(id) on delete cascade,
-  video_id uuid references public.video_submissions(id) on delete cascade,
+  video_id bigint references public.video_submissions(id) on delete cascade,
   title text not null,
   created_at timestamptz not null default now(),
   read_at timestamptz
