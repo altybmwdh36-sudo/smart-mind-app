@@ -37,6 +37,7 @@ class _VideoSocialActionsState extends State<VideoSocialActions> {
   bool _likeBusy = false;
   bool _subscribed = false;
   bool _alertsEnabled = true;
+  bool _commentsEnabled = true;
   int _subscriberCount = 0;
 
   SupabaseClient get _db => Supabase.instance.client;
@@ -105,12 +106,22 @@ class _VideoSocialActionsState extends State<VideoSocialActions> {
   }
 
   Future<void> _loadChannelState() async {
-    if (!_hasChannel || _db.auth.currentUser == null) {
+    if (!_hasChannel) {
+      if (mounted) setState(() => _commentsEnabled = true);
       return;
     }
     try {
       final channelId = widget.channelId!;
-      final userId = _db.auth.currentUser!.id;
+      final channel = await _db.from('channels')
+          .select('comments_enabled')
+          .eq('id', channelId)
+          .maybeSingle();
+      if (mounted) {
+        setState(() => _commentsEnabled = channel == null || channel['comments_enabled'] != false);
+      }
+      final currentUser = _db.auth.currentUser;
+      if (currentUser == null) return;
+      final userId = currentUser.id;
       final count = await _db.rpc(
         'get_smart_mind_channel_subscriber_count',
         params: {'p_channel_id': channelId},
@@ -128,6 +139,7 @@ class _VideoSocialActionsState extends State<VideoSocialActions> {
         _subscriberCount = (count as num).toInt();
         _subscribed = mine != null;
         _alertsEnabled = preference == null ? true : preference['enabled'] == true;
+        _commentsEnabled = channel == null || channel['comments_enabled'] != false;
       });
     } catch (_) {
       // Keep the video actions available if channel metadata is unavailable.
@@ -265,6 +277,22 @@ class _VideoSocialActionsState extends State<VideoSocialActions> {
   }
 
   Future<void> _openComments() async {
+    if (_hasChannel) {
+      try {
+        final channel = await _db.from('channels')
+            .select('comments_enabled')
+            .eq('id', widget.channelId!)
+            .maybeSingle();
+        if (channel?['comments_enabled'] == false) {
+          if (mounted) setState(() => _commentsEnabled = false);
+          _message('أوقف صاحب القناة التعليقات على هذا الفيديو.');
+          return;
+        }
+      } catch (_) {
+        _message('تعذر التحقق من إعدادات التعليقات. حاول مرة أخرى.');
+        return;
+      }
+    }
     final controller = TextEditingController();
     await showModalBottomSheet<void>(
       context: context,
@@ -416,7 +444,8 @@ class _VideoSocialActionsState extends State<VideoSocialActions> {
       _action(_likeBusy ? Icons.hourglass_top : (_liked ? Icons.thumb_up : Icons.thumb_up_alt_outlined),
           _liked ? 'أعجبني' : 'إعجاب', _toggleLike, active: _liked),
       _action(Icons.share_outlined, 'مشاركة', _shareVideo),
-      _action(Icons.mode_comment_outlined, 'تعليق', _openComments),
+      if (!_hasChannel || _commentsEnabled)
+        _action(Icons.mode_comment_outlined, 'تعليق', _openComments),
       _action(_busy ? Icons.hourglass_top : Icons.download_outlined, 'تنزيل', _downloadVideo),
       if (_hasChannel) ...[
         _action(_subscribed ? Icons.notifications_active : Icons.notifications_none,
