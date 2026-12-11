@@ -76,6 +76,32 @@ jobs:
               manifest.write_text(source)
           print("SMART MIND auth callback is registered in AndroidManifest.xml")
           PY
+      - name: Preserve video playback activity across screen rotation
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          source = manifest.read_text()
+          activity = re.search(r'<activity\\b[^>]*>', source, re.DOTALL)
+          if not activity:
+              raise SystemExit("Main Android activity was not found.")
+          tag = activity.group(0)
+          required = "orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
+          match = re.search(r'android:configChanges="([^"]*)"', tag)
+          if match:
+              values = set(match.group(1).split("|"))
+              values.update(required.split("|"))
+              updated = "|".join(sorted(values))
+              tag = tag[:match.start(1)] + updated + tag[match.end(1):]
+          else:
+              tag = tag[:-1] + f' android:configChanges="{required}">'
+          source = source[:activity.start()] + tag + source[activity.end():]
+          manifest.write_text(source)
+          print("Android activity will handle orientation and screen-size changes without recreation.")
+          PY
       - name: Enable Android internet and microphone permissions
         run: sed -i '/<manifest/a\    <uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />' android/app/src/main/AndroidManifest.xml
       - name: Install dependencies
