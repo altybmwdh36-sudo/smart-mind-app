@@ -36,6 +36,9 @@ class _VideoSocialActionsState extends State<VideoSocialActions> {
   bool _subscribed = false;
   bool _alertsEnabled = true;
   int _subscriberCount = 0;
+  bool _liked = false;
+  bool _likeBusy = false;
+  int _likeCount = 0;
 
   SupabaseClient get _db => Supabase.instance.client;
   bool get _hasChannel => widget.channelId != null && widget.channelId!.isNotEmpty;
@@ -44,12 +47,14 @@ class _VideoSocialActionsState extends State<VideoSocialActions> {
   void initState() {
     super.initState();
     _loadChannelState();
+    _loadLikeState();
   }
 
   @override
   void didUpdateWidget(covariant VideoSocialActions oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.channelId != widget.channelId) _loadChannelState();
+    if (oldWidget.videoKey != widget.videoKey) _loadLikeState();
   }
 
   Future<void> _loadChannelState() async {
@@ -79,6 +84,71 @@ class _VideoSocialActionsState extends State<VideoSocialActions> {
       });
     } catch (_) {
       // Keep the video actions available if channel metadata is unavailable.
+    }
+  }
+
+  Future<void> _loadLikeState() async {
+    try {
+      final count = await _db.rpc(
+        'get_smart_mind_video_like_count',
+        params: {'p_video_key': widget.videoKey},
+      );
+      final user = _db.auth.currentUser;
+      Map<String, dynamic>? mine;
+      if (user != null) {
+        mine = await _db.from('video_likes')
+            .select('video_key')
+            .eq('video_key', widget.videoKey)
+            .eq('user_id', user.id)
+            .maybeSingle();
+      }
+      if (!mounted) return;
+      setState(() {
+        _likeCount = (count as num).toInt();
+        _liked = mine != null;
+      });
+    } catch (_) {
+      // Likes remain non-blocking if the optional migration is not installed.
+    }
+  }
+
+  Future<void> _toggleLike() async {
+    final user = _db.auth.currentUser;
+    if (user == null) {
+      _message('سجّل الاشتراك المجاني أولاً للإعجاب بالفيديو.');
+      return;
+    }
+    if (_likeBusy) return;
+    setState(() => _likeBusy = true);
+    try {
+      if (_liked) {
+        await _db.from('video_likes').delete()
+            .eq('video_key', widget.videoKey)
+            .eq('user_id', user.id);
+        if (mounted) setState(() {
+          _liked = false;
+          _likeCount = (_likeCount - 1).clamp(0, 1 << 30);
+        });
+      } else {
+        await _db.from('video_likes').insert({
+          'video_key': widget.videoKey,
+          'user_id': user.id,
+        });
+        if (mounted) setState(() {
+          _liked = true;
+          _likeCount++;
+        });
+      }
+    } on PostgrestException catch (e) {
+      if (e.code == '23505') {
+        await _loadLikeState();
+      } else {
+        _message(e.message);
+      }
+    } catch (_) {
+      _message('تعذر تسجيل الإعجاب. تأكد من تحديث قاعدة البيانات.');
+    } finally {
+      if (mounted) setState(() => _likeBusy = false);
     }
   }
 
@@ -361,6 +431,8 @@ class _VideoSocialActionsState extends State<VideoSocialActions> {
   @override
   Widget build(BuildContext context) {
     final actions = <Widget>[
+      _action(_liked ? Icons.favorite : Icons.favorite_border,
+          _likeBusy ? '...' : '$_likeCount إعجاب', _toggleLike, active: _liked),
       _action(Icons.share_outlined, 'مشاركة', _shareVideo),
       _action(Icons.mode_comment_outlined, 'تعليق', _openComments),
       _action(_busy ? Icons.hourglass_top : Icons.download_outlined, 'تنزيل', _downloadVideo),
