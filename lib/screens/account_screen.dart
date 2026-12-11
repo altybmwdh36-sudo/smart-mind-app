@@ -104,55 +104,157 @@ class _AccountScreenState extends State<AccountScreen> {
   }
 
   Future<void> _signInOwner() async {
-    final controller = TextEditingController();
-    final email = await showDialog<String>(
+    final emailController = TextEditingController();
+    final passwordController = TextEditingController();
+    var submitting = false;
+    var obscurePassword = true;
+    String? dialogError;
+
+    await showDialog<void>(
       context: context,
-      builder: (dialogContext) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: AlertDialog(
-          title: const Text('دخول مالك التطبيق'),
-          content: TextField(
-            controller: controller,
-            autofocus: true,
-            keyboardType: TextInputType.emailAddress,
-            textInputAction: TextInputAction.done,
-            decoration: const InputDecoration(
-              labelText: 'البريد الإلكتروني للمالك',
-              hintText: 'أدخل البريد المرتبط بحساب المالك',
-              prefixIcon: Icon(Icons.email_outlined),
+      barrierDismissible: !submitting,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: AlertDialog(
+            title: const Text('دخول المالك'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: emailController,
+                    autofocus: true,
+                    keyboardType: TextInputType.emailAddress,
+                    textDirection: TextDirection.ltr,
+                    decoration: const InputDecoration(
+                      labelText: 'البريد الإلكتروني',
+                      prefixIcon: Icon(Icons.email_outlined),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: passwordController,
+                    obscureText: obscurePassword,
+                    textDirection: TextDirection.ltr,
+                    onSubmitted: (_) {},
+                    decoration: InputDecoration(
+                      labelText: 'كلمة المرور',
+                      prefixIcon: const Icon(Icons.lock_outline),
+                      suffixIcon: IconButton(
+                        onPressed: () => setDialogState(
+                          () => obscurePassword = !obscurePassword,
+                        ),
+                        icon: Icon(obscurePassword
+                            ? Icons.visibility_outlined
+                            : Icons.visibility_off_outlined),
+                      ),
+                    ),
+                  ),
+                  if (dialogError != null) ...[
+                    const SizedBox(height: 10),
+                    Text(dialogError!, style: const TextStyle(color: Colors.red)),
+                  ],
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton(
+                      onPressed: submitting
+                          ? null
+                          : () async {
+                              final email = emailController.text.trim();
+                              if (!email.contains('@')) {
+                                setDialogState(() => dialogError =
+                                    'أدخل البريد الإلكتروني أولاً.');
+                                return;
+                              }
+                              try {
+                                await _client.auth.resetPasswordForEmail(email);
+                                setDialogState(() => dialogError =
+                                    'إذا كان البريد مسجلاً، فستصلك رسالة استعادة كلمة المرور.');
+                              } on AuthException catch (error) {
+                                setDialogState(() => dialogError =
+                                    'تعذر إرسال رسالة الاستعادة: ${error.message}');
+                              } catch (_) {
+                                setDialogState(() => dialogError =
+                                    'تعذر إرسال رسالة الاستعادة حالياً.');
+                              }
+                            },
+                      child: const Text('نسيت كلمة المرور؟'),
+                    ),
+                  ),
+                ],
+              ),
             ),
+            actions: [
+              TextButton(
+                onPressed: submitting
+                    ? null
+                    : () => Navigator.pop(dialogContext),
+                child: const Text('إلغاء'),
+              ),
+              FilledButton(
+                onPressed: submitting
+                    ? null
+                    : () async {
+                        final email = emailController.text.trim();
+                        final password = passwordController.text;
+                        if (!email.contains('@')) {
+                          setDialogState(() => dialogError =
+                              'أدخل بريداً إلكترونياً صحيحاً.');
+                          return;
+                        }
+                        if (password.isEmpty) {
+                          setDialogState(() => dialogError =
+                              'أدخل كلمة المرور.');
+                          return;
+                        }
+                        setDialogState(() {
+                          submitting = true;
+                          dialogError = null;
+                        });
+                        try {
+                          await _client.auth.signInWithPassword(
+                            email: email,
+                            password: password,
+                          );
+                          if (dialogContext.mounted) {
+                            Navigator.pop(dialogContext);
+                          }
+                        } on AuthException catch (error) {
+                          setDialogState(() {
+                            submitting = false;
+                            dialogError = error.message;
+                          });
+                        } catch (_) {
+                          setDialogState(() {
+                            submitting = false;
+                            dialogError = 'تعذر تسجيل الدخول. تحقق من الاتصال ثم حاول مجدداً.';
+                          });
+                        }
+                      },
+                child: submitting
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text('تسجيل الدخول'),
+              ),
+            ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('إلغاء'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(dialogContext, controller.text.trim()),
-              child: const Text('إرسال رابط الدخول'),
-            ),
-          ],
         ),
       ),
     );
-    controller.dispose();
-    if (email == null || !mounted) return;
-    if (!email.contains('@') || email.startsWith('@') || email.endsWith('@')) {
-      setState(() => _message = 'أدخل بريداً إلكترونياً صحيحاً.');
-      return;
-    }
-    try {
-      await _client.auth.signInWithOtp(
-        email: email,
-        shouldCreateUser: false,
-        emailRedirectTo: 'smartmind://login-callback/',
-      );
-      if (mounted) setState(() => _message =
-          'إذا كان البريد مرتبطاً بحساب المالك، فسيصلك رابط دخول. افتح الرابط من هذا الهاتف للعودة إلى التطبيق.');
-    } on AuthException catch (error) {
-      if (mounted) setState(() => _message = 'تعذر إرسال رابط الدخول: ${error.message}');
-    } catch (_) {
-      if (mounted) setState(() => _message = 'تعذر إرسال رابط الدخول حالياً. تحقق من الاتصال وإعداد رابط العودة في Supabase.');
+
+    emailController.dispose();
+    passwordController.dispose();
+    if (!mounted) return;
+    await _loadAccount();
+    if (_user != null && !_isOwner && !_isAdmin) {
+      setState(() => _message =
+          'تم تسجيل الدخول، لكن هذا الحساب غير مسجل بصلاحية المالك أو المدير.');
+    } else if (_isOwner || _isAdmin) {
+      setState(() => _message = 'تم تسجيل الدخول بنجاح.');
     }
   }
 
