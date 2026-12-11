@@ -202,6 +202,30 @@ class _ChannelsScreenState extends State<ChannelsScreen> {
     return List<Map<String, dynamic>>.from(rows);
   }
 
+  Future<void> _exitChannel() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: const Text('الخروج من القناة'),
+          content: const Text('هل تريد العودة إلى الصفحة الرئيسية؟ لن تُحذف القناة أو الفيديوهات أو بيانات حسابك.'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('إلغاء'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('خروج من القناة'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (confirmed == true && mounted) Navigator.of(context).pop();
+  }
+
   Widget _sectionTitle(String title, IconData icon) => Padding(
     padding: const EdgeInsets.only(top: 18, bottom: 8),
     child: Row(children: [
@@ -218,7 +242,16 @@ class _ChannelsScreenState extends State<ChannelsScreen> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        appBar: AppBar(title: const Text('قناتي')),
+        appBar: AppBar(
+          title: const Text('قناتي'),
+          actions: [
+            TextButton.icon(
+              onPressed: _exitChannel,
+              icon: const Icon(Icons.exit_to_app_rounded, color: Colors.white),
+              label: const Text('خروج', style: TextStyle(color: Colors.white)),
+            ),
+          ],
+        ),
         body: ListView(
           padding: const EdgeInsets.all(16),
           children: [
