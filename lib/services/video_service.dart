@@ -186,6 +186,33 @@ class VideoService {
     return score;
   }
 
+  Future<List<SmartVideo>> searchFromChannel(
+    String query, {
+    required String channelId,
+  }) async {
+    final term = query.trim();
+    _lastSearchTerm = term;
+    _continuationQueryIndex = 0;
+    _youtubeTemporarilyUnavailable = false;
+    _lastSourceErrors = const {};
+    _seenVideoIds.clear();
+    if (_youtubeEngine == null) {
+      throw const VideoSearchException('مصدر دروس الأستاذ محمد الدوكري غير متاح حالياً.');
+    }
+    final results = await _youtubeEngine!.searchFromChannel(
+      channelId,
+      term,
+      limit: 15,
+    );
+    final videos = results.map(_toSmartVideo)
+        .where((video) => !_isClearlyUnsuitable(video))
+        .toList(growable: false);
+    for (final video in videos) {
+      _seenVideoIds.add(video.id);
+    }
+    return List.unmodifiable(videos);
+  }
+
   Future<List<SmartVideo>> search(String query) async {
     final term = query.trim().isEmpty
         ? 'التعليم والتحفيز الدراسي والنجاح'
