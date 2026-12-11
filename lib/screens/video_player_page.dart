@@ -74,27 +74,130 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
     }
   }
 
+  int _rotationRecoveryToken = 0;
+
   @override
   void didChangeMetrics() {
+    // The Reels player is deliberately excluded from all rotation recovery.
     if (widget.embedded) return;
-    // Rotation can resize the native video surface without disposing this page.
-    // Remember the active position and re-assert playback after the new layout.
-    final file = _fileController;
-    if (file != null && file.value.isInitialized && file.value.isPlaying) {
-      _filePositionBeforeLifecycle = file.value.position;
-      _resumeFileAfterLifecycle = true;
-    }
-    // YouTube's iframe reports its playback state asynchronously. Wait for
-    // the position capture to finish before attempting to restore after resize;
-    // otherwise rotation can race the capture and leave the player paused.
-    final capture = _capturePlaybackBeforeInterruption();
-    _pendingPlaybackCapture = capture;
-    unawaited(capture.whenComplete(() {
-      if (!mounted) return;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) unawaited(_restorePlaybackAfterInterruption());
+    unawaited(_recoverHomePlayerAfterRotation());
+  }
+
+  Future<void> _recoverHomePlayerAfterRotation() async {
+    final token = ++_rotationRecoveryToken;
+    final videoLoadToken = _loadToken;
+    await Future<void>.delayed(const Duration(milliseconds: 350));
+    if (!mounted || widget.embedded || token != _rotationRecoveryToken ||
+        videoLoadToken != _loadToken) return;
+
+    if (_isYoutube) {
+      final old = _youtubeController;
+      if (old == null) return;
+      var position = 0.0;
+      var wasPlaying = true;
+      try {
+        final state = await old.playerState;
+        wasPlaying = state == PlayerState.playing;
+        position = await old.currentTime;
+      } catch (_) {
+        // The iframe may already be unresponsive after the orientation change.
+        // Recreate it at the last known position rather than keeping a dead view.
+        position = _youtubePositionBeforeLifecycle;
+        wasPlaying = true;
+      }
+      if (!mounted || token != _rotationRecoveryToken ||
+          videoLoadToken != _loadToken) return;
+
+      _youtubePositionBeforeLifecycle = position;
+      _resumeYoutubeAfterLifecycle = false;
+      _youtubeController = null;
+      old.close();
+
+      final replacement = YoutubePlayerController.fromVideoId(
+        videoId: _video.id.replaceFirst('YouTube:', ''),
+        autoPlay: wasPlaying,
+        params: YoutubePlayerParams(
+          showControls: !widget.embedded,
+          showFullscreenButton: !widget.embedded,
+          interfaceLanguage: 'ar',
+          strictRelatedVideos: true,
+          origin: 'https://www.youtube-nocookie.com',
+        ),
+      );
+      if (!mounted || token != _rotationRecoveryToken ||
+          videoLoadToken != _loadToken) {
+        replacement.close();
+        return;
+      }
+      setState(() {
+        _youtubeController = replacement;
+        _loading = false;
+        _error = null;
       });
-    }));
+      await Future<void>.delayed(const Duration(milliseconds: 900));
+      if (!mounted || token != _rotationRecoveryToken ||
+          videoLoadToken != _loadToken ||
+          !identical(replacement, _youtubeController)) return;
+      try {
+        if (position > 0) {
+          await replacement.seekTo(
+            seconds: position,
+            allowSeekAhead: true,
+          );
+        }
+        if (wasPlaying) await replacement.playVideo();
+      } catch (_) {
+        // A later player event can finish loading the iframe.
+      }
+      return;
+    }
+
+    final old = _fileController;
+    if (old == null || !old.value.isInitialized) {
+      // If the old texture was lost, rebuild the file player from its URL.
+      _filePositionBeforeLifecycle = Duration.zero;
+      _resumeFileAfterLifecycle = true;
+    } else {
+      _filePositionBeforeLifecycle = old.value.position;
+      _resumeFileAfterLifecycle = old.value.isPlaying ||
+          _resumeFileAfterLifecycle;
+    }
+    final position = _filePositionBeforeLifecycle;
+    final wasPlaying = _resumeFileAfterLifecycle;
+    _fileController = null;
+    if (old != null) unawaited(old.dispose());
+    if (mounted) setState(() { _loading = true; _error = null; });
+
+    final replacement = VideoPlayerController.networkUrl(
+      Uri.parse(_video.videoUrl),
+    );
+    _fileController = replacement;
+    try {
+      await replacement.initialize();
+      if (!mounted || token != _rotationRecoveryToken ||
+          videoLoadToken != _loadToken ||
+          !identical(replacement, _fileController)) {
+        await replacement.dispose();
+        return;
+      }
+      await replacement.setLooping(false);
+      if (position > Duration.zero) await replacement.seekTo(position);
+      if (wasPlaying) await replacement.play();
+      if (mounted && token == _rotationRecoveryToken &&
+          videoLoadToken == _loadToken) {
+        _resumeFileAfterLifecycle = false;
+        setState(() { _loading = false; _error = null; });
+      }
+    } catch (_) {
+      if (mounted && token == _rotationRecoveryToken &&
+          videoLoadToken == _loadToken) {
+        setState(() {
+          _loading = false;
+          _error = 'تعذّر استعادة الفيديو بعد تدوير الشاشة. حاول إعادة فتح المقطع.';
+        });
+      }
+      await replacement.dispose();
+    }
   }
 
   Future<void> _capturePlaybackBeforeInterruption() async {
