@@ -5,6 +5,12 @@ alter table public.channels
   add column if not exists comments_enabled boolean not null default true,
   add column if not exists notifications_enabled boolean not null default true;
 
+-- A private channel remains visible to its owner but not to other visitors.
+drop policy if exists "public read channels" on public.channels;
+create policy "public read channels"
+on public.channels for select to anon, authenticated
+using (is_public = true or owner_id = auth.uid());
+
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values (
   'smart-mind-channel-images',
