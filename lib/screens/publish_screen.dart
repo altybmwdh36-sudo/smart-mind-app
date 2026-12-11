@@ -219,20 +219,10 @@ class _PublishScreenState extends State<PublishScreen> {
       final videoUrl =
           client.storage.from('smart-mind-videos').getPublicUrl(objectPath);
 
-      String? channelId;
-      try {
-        final channel = await client
-            .from('channels')
-            .select('id')
-            .eq('owner_id', user.id)
-            .maybeSingle();
-        channelId = channel?['id']?.toString();
-      } catch (_) {
-        channelId = null;
-      }
-
       setState(() => _message = 'اكتمل الرفع، جارٍ نشر الفيديو...');
       try {
+        // Keep the insert aligned with the deployed video_submissions schema.
+        // channel_id is not a column in this project table.
         await client.from('video_submissions').insert({
           'user_id': user.id,
           'title': title,
@@ -240,7 +230,6 @@ class _PublishScreenState extends State<PublishScreen> {
           'storage_path': objectPath,
           'description': description,
           'status': 'approved',
-          if (channelId != null) 'channel_id': channelId,
         });
       } catch (_) {
         // Avoid leaving an uploaded object behind when the database insert fails.

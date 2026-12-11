@@ -20,11 +20,13 @@ class VideoPlayerPage extends StatefulWidget {
     required this.initialIndex,
     this.onLoadMore,
     this.embedded = false,
+    this.isActive = true,
   });
   final List<SmartVideo> videos;
   final int initialIndex;
   final Future<List<SmartVideo>> Function()? onLoadMore;
   final bool embedded;
+  final bool isActive;
   @override
   State<VideoPlayerPage> createState() => _VideoPlayerPageState();
 }
@@ -54,6 +56,38 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     _initializeVideo();
   }
 
+  @override
+  void didUpdateWidget(covariant VideoPlayerPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.isActive != widget.isActive) {
+      unawaited(_syncPlaybackWithVisibility());
+    }
+  }
+
+  Future<void> _syncPlaybackWithVisibility() async {
+    final youtube = _youtubeController;
+    if (youtube != null) {
+      try {
+        if (widget.isActive) {
+          await youtube.playVideo();
+        } else {
+          await youtube.pauseVideo();
+        }
+      } catch (_) {
+        // The iframe may still be initializing; _initializeVideo checks isActive.
+      }
+      return;
+    }
+    final file = _fileController;
+    if (file != null && file.value.isInitialized) {
+      if (widget.isActive) {
+        await file.play();
+      } else {
+        await file.pause();
+      }
+    }
+  }
+
   Future<void> _initializeVideo() async {
     final token = ++_loadToken;
     if (mounted) setState(() { _loading = true; _error = null; });
@@ -62,7 +96,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
         final id = _video.id.replaceFirst('YouTube:', '');
         final controller = YoutubePlayerController.fromVideoId(
           videoId: id,
-          autoPlay: true,
+          autoPlay: widget.isActive,
           params: YoutubePlayerParams(
             showControls: !widget.embedded,
             showFullscreenButton: !widget.embedded,
@@ -80,7 +114,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
         await controller.initialize();
         if (!mounted || token != _loadToken) { await controller.dispose(); return; }
         await controller.setLooping(false);
-        await controller.play();
+        if (widget.isActive) await controller.play();
         if (mounted && token == _loadToken) setState(() => _loading = false);
       }
     } catch (_) {

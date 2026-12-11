@@ -68,6 +68,7 @@ class _HomePageState extends State<HomePage> {
     ('النجاح وصناعة المستقبل', Icons.emoji_events_rounded),
     ('العلوم والفضاء والاختراعات', Icons.rocket_launch_rounded),
     ('الرياضيات وشرح الدروس', Icons.calculate_rounded),
+    ('رياضيات الأستاذ محمد الدوكري', Icons.functions_rounded),
   ];
 
   @override
@@ -202,7 +203,12 @@ class _HomePageState extends State<HomePage> {
     if (updateSearchField) _searchController.text = rawTerm;
     setState(() { _loading = true; _error = null; });
     try {
-      final results = await _videoService.search(term);
+      final results = rawTerm == 'رياضيات الأستاذ محمد الدوكري'
+          ? await _videoService.searchFromChannel(
+              'رياضيات',
+              channelId: 'UCgQXF1GXFkjoB6f5Ms8BGgQ',
+            )
+          : await _videoService.search(term);
       if (!mounted || requestId != _searchRequestId) return;
       setState(() {
         _videos = results;
@@ -506,6 +512,7 @@ class _HomePageState extends State<HomePage> {
       initialIndex: 0,
       onLoadMore: _loadMoreVideos,
       embedded: true,
+      isActive: _tab == 2,
     );
   }
 
