@@ -446,7 +446,8 @@ class _VideoSocialActionsState extends State<VideoSocialActions> {
       _action(Icons.share_outlined, 'مشاركة', _shareVideo),
       if (!_hasChannel || _commentsEnabled)
         _action(Icons.mode_comment_outlined, 'تعليق', _openComments),
-      _action(_busy ? Icons.hourglass_top : Icons.download_outlined, 'تنزيل', _downloadVideo),
+      if (widget.downloadable)
+        _action(_busy ? Icons.hourglass_top : Icons.download_outlined, 'تنزيل', _downloadVideo),
       if (_hasChannel) ...[
         _action(_subscribed ? Icons.notifications_active : Icons.notifications_none,
             'التنبيهات', _toggleAlerts, active: _alertsEnabled),
