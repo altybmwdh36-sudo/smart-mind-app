@@ -175,6 +175,14 @@ class _ChannelsScreenState extends State<ChannelsScreen> {
     final creating = _channel == null;
     setState(() { _saving = true; _message = null; });
     try {
+      final subscription = await _client.from('subscriptions')
+          .select('status')
+          .eq('user_id', user.id)
+          .maybeSingle();
+      if (subscription?['status'] != 'active') {
+        setState(() => _message = 'إنشاء القناة وتعديلها متاحان للمشتركين النشطين فقط.');
+        return;
+      }
       if (needsEmailCredentials) {
         final authResponse = await _client.auth.updateUser(
           UserAttributes(email: email, password: password),
@@ -183,14 +191,6 @@ class _ChannelsScreenState extends State<ChannelsScreen> {
         if (user == null) {
           throw const AuthException('تعذر ربط البريد الإلكتروني بالحساب الحالي.');
         }
-      }
-      final subscription = await _client.from('subscriptions')
-          .select('status')
-          .eq('user_id', user.id)
-          .maybeSingle();
-      if (subscription?['status'] != 'active') {
-        setState(() => _message = 'إنشاء القناة وتعديلها متاحان للمشتركين النشطين فقط.');
-        return;
       }
       final values = {
         'name': name,
