@@ -512,6 +512,7 @@ class _HomePageState extends State<HomePage> {
       initialIndex: 0,
       onLoadMore: _loadMoreVideos,
       embedded: true,
+      isActive: _tab == 2,
     );
   }
 
