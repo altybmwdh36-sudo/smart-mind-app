@@ -162,10 +162,24 @@ jobs:
         run: |
           YOUTUBE_API_KEY_CLEAN="$(printf '%s' "$YOUTUBE_API_KEY" | tr -d '\r\n')"
           SUPABASE_ANON_KEY_CLEAN="$(printf '%s' "$SUPABASE_ANON_KEY" | tr -d '\r\n')"
-          flutter build apk --release \
-            --dart-define="YOUTUBE_API_KEY=$YOUTUBE_API_KEY_CLEAN" \
-            --dart-define="SUPABASE_URL=$SUPABASE_URL" \
-            --dart-define="SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY_CLEAN"
+          # Maven Central can temporarily return HTTP 429. Retry the
+          # complete Gradle build with backoff instead of Flutter's 100ms retry.
+          for attempt in 1 2 3 4; do
+            echo "Release APK build attempt $attempt/4"
+            if flutter build apk --release \
+              --dart-define="YOUTUBE_API_KEY=$YOUTUBE_API_KEY_CLEAN" \
+              --dart-define="SUPABASE_URL=$SUPABASE_URL" \
+              --dart-define="SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY_CLEAN"; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 4 ]; then
+              delay=$((attempt * 30))
+              echo "Gradle build failed; retrying after ${delay}s (possible temporary Maven rate limit)."
+              sleep "$delay"
+            fi
+          done
+          echo "Release APK build failed after four attempts."
+          exit 1
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
