@@ -160,7 +160,19 @@ class _ChannelsScreenState extends State<ChannelsScreen> {
     final email = _email.text.trim();
     final password = _password.text;
     if (needsEmailCredentials) {
-      if (!RegExp(r'^[^\\s@]+@[^\\s@]+\\.[^\\s@]+
+      final at = email.indexOf('@');
+      final dot = email.lastIndexOf('.');
+      if (at <= 0 || dot <= at + 1 || dot == email.length - 1 || email.contains(' ')) {
+        setState(() => _message = 'أدخل بريداً إلكترونياً صحيحاً.');
+        return;
+      }
+      if (password.length < 8) {
+        setState(() => _message = 'كلمة المرور يجب ألا تقل عن 8 أحرف.');
+        return;
+      }
+    }
+
+    final creating = _channel == null;
     setState(() { _saving = true; _message = null; });
     try {
       if (needsEmailCredentials) {
