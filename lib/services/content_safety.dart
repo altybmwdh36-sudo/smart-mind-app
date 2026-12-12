@@ -41,7 +41,7 @@ class SmartMindContentSafety {
     'sexstory', 'sexstories', 'eroticstory', 'eroticstories',
     'adultstory', 'adultstories', 'sexualstory', 'sexualstories',
     'adultfiction', 'eroticfiction', 'explicitfiction', 'sexfiction',
-    'six', 's e x', 'x n x x',
+    'six', 'sx', 's e x', 'x n x x',
     // Arabic stories, novels, titles, and search phrases.
     'قصص جنسية', 'قصة جنسية', 'روايات جنسية', 'رواية جنسية',
     'قصص اباحية', 'قصة اباحية', 'روايات اباحية', 'رواية اباحية',
