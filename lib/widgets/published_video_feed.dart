@@ -18,6 +18,8 @@ class PublishedVideoFeed extends StatefulWidget {
 
 class _PublishedVideoFeedState extends State<PublishedVideoFeed> {
   late Future<List<SmartVideo>> _videosFuture;
+  static const int _pageSize = 6;
+  int _visibleVideoCount = _pageSize;
 
   @override
   void initState() {
@@ -99,7 +101,10 @@ class _PublishedVideoFeedState extends State<PublishedVideoFeed> {
     return List.unmodifiable(videos);
   }
 
-  void _refresh() => setState(() => _videosFuture = _loadVideos());
+  void _refresh() => setState(() {
+    _visibleVideoCount = _pageSize;
+    _videosFuture = _loadVideos();
+  });
 
   void _openVideo(List<SmartVideo> videos, int index) {
     Navigator.of(context).push(MaterialPageRoute(
@@ -143,7 +148,8 @@ class _PublishedVideoFeedState extends State<PublishedVideoFeed> {
         clipBehavior: Clip.antiAlias,
         child: Stack(fit: StackFit.expand, children: [
           if (thumbnail != null && thumbnail.isNotEmpty)
-            Image.network(thumbnail, fit: BoxFit.cover, filterQuality: FilterQuality.high,
+            Image.network(thumbnail, fit: BoxFit.cover, cacheWidth: 480,
+              filterQuality: FilterQuality.low,
               errorBuilder: (_, __, ___) => _thumbnailFallback())
           else _thumbnailFallback(),
           Center(child: Container(
@@ -191,8 +197,8 @@ class _PublishedVideoFeedState extends State<PublishedVideoFeed> {
             const Card(child: Padding(padding: EdgeInsets.all(16), child: Text(
               'لا توجد فيديوهات منشورة بعد. ستظهر هنا تلقائياً الفيديوهات التي ينشرها أعضاء التطبيق.',
               textAlign: TextAlign.center)))
-          else
-            ...videos.asMap().entries.map((entry) {
+          else ...[
+            ...videos.take(_visibleVideoCount).toList().asMap().entries.map((entry) {
               final index = entry.key;
               final video = entry.value;
               return Card(
@@ -254,6 +260,19 @@ class _PublishedVideoFeedState extends State<PublishedVideoFeed> {
                 ]),
               );
             }),
+            if (_visibleVideoCount < videos.length)
+              Align(
+                alignment: Alignment.center,
+                child: TextButton.icon(
+                  onPressed: () => setState(() {
+                    _visibleVideoCount = (_visibleVideoCount + _pageSize)
+                        .clamp(0, videos.length);
+                  }),
+                  icon: const Icon(Icons.expand_more_rounded),
+                  label: Text('عرض ${videos.length - _visibleVideoCount > _pageSize ? _pageSize : videos.length - _visibleVideoCount} فيديوهات إضافية'),
+                ),
+              ),
+          ],
         ]),
       );
     },
