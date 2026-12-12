@@ -98,7 +98,7 @@ class SmartMindContentSafety {
   }
 
   static bool _containsSeparatedSpelling(List<String> words, String term) {
-    if (term.length < 3 || term.contains(' ')) return false;
+    if (term.length < 2 || term.contains(' ')) return false;
     for (var start = 0; start < words.length; start++) {
       if (words[start].length != 1) continue;
       final buffer = StringBuffer();
