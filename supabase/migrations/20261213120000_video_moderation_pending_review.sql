@@ -6,7 +6,7 @@
 create or replace function public.force_smart_mind_video_review()
 returns trigger
 language plpgsql
-security definer
+security invoker
 set search_path = ''
 as $$
 begin
@@ -24,6 +24,8 @@ for each row execute function public.force_smart_mind_video_review();
 -- Remove legacy direct-publish insert rules and require pending status.
 drop policy if exists "members publish videos directly"
   on public.video_submissions;
+drop policy if exists "members create submissions"
+  on public.video_submissions;
 drop policy if exists "members submit videos for review"
   on public.video_submissions;
 create policy "members submit videos for review"
@@ -32,7 +34,7 @@ for insert to authenticated
 with check (
   auth.uid() = user_id
   and status = 'pending'
-  and public.can_publish_smart_mind_video()
+  and (public.is_smart_mind_member_active() or public.is_smart_mind_admin_or_owner())
   and (
     channel_id is null
     or exists (
@@ -42,12 +44,19 @@ with check (
   )
 );
 
--- Only approved content is public. The existing admin select/update policies
--- continue to expose the review queue to authorized administrators.
+-- Only approved content is public. Existing staff SELECT access exposes the queue.
+-- Add an owner/manager-aware review policy while preserving the legacy admin policy.
 drop policy if exists "public read published subscriber videos"
   on public.video_submissions;
 drop policy if exists "public read approved video submissions"
   on public.video_submissions;
+drop policy if exists "SMART MIND staff review videos" on public.video_submissions;
+create policy "SMART MIND staff review videos"
+on public.video_submissions
+for update to authenticated
+using (public.is_smart_mind_admin_or_owner())
+with check (public.is_smart_mind_admin_or_owner());
+
 create policy "public read approved video submissions"
 on public.video_submissions
 for select to anon, authenticated
