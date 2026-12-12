@@ -80,6 +80,40 @@ jobs:
         run: sed -i '/<manifest/a\    <uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />' android/app/src/main/AndroidManifest.xml
       - name: Install dependencies
         run: flutter pub get
+      - name: Repair legacy video_thumbnail Android Gradle configuration
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import os
+
+          pub_cache = Path(os.environ.get("PUB_CACHE", str(Path.home() / ".pub-cache")))
+          plugin_dirs = list((pub_cache / "hosted").glob("*/video_thumbnail-*/android"))
+          if not plugin_dirs:
+              raise SystemExit("video_thumbnail Android plugin directory was not found.")
+          patched = """apply plugin: 'com.android.library'
+
+          android {
+              namespace 'xyz.justsoft.video_thumbnail'
+              compileSdkVersion 36
+
+              defaultConfig {
+                  minSdkVersion 21
+                  testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+              }
+
+              lint {
+                  disable 'InvalidPackage'
+              }
+          }
+          """
+          for directory in plugin_dirs:
+              gradle_file = directory / "build.gradle"
+              if not gradle_file.is_file():
+                  raise SystemExit(f"Expected Groovy Gradle file not found: {gradle_file}")
+              gradle_file.write_text(patched)
+              print(f"Updated modern Android Gradle configuration: {gradle_file}")
+          PY
       - name: Generate SMART MIND launcher icons
         run: dart run flutter_launcher_icons
       - name: Set Android compile SDK 36 for app and video picker plugins
