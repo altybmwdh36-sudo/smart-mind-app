@@ -283,7 +283,7 @@ class _PublishScreenState extends State<PublishScreen> {
           'thumbnail_url': thumbnailUrl,
           'storage_path': objectPath,
           'description': description,
-          'status': 'pending_review',
+          'status': 'pending',
         });
       } catch (_) {
         // Do not leave either cloud object behind if publishing fails.
