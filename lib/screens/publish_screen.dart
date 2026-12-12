@@ -1,9 +1,11 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:video_player/video_player.dart';
+import 'package:video_thumbnail/video_thumbnail.dart';
 
 import '../services/backend.dart';
 
@@ -205,39 +207,80 @@ class _PublishScreenState extends State<PublishScreen> {
         }
       }
 
-      setState(() => _message = 'جارٍ رفع الفيديو إلى التخزين السحابي...');
-      final objectPath =
-          '${user.id}/${DateTime.now().toUtc().microsecondsSinceEpoch}.$extension';
-      await client.storage.from('smart-mind-videos').upload(
-        objectPath,
-        file,
-        fileOptions: FileOptions(
-          contentType: _contentType(extension),
-          upsert: false,
-        ),
-      );
-      final videoUrl =
-          client.storage.from('smart-mind-videos').getPublicUrl(objectPath);
-
-      setState(() => _message = 'اكتمل الرفع، جارٍ نشر الفيديو...');
+      setState(() => _message = 'جارٍ إنشاء الصورة المصغّرة للفيديو...');
+      // Create a real frame from the selected local video before uploading.
+      // Try a frame at 1s first, then frame 0 for very short clips.
+      Uint8List? thumbnailBytes;
       try {
-        // Keep the insert aligned with the deployed video_submissions schema.
-        // channel_id is not a column in this project table.
+        thumbnailBytes = await VideoThumbnail.thumbnailData(
+          video: selected.path!,
+          imageFormat: ImageFormat.JPEG,
+          maxWidth: 640,
+          timeMs: 1000,
+          quality: 82,
+        );
+        if (thumbnailBytes == null || thumbnailBytes.isEmpty) {
+          thumbnailBytes = await VideoThumbnail.thumbnailData(
+            video: selected.path!,
+            imageFormat: ImageFormat.JPEG,
+            maxWidth: 640,
+            timeMs: 0,
+            quality: 82,
+          );
+        }
+      } catch (_) {
+        thumbnailBytes = null;
+      }
+      if (thumbnailBytes == null || thumbnailBytes.isEmpty) {
+        if (mounted) {
+          setState(() => _message =
+              'تعذر استخراج صورة من هذا الفيديو. اختر فيديو بصيغة مدعومة ثم حاول النشر مجدداً.');
+        }
+        return;
+      }
+
+      final stamp = DateTime.now().toUtc().microsecondsSinceEpoch;
+      final objectPath = '${user.id}/$stamp.$extension';
+      final thumbnailObjectPath = '${user.id}/thumbnails/$stamp.jpg';
+      final storage = client.storage.from('smart-mind-videos');
+      setState(() => _message = 'جارٍ رفع الفيديو وصورته المصغّرة...');
+      try {
+        await storage.upload(
+          objectPath,
+          file,
+          fileOptions: FileOptions(
+            contentType: _contentType(extension),
+            cacheControl: '3600',
+            upsert: false,
+          ),
+        );
+        await storage.uploadBinary(
+          thumbnailObjectPath,
+          thumbnailBytes,
+          fileOptions: const FileOptions(
+            contentType: 'image/jpeg',
+            cacheControl: '31536000',
+            upsert: false,
+          ),
+        );
+        final videoUrl = storage.getPublicUrl(objectPath);
+        final thumbnailUrl = storage.getPublicUrl(thumbnailObjectPath);
+
+        setState(() => _message = 'اكتمل الرفع، جارٍ حفظ المنشور...');
         await client.from('video_submissions').insert({
           'user_id': user.id,
           'title': title,
           'video_url': videoUrl,
+          'thumbnail_url': thumbnailUrl,
           'storage_path': objectPath,
           'description': description,
           'status': 'approved',
         });
       } catch (_) {
-        // Avoid leaving an uploaded object behind when the database insert fails.
+        // Do not leave either cloud object behind if publishing fails.
         try {
-          await client.storage.from('smart-mind-videos').remove([objectPath]);
-        } catch (_) {
-          // Preserve the original database error for the user-facing message.
-        }
+          await storage.remove([objectPath, thumbnailObjectPath]);
+        } catch (_) {}
         rethrow;
       }
 
