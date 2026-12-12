@@ -291,6 +291,9 @@ class VideoService {
             .limit(50);
         final known = discovered.map((video) => video.id).toSet();
         for (final row in rows) {
+          final rowTitle = (row['title'] ?? '').toString();
+          final rowDescription = (row['description'] ?? '').toString();
+          if (SmartMindContentSafety.containsBlockedText('$rowTitle $rowDescription')) continue;
           final url = (row['video_url'] ?? '').toString();
           final uri = Uri.tryParse(url);
           if (uri == null || !{'http', 'https'}.contains(uri.scheme) || uri.host.isEmpty) continue;
@@ -313,8 +316,8 @@ class VideoService {
           final channel = channelData is Map ? channelData : null;
           discovered.add(SmartVideo(
             id: id,
-            title: (row['title'] ?? 'فيديو منشور').toString(),
-            description: (row['description'] ?? '').toString(),
+            title: rowTitle.isEmpty ? 'فيديو منشور' : rowTitle,
+            description: rowDescription,
             videoUrl: url,
             sourceUrl: url,
             sourceName: youtubeId != null && youtubeId.isNotEmpty
@@ -366,7 +369,8 @@ class VideoService {
       final videos = <SmartVideo>[];
       for (final result in page) {
         final video = _toSmartVideo(result);
-        if (_seenVideoIds.add(video.id) && !_isClearlyUnsuitable(video)) {
+        if (_seenVideoIds.add(video.id) && !_isClearlyUnsuitable(video) &&
+            !SmartMindContentSafety.containsBlockedText('${video.title} ${video.description}')) {
           videos.add(video);
         }
       }
