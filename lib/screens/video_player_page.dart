@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -545,6 +546,35 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
     );
   }
 
+  Widget _playerBackdrop() {
+    final thumbnail = _video.thumbnailUrl?.trim() ?? '';
+    if (thumbnail.isEmpty) {
+      return const DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFF102C2A), Color(0xFF030B12)],
+          ),
+        ),
+      );
+    }
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        ImageFiltered(
+          imageFilter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+          child: Image.network(
+            thumbnail,
+            fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFF071D1B)),
+          ),
+        ),
+        ColoredBox(color: Colors.black.withValues(alpha: .48)),
+      ],
+    );
+  }
+
   Widget _player({bool containVideo = false}) {
     if (_error != null) {
       return Center(child: Padding(
@@ -566,7 +596,10 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
           final viewportHeight = constraints.maxHeight;
           // Scale the 16:9 player to cover the available portrait stage.
           // The stage clips the sides instead of leaving dark bands above/below.
-          final playerWidth = containVideo
+          // Regular video pages show the complete 16:9 source without cropping.
+          // Reels keeps its existing edge-to-edge cover behavior.
+          final shouldContain = containVideo || !widget.embedded;
+          final playerWidth = shouldContain
               ? (viewportWidth < viewportHeight * videoRatio
                   ? viewportWidth
                   : viewportHeight * videoRatio)
@@ -578,6 +611,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
             child: Stack(
               fit: StackFit.expand,
               children: [
+                if (!widget.embedded) _playerBackdrop(),
                 Center(
                   child: OverflowBox(
                     maxWidth: double.infinity,
@@ -622,9 +656,11 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
         fit: StackFit.expand,
         alignment: Alignment.center,
         children: [
-          // Fill the available stage; portrait playback may crop the outer edges of landscape videos.
+          // Keep the complete source frame visible on regular video pages.
+          // A blurred thumbnail fills the unused space without stretching or cropping.
+          if (!widget.embedded) _playerBackdrop(),
           FittedBox(
-            fit: containVideo ? BoxFit.contain : BoxFit.cover,
+            fit: (containVideo || !widget.embedded) ? BoxFit.contain : BoxFit.cover,
             clipBehavior: Clip.hardEdge,
             child: SizedBox(
               width: controller.value.size.width,
