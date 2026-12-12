@@ -212,7 +212,8 @@ class VideoService {
       limit: 15,
     );
     final videos = results.map(_toSmartVideo)
-        .where((video) => !_isClearlyUnsuitable(video))
+        .where((video) => !_isClearlyUnsuitable(video) &&
+            !SmartMindContentSafety.containsBlockedText('${video.title} ${video.description}'))
         .toList(growable: false);
     for (final video in videos) {
       _seenVideoIds.add(video.id);
@@ -263,10 +264,12 @@ class VideoService {
     if (report.videos.isEmpty && cached != null) {
       // If every provider is temporarily unavailable, keep the last known
       // results visible instead of replacing a working feed with an error.
-      for (final video in cached.videos) {
+      final safeCached = cached.videos.where((video) =>
+          !SmartMindContentSafety.containsBlockedText('${video.title} ${video.description}')).toList(growable: false);
+      for (final video in safeCached) {
         _seenVideoIds.add(video.id);
       }
-      return cached.videos;
+      return List.unmodifiable(safeCached);
     }
     if (report.videos.isEmpty && report.engineErrors.isNotEmpty) {
       final details = report.engineErrors.entries
