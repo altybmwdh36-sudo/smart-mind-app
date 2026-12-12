@@ -57,6 +57,8 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
   bool _lastFileWasPlaying = false;
   bool _userPausedFile = false;
   Duration _lastFilePosition = Duration.zero;
+  double _playbackSpeed = 1.0;
+  bool _muted = false;
 
   SmartVideo get _video => _videos[_index];
   bool get _isYoutube => _video.sourceName == 'YouTube';
@@ -322,6 +324,8 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
   }
 
   Future<void> _initializeVideo() async {
+    _playbackSpeed = 1.0;
+    _muted = false;
     final token = ++_loadToken;
     if (mounted) setState(() { _loading = true; _error = null; });
     try {
@@ -704,6 +708,50 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
                 bufferedColor: Colors.white38,
                 backgroundColor: Colors.white24,
               ),
+            ),
+          ),
+          if (!widget.embedded)
+          Positioned(
+            left: 4,
+            bottom: 18,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  tooltip: _muted ? 'تشغيل الصوت' : 'كتم الصوت',
+                  onPressed: () async {
+                    final nextMuted = !_muted;
+                    await controller.setVolume(nextMuted ? 0 : 1);
+                    if (mounted) setState(() => _muted = nextMuted);
+                  },
+                  color: Colors.white,
+                  icon: Icon(_muted ? Icons.volume_off_rounded : Icons.volume_up_rounded),
+                ),
+                PopupMenuButton<double>(
+                  tooltip: 'سرعة التشغيل',
+                  initialValue: _playbackSpeed,
+                  color: const Color(0xFF102D3D),
+                  onSelected: (speed) async {
+                    await controller.setPlaybackSpeed(speed);
+                    if (mounted) setState(() => _playbackSpeed = speed);
+                  },
+                  itemBuilder: (_) => [0.5, 0.75, 1.0, 1.25, 1.5, 2.0]
+                      .map((speed) => PopupMenuItem<double>(
+                        value: speed,
+                        child: Text(
+                          speed == 1.0 ? 'عادي 1×' : '${speed}×',
+                          style: const TextStyle(color: Colors.white),
+                        ),
+                      )).toList(),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+                    child: Text(
+                      '${_playbackSpeed}×',
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
           if (!widget.embedded)
