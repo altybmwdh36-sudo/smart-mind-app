@@ -25,7 +25,7 @@ void main() {
 
     test('blocks requested sensitive spellings, sites, and story topics', () {
       for (final query in [
-        'six', 'xnxx', 'x n x x', 'xvideos', 'pornhub',
+        'six', 'sx', 'xnxx', 'x n x x', 'xvideos', 'pornhub',
         'قصص جنسية', 'روايات اباحية', 'مواضيع جنسية',
         'الكس', 'كس', 's e x', 's*x',
       ]) {
