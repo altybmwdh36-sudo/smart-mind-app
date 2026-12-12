@@ -284,4 +284,18 @@ void main() {
     service.dispose();
   });
 
+  test('blocked search is rejected before any external provider request', () async {
+    var requests = 0;
+    final client = MockClient((request) async {
+      requests++;
+      return http.Response('should not be requested', 500);
+    });
+    final service = VideoService(client: client, youtubeApiKey: 'test-key');
+    await expectLater(
+      service.search('ج ن س'),
+      throwsA(isA<VideoSearchException>()),
+    );
+    expect(requests, 0);
+    service.dispose();
+  });
 }
