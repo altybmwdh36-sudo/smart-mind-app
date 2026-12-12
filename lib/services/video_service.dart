@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'backend.dart';
+import 'content_safety.dart';
 
 import '../models/video_result.dart';
 import 'internet_archive_engine.dart';
@@ -192,6 +193,9 @@ class VideoService {
     required String channelId,
   }) async {
     final term = query.trim();
+    if (SmartMindContentSafety.isBlockedSearch(term)) {
+      throw const VideoSearchException(SmartMindContentSafety.warning);
+    }
     _lastSearchTerm = term;
     _continuationQueryIndex = 0;
     _youtubeTemporarilyUnavailable = false;
@@ -208,7 +212,8 @@ class VideoService {
       limit: 15,
     );
     final videos = results.map(_toSmartVideo)
-        .where((video) => !_isClearlyUnsuitable(video))
+        .where((video) => !_isClearlyUnsuitable(video) &&
+            !SmartMindContentSafety.containsBlockedText('${video.title} ${video.description}'))
         .toList(growable: false);
     for (final video in videos) {
       _seenVideoIds.add(video.id);
@@ -220,6 +225,10 @@ class VideoService {
     final term = query.trim().isEmpty
         ? 'التعليم والتحفيز الدراسي والنجاح'
         : query.trim();
+    // Reject before cache lookup or any request to Google/YouTube/other providers.
+    if (SmartMindContentSafety.isBlockedSearch(term)) {
+      throw const VideoSearchException(SmartMindContentSafety.warning);
+    }
     _lastSearchTerm = term;
     _continuationQueryIndex = 0;
     _youtubeTemporarilyUnavailable = false;
@@ -243,7 +252,8 @@ class VideoService {
       for (final video in cached.videos) {
         _seenVideoIds.add(video.id);
       }
-      return cached.videos;
+      return List.unmodifiable(cached.videos.where((video) =>
+          !SmartMindContentSafety.containsBlockedText('${video.title} ${video.description}')));
     }
 
     final report = await _discovery.searchAll(term, limitPerEngine: 15);
@@ -254,10 +264,12 @@ class VideoService {
     if (report.videos.isEmpty && cached != null) {
       // If every provider is temporarily unavailable, keep the last known
       // results visible instead of replacing a working feed with an error.
-      for (final video in cached.videos) {
+      final safeCached = cached.videos.where((video) =>
+          !SmartMindContentSafety.containsBlockedText('${video.title} ${video.description}')).toList(growable: false);
+      for (final video in safeCached) {
         _seenVideoIds.add(video.id);
       }
-      return cached.videos;
+      return List.unmodifiable(safeCached);
     }
     if (report.videos.isEmpty && report.engineErrors.isNotEmpty) {
       final details = report.engineErrors.entries
@@ -279,6 +291,9 @@ class VideoService {
             .limit(50);
         final known = discovered.map((video) => video.id).toSet();
         for (final row in rows) {
+          final rowTitle = (row['title'] ?? '').toString();
+          final rowDescription = (row['description'] ?? '').toString();
+          if (SmartMindContentSafety.containsBlockedText('$rowTitle $rowDescription')) continue;
           final url = (row['video_url'] ?? '').toString();
           final uri = Uri.tryParse(url);
           if (uri == null || !{'http', 'https'}.contains(uri.scheme) || uri.host.isEmpty) continue;
@@ -301,8 +316,8 @@ class VideoService {
           final channel = channelData is Map ? channelData : null;
           discovered.add(SmartVideo(
             id: id,
-            title: (row['title'] ?? 'فيديو منشور').toString(),
-            description: (row['description'] ?? '').toString(),
+            title: rowTitle.isEmpty ? 'فيديو منشور' : rowTitle,
+            description: rowDescription,
             videoUrl: url,
             sourceUrl: url,
             sourceName: youtubeId != null && youtubeId.isNotEmpty
@@ -322,7 +337,9 @@ class VideoService {
       }
     }
 
-    final suitable = discovered.where((video) => !_isClearlyUnsuitable(video)).toList();
+    final suitable = discovered.where((video) =>
+        !_isClearlyUnsuitable(video) &&
+        !SmartMindContentSafety.containsBlockedText('${video.title} ${video.description}')).toList();
     suitable.sort((a, b) => _recommendationScore(b).compareTo(_recommendationScore(a)));
     final result = List<SmartVideo>.unmodifiable(suitable);
     if (result.isNotEmpty) {
@@ -352,7 +369,8 @@ class VideoService {
       final videos = <SmartVideo>[];
       for (final result in page) {
         final video = _toSmartVideo(result);
-        if (_seenVideoIds.add(video.id) && !_isClearlyUnsuitable(video)) {
+        if (_seenVideoIds.add(video.id) && !_isClearlyUnsuitable(video) &&
+            !SmartMindContentSafety.containsBlockedText('${video.title} ${video.description}')) {
           videos.add(video);
         }
       }
@@ -394,7 +412,8 @@ class VideoService {
       final videos = <SmartVideo>[];
       for (final result in page) {
         final video = _toSmartVideo(result);
-        if (!_seenVideoIds.add(video.id) || _isClearlyUnsuitable(video)) {
+        if (!_seenVideoIds.add(video.id) || _isClearlyUnsuitable(video) ||
+            SmartMindContentSafety.containsBlockedText('${video.title} ${video.description}')) {
           continue;
         }
         videos.add(video);

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
+import '../services/content_safety.dart';
+
 const _googleWhite = Color(0xFFFFFFFF);
 const _smartMindNavy = Color(0xFF071525);
 const _smartMindTurquoise = Color(0xFF00D9D0);
@@ -17,6 +19,7 @@ class SearchBrowserPage extends StatefulWidget {
 class _SearchBrowserPageState extends State<SearchBrowserPage> {
   late final WebViewController _web;
   String? _error;
+  bool _blockedSearch = false;
 
   @override
   void initState() {
@@ -24,6 +27,15 @@ class _SearchBrowserPageState extends State<SearchBrowserPage> {
     _web = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setNavigationDelegate(NavigationDelegate(
+        onNavigationRequest: (request) {
+          final uri = Uri.tryParse(request.url);
+          final query = uri?.queryParameters['q'] ?? '';
+          if (SmartMindContentSafety.isBlockedSearch(query)) {
+            if (mounted) setState(() => _error = SmartMindContentSafety.warning);
+            return NavigationDecision.prevent;
+          }
+          return NavigationDecision.navigate;
+        },
         onPageFinished: (_) => _cleanGoogleResults(),
         onWebResourceError: (error) {
           if (error.isForMainFrame == true && mounted) {
@@ -34,10 +46,15 @@ class _SearchBrowserPageState extends State<SearchBrowserPage> {
       ));
 
     final term = widget.initialQuery.trim();
+    if (SmartMindContentSafety.isBlockedSearch(term)) {
+      _blockedSearch = true;
+      _error = SmartMindContentSafety.warning;
+      return; // Do not issue a Google request for a prohibited phrase.
+    }
     final uri = Uri.https(
       'www.google.com',
       '/search',
-      {'q': term, 'hl': 'ar', 'tbm': 'vid'},
+      {'q': term, 'hl': 'ar', 'tbm': 'vid', 'safe': 'active'},
     );
     _web.loadRequest(uri);
   }
@@ -136,7 +153,7 @@ class _SearchBrowserPageState extends State<SearchBrowserPage> {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                WebViewWidget(controller: _web),
+                if (!_blockedSearch) WebViewWidget(controller: _web),
                 if (_error != null)
                   Center(
                     child: Container(
