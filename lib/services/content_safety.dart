@@ -122,7 +122,7 @@ class SmartMindContentSafety {
       if (term.isEmpty) continue;
       // Match complete words/phrases, not short substrings inside harmless
       // words (for example, 'anal' inside 'analysis' or 'cock' in 'cockpit').
-      if (RegExp('(?:^| )${RegExp.escape(term)}(?: |$)').hasMatch(normalized)) {
+      if (RegExp(r'(?:^| )' + RegExp.escape(term) + r'(?: |$)').hasMatch(normalized)) {
         return true;
       }
       if (_containsSeparatedSpelling(words, term)) return true;
