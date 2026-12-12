@@ -48,6 +48,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
   bool _playbackRestoreInProgress = false;
   bool _playbackRestorePending = false;
   int _rotationGeneration = 0;
+  bool _rotationWasPlaying = false;
   bool _lastFileWasPlaying = false;
   bool _userPausedFile = false;
   Duration _lastFilePosition = Duration.zero;
@@ -89,11 +90,12 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
     // Save the last confirmed playing state as well as the current position.
     // Android can pause the native surface before Flutter reports new metrics.
     final file = _fileController;
-    if (file != null && file.value.isInitialized &&
-        (file.value.isPlaying || (_lastFileWasPlaying && !_userPausedFile))) {
+    if (file != null && file.value.isInitialized) {
+      _rotationWasPlaying =
+          file.value.isPlaying || (_lastFileWasPlaying && !_userPausedFile);
       _filePositionBeforeLifecycle =
           file.value.isPlaying ? file.value.position : _lastFilePosition;
-      _resumeFileAfterLifecycle = true;
+      _resumeFileAfterLifecycle = _rotationWasPlaying;
     }
 
     unawaited(_captureAndRestoreAfterRotation(generation));
@@ -105,8 +107,11 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
     if (!mounted || widget.embedded || generation != _rotationGeneration) return;
 
     // Wait for Android's final surface/layout size, not its intermediate resize.
-    _rotationRestoreTimer = Timer(const Duration(milliseconds: 650), () {
-      if (mounted && generation == _rotationGeneration) {
+    _rotationRestoreTimer = Timer(const Duration(milliseconds: 700), () {
+      if (!mounted || generation != _rotationGeneration) return;
+      if (_fileController != null && !_isYoutube) {
+        unawaited(_rebuildFileControllerAfterRotation(generation));
+      } else {
         unawaited(_restorePlaybackAfterInterruption());
       }
     });
@@ -162,6 +167,65 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
       }
     } catch (_) {
       // The embedded web player may be transitioning between native surfaces.
+    }
+  }
+
+  // Recreate the native video surface after Android changes orientation.
+  // Keeping the same controller can leave the texture detached on some devices.
+  // The video URL and playback intent are retained; Reels are excluded.
+  Future<void> _rebuildFileControllerAfterRotation(int generation) async {
+    if (!mounted || widget.embedded || _isYoutube ||
+        generation != _rotationGeneration) return;
+
+    final oldController = _fileController;
+    if (oldController == null) return;
+    final savedPosition = _filePositionBeforeLifecycle;
+    final shouldResume = _rotationWasPlaying && !_userPausedFile;
+    final replacement = VideoPlayerController.networkUrl(
+      Uri.parse(_video.videoUrl),
+    );
+
+    try {
+      await replacement.initialize();
+      if (!mounted || generation != _rotationGeneration ||
+          !identical(oldController, _fileController)) {
+        await replacement.dispose();
+        return;
+      }
+
+      await replacement.setLooping(false);
+      final duration = replacement.value.duration;
+      final safePosition = duration > Duration.zero && savedPosition > duration
+          ? duration
+          : savedPosition;
+      await replacement.seekTo(safePosition);
+
+      if (shouldResume) {
+        await replacement.play();
+      } else {
+        await replacement.pause();
+      }
+
+      if (!mounted || generation != _rotationGeneration ||
+          !identical(oldController, _fileController)) {
+        await replacement.dispose();
+        return;
+      }
+
+      _fileController = replacement;
+      _lastFilePosition = safePosition;
+      _lastFileWasPlaying = shouldResume;
+      _resumeFileAfterLifecycle = false;
+      _trackFilePlayback(replacement);
+      setState(() => _loading = false);
+      await oldController.dispose();
+    } catch (_) {
+      await replacement.dispose();
+      // Fall back to the existing controller's resume path if native
+      // reinitialization is not supported for this stream/device.
+      if (mounted && generation == _rotationGeneration) {
+        unawaited(_restorePlaybackAfterInterruption());
+      }
     }
   }
 
