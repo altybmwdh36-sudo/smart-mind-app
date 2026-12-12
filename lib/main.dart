@@ -261,7 +261,7 @@ class _HomePageState extends State<HomePage> {
         }
         return false;
       },
-      child: IndexedStack(index: _tab, children: [_home(), _discover(), _reels(), PublishScreen(isActive: _tab == 3), SmartMindFeaturesScreen()]),
+      child: IndexedStack(index: _tab, children: [_home(), _discover(), _tab == 2 ? _reels() : const SizedBox.shrink(), PublishScreen(isActive: _tab == 3), SmartMindFeaturesScreen()]),
     ),
     bottomNavigationBar: NavigationBar(selectedIndex: _tab, onDestinationSelected: (v) => setState(() => _tab = v), destinations: const [
       NavigationDestination(icon: Icon(Icons.home_rounded), label: 'الرئيسية'),
