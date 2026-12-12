@@ -273,7 +273,7 @@ class VideoService {
       try {
         final rows = await Supabase.instance.client
             .from('video_submissions')
-            .select('id,title,video_url,description,channel_id,channels(id,name)')
+            .select('id,title,video_url,thumbnail_url,description,channel_id,channels(id,name)')
             .eq('status', 'approved')
             .order('created_at', ascending: false)
             .limit(50);
@@ -308,6 +308,9 @@ class VideoService {
             sourceName: youtubeId != null && youtubeId.isNotEmpty
                 ? 'YouTube'
                 : (_isSmartMindHostedVideoUrl(url) ? 'SMART MIND' : 'مصدر خارجي'),
+            thumbnailUrl: (row['thumbnail_url'] ?? '').toString().trim().isEmpty
+                ? null
+                : row['thumbnail_url'].toString().trim(),
             downloadable: _isSmartMindHostedVideoUrl(url),
             submissionId: (row['id'] ?? '').toString(),
             channelId: row['channel_id']?.toString(),
