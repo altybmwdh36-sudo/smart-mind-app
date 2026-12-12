@@ -23,6 +23,17 @@ void main() {
       expect(SmartMindContentSafety.isBlockedSearch('j.n.s'), isTrue);
     });
 
+    test('blocks requested sensitive spellings, sites, and story topics', () {
+      for (final query in [
+        'six', 'xnxx', 'x n x x', 'xvideos', 'pornhub',
+        'قصص جنسية', 'روايات اباحية', 'مواضيع جنسية',
+        'الكس', 'كس', 's e x', 's*x',
+      ]) {
+        expect(SmartMindContentSafety.isBlockedSearch(query), isTrue,
+            reason: 'Expected blocked search: $query');
+      }
+    });
+
     test('does not block ordinary educational queries', () {
       expect(SmartMindContentSafety.isBlockedSearch('تعليم العلوم والرياضيات'), isFalse);
       expect(SmartMindContentSafety.isBlockedSearch('شرح درس الفيزياء'), isFalse);
