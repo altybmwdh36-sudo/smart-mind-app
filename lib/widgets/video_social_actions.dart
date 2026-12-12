@@ -353,12 +353,10 @@ class _VideoSocialActionsState extends State<VideoSocialActions> {
                           }
                           if (body.isEmpty) return;
                           try {
-                            final profile = await _db.from('profiles').select('username').eq('id', user.id).maybeSingle();
                             await _db.from('video_comments').insert({
                               'video_key': widget.videoKey,
                               'video_title': widget.videoTitle,
                               'user_id': user.id,
-                              'username': (profile?['username'] ?? 'عضو').toString(),
                               'body': body,
                             });
                             controller.clear();
