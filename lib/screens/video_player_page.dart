@@ -113,6 +113,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
   }
 
   void _trackFilePlayback(VideoPlayerController controller) {
+    if (widget.embedded) return;
     controller.addListener(() {
       if (!mounted || !identical(controller, _fileController)) return;
       final value = controller.value;
@@ -433,7 +434,9 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
       ));
     }
     if (_loading) {
-      return _loadingPoster();
+      return widget.embedded
+          ? const Center(child: CircularProgressIndicator(color: _turquoise))
+          : _loadingPoster();
     }
     if (_isYoutube && _youtubeController != null) {
       return LayoutBuilder(
