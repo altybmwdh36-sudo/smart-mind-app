@@ -8,12 +8,19 @@ void main() {
       expect(SmartMindContentSafety.isBlockedSearch('اباحية'), isTrue);
       expect(SmartMindContentSafety.isBlockedSearch('porn videos'), isTrue);
       expect(SmartMindContentSafety.isBlockedSearch('adult content'), isTrue);
+      expect(SmartMindContentSafety.isBlockedSearch('محتوى شهواني'), isTrue);
+      expect(SmartMindContentSafety.isBlockedSearch('صور عارية'), isTrue);
+      expect(SmartMindContentSafety.isBlockedSearch('erotica'), isTrue);
+      expect(SmartMindContentSafety.isBlockedSearch('naked videos'), isTrue);
+      expect(SmartMindContentSafety.isBlockedSearch('م ق ا ط ع ج ن س ي ه'), isTrue);
     });
 
     test('detects separators and common character substitutions', () {
       expect(SmartMindContentSafety.isBlockedSearch('ج ن س'), isTrue);
       expect(SmartMindContentSafety.isBlockedSearch('p.o.r.n'), isTrue);
       expect(SmartMindContentSafety.isBlockedSearch('p0rn'), isTrue);
+      expect(SmartMindContentSafety.isBlockedSearch('s3x'), isTrue);
+      expect(SmartMindContentSafety.isBlockedSearch('j.n.s'), isTrue);
     });
 
     test('does not block ordinary educational queries', () {
