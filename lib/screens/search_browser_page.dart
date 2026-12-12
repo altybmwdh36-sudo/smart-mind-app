@@ -27,6 +27,15 @@ class _SearchBrowserPageState extends State<SearchBrowserPage> {
     _web = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setNavigationDelegate(NavigationDelegate(
+        onNavigationRequest: (request) {
+          final uri = Uri.tryParse(request.url);
+          final query = uri?.queryParameters['q'] ?? '';
+          if (SmartMindContentSafety.isBlockedSearch(query)) {
+            if (mounted) setState(() => _error = SmartMindContentSafety.warning);
+            return NavigationDecision.prevent;
+          }
+          return NavigationDecision.navigate;
+        },
         onPageFinished: (_) => _cleanGoogleResults(),
         onWebResourceError: (error) {
           if (error.isForMainFrame == true && mounted) {
@@ -45,7 +54,7 @@ class _SearchBrowserPageState extends State<SearchBrowserPage> {
     final uri = Uri.https(
       'www.google.com',
       '/search',
-      {'q': term, 'hl': 'ar', 'tbm': 'vid'},
+      {'q': term, 'hl': 'ar', 'tbm': 'vid', 'safe': 'active'},
     );
     _web.loadRequest(uri);
   }
