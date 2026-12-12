@@ -29,6 +29,12 @@ void main() {
       expect(SmartMindContentSafety.isBlockedSearch('space science'), isFalse);
     });
 
+    test('does not block harmless words containing short blocked fragments', () {
+      expect(SmartMindContentSafety.isBlockedSearch('analysis of scientific data'), isFalse);
+      expect(SmartMindContentSafety.isBlockedSearch('analytical geometry'), isFalse);
+      expect(SmartMindContentSafety.isBlockedSearch('cockpit design'), isFalse);
+    });
+
     test('blocks submission metadata and filenames', () {
       expect(SmartMindContentSafety.isBlockedSubmission(
         title: 'فيديو تعليمي',
