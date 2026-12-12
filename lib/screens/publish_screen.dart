@@ -8,6 +8,7 @@ import 'package:video_player/video_player.dart';
 import 'package:video_thumbnail/video_thumbnail.dart';
 
 import '../services/backend.dart';
+import '../services/content_safety.dart';
 
 class PublishScreen extends StatefulWidget {
   const PublishScreen({super.key, this.isActive = false});
@@ -132,6 +133,14 @@ class _PublishScreenState extends State<PublishScreen> {
     }
     final title = _titleController.text.trim();
     final description = _descriptionController.text.trim();
+    if (SmartMindContentSafety.isBlockedSubmission(
+      title: title,
+      description: description,
+      fileName: selected.name,
+    )) {
+      setState(() => _message = SmartMindContentSafety.warning);
+      return;
+    }
     if (title.length < 3 || title.length > 140) {
       setState(() => _message = 'اكتب عنواناً من 3 إلى 140 حرفاً.');
       return;
@@ -274,7 +283,7 @@ class _PublishScreenState extends State<PublishScreen> {
           'thumbnail_url': thumbnailUrl,
           'storage_path': objectPath,
           'description': description,
-          'status': 'approved',
+          'status': 'pending_review',
         });
       } catch (_) {
         // Do not leave either cloud object behind if publishing fails.
@@ -291,7 +300,7 @@ class _PublishScreenState extends State<PublishScreen> {
         _selectedVideo = null;
         _titleController.clear();
         _descriptionController.clear();
-        _message = 'تم نشر الفيديو بنجاح وأصبح متاحاً للمشتركين.';
+        _message = SmartMindContentSafety.reviewNotice;
       });
     } on StorageException catch (e) {
       if (mounted) setState(() => _message = 'تعذر رفع الفيديو: ${e.message}');
