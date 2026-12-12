@@ -35,8 +35,24 @@ class SmartMindContentSafety {
     'adultfilm', 'adultfilms', 'milf', 'pussy', 'dick', 'cock',
     'penis', 'vagina', 'boobs', 'tits', 'genital', 'genitals',
     'rape fantasy', 'incest', 'sugar daddy', 'sugar baby',
+    // Search-site names, abbreviations, and common English variants.
+    'xnxx', 'xvideos', 'xhamster', 'pornhub', 'redtube', 'youporn',
+    'spankbang', 'tube8', 'brazzers', 'realitykings', 'bangbros',
+    'sexstory', 'sexstories', 'eroticstory', 'eroticstories',
+    'adultstory', 'adultstories', 'sexualstory', 'sexualstories',
+    'adultfiction', 'eroticfiction', 'explicitfiction', 'sexfiction',
+    'six', 's e x', 'x n x x',
+    // Arabic stories, novels, titles, and search phrases.
+    'قصص جنسية', 'قصة جنسية', 'روايات جنسية', 'رواية جنسية',
+    'قصص اباحية', 'قصة اباحية', 'روايات اباحية', 'رواية اباحية',
+    'قصص شهوانية', 'روايات شهوانية', 'قصص للكبار', 'روايات للكبار',
+    'قصص مثيرة جنسيا', 'قصص ساخنة', 'روايات ساخنة',
+    'مواضيع جنسية', 'موضوع جنسي', 'محتوى مثير جنسيا',
+    'مشاهد مثيرة جنسيا', 'افلام اباحية', 'مواقع اباحية',
+    'مقاطع ساخنة', 'فيديوهات ساخنة', 'صور مثيرة جنسيا',
+    'الكس', 'كس',
     // Common Arabizi spellings.
-    'jns', 'jnsia', 'abahy', 'abahi', 'ksks', 'seks',
+    'jns', 'jnsia', 'abahy', 'abahi', 'ksks', 'seks', 'sks', 'siks',
   ];
 
   static String _normalize(String value) {
