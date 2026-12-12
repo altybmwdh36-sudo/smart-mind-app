@@ -74,14 +74,44 @@ class SmartMindContentSafety {
         .replaceAll('4', 'a')
         .replaceAll('@', 'a')
         .replaceAll(r'$', 's');
-    // Removing separators catches words split by spaces, punctuation or symbols.
-    return text.replaceAll(RegExp(r'[^a-z\u0621-\u064A]+'), '');
+    // Preserve word boundaries so short fragments do not block unrelated words.
+    return text
+        .replaceAll(RegExp(r'[^a-z\u0621-\u064A]+'), ' ')
+        .trim()
+        .replaceAll(RegExp(r'\\s+'), ' ');
+  }
+
+  static bool _containsSeparatedSpelling(List<String> words, String term) {
+    if (term.length < 3 || term.contains(' ')) return false;
+    for (var start = 0; start < words.length; start++) {
+      if (words[start].length != 1) continue;
+      final buffer = StringBuffer();
+      for (var end = start; end < words.length && end < start + term.length; end++) {
+        if (words[end].length != 1) break;
+        buffer.write(words[end]);
+        final candidate = buffer.toString();
+        if (candidate == term) return true;
+        if (!term.startsWith(candidate)) break;
+      }
+    }
+    return false;
   }
 
   static bool containsBlockedText(String value) {
     if (value.trim().isEmpty) return false;
     final normalized = _normalize(value);
-    return _blockedTerms.any((term) => normalized.contains(_normalize(term)));
+    final words = normalized.split(' ');
+    for (final rawTerm in _blockedTerms) {
+      final term = _normalize(rawTerm);
+      if (term.isEmpty) continue;
+      // Match complete words/phrases, not short substrings inside harmless
+      // words (for example, 'anal' inside 'analysis' or 'cock' in 'cockpit').
+      if (RegExp('(?:^| )${RegExp.escape(term)}(?: |$)').hasMatch(normalized)) {
+        return true;
+      }
+      if (_containsSeparatedSpelling(words, term)) return true;
+    }
+    return false;
   }
 
   static bool isBlockedSearch(String query) => containsBlockedText(query);
