@@ -78,7 +78,7 @@ class SmartMindContentSafety {
     return text
         .replaceAll(RegExp(r'[^a-z\u0621-\u064A]+'), ' ')
         .trim()
-        .replaceAll(RegExp(r'\\s+'), ' ');
+        .replaceAll(RegExp(r'\s+'), ' ');
   }
 
   static bool _containsSeparatedSpelling(List<String> words, String term) {
