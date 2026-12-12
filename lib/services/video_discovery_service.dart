@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../models/video_result.dart';
 import 'video_engine.dart';
 
@@ -36,6 +38,31 @@ class VideoDiscoveryService {
     'العلوم والفضاء والاختراعات': 'science space astronomy inventions engineering',
   };
 
+  bool _isQuotaFailure(Object error) {
+    final message = error.toString().toLowerCase();
+    return message.contains('quotaexceeded') ||
+        message.contains('quota exceeded') ||
+        message.contains('http 429') ||
+        message.contains('rate limit');
+  }
+
+  Future<List<VideoResult>> _searchWithRetry(
+    VideoEngine engine,
+    String query,
+    int limit,
+  ) async {
+    try {
+      return await engine.search(query, limit: limit)
+          .timeout(const Duration(seconds: 24));
+    } catch (error) {
+      // A quota response is a hard stop: retrying it only wastes requests.
+      if (_isQuotaFailure(error)) rethrow;
+      await Future<void>.delayed(const Duration(milliseconds: 650));
+      return engine.search(query, limit: limit)
+          .timeout(const Duration(seconds: 24));
+    }
+  }
+
   Future<VideoDiscoveryReport> searchAll(
     String query, {
     int limitPerEngine = 50,
@@ -55,23 +82,24 @@ class VideoDiscoveryService {
         .map((engine) async {
       Object? lastError;
       try {
-        final arabicResults = await engine.search(term, limit: limitPerEngine);
+        final arabicResults =
+            await _searchWithRetry(engine, term, limitPerEngine);
         videos.addAll(arabicResults);
 
         // Keep Arabic results first, but supplement a thin result set with
         // English educational material rather than replacing Arabic results.
         if (fallback != null && engine.name != 'YouTube' && arabicResults.length < 8) {
-          final englishResults = await engine.search(
-            fallback,
-            limit: limitPerEngine,
-          );
-          videos.addAll(englishResults);
+          try {
+            videos.addAll(await _searchWithRetry(engine, fallback, limitPerEngine));
+          } catch (fallbackError) {
+            lastError = fallbackError;
+          }
         }
       } catch (error) {
         lastError = error;
         if (fallback != null && engine.name != 'YouTube') {
           try {
-            videos.addAll(await engine.search(fallback, limit: limitPerEngine));
+            videos.addAll(await _searchWithRetry(engine, fallback, limitPerEngine));
             lastError = null;
           } catch (fallbackError) {
             lastError = fallbackError;

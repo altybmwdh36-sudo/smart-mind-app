@@ -213,9 +213,17 @@ class _HomePageState extends State<HomePage> {
       });
     } catch (error) {
       if (!mounted || requestId != _searchRequestId) return;
+      final sourceErrors = _videoService.lastSourceErrors.values
+          .map((value) => value.toLowerCase())
+          .join(' ');
+      final quotaLimited = sourceErrors.contains('quotaexceeded') ||
+          sourceErrors.contains('quota exceeded') ||
+          sourceErrors.contains('http 429');
       setState(() {
         _loading = false;
-        _error = error.toString();
+        _error = quotaLimited
+            ? 'حصة البحث في YouTube مكتملة مؤقتاً. نحاول الاعتماد على مصادر الفيديو الأخرى؛ يرجى المحاولة لاحقاً.'
+            : 'تعذّر الاتصال بمصادر الفيديو حالياً. تحقق من اتصال الإنترنت ثم أعد المحاولة. ستبقى الفيديوهات المحفوظة متاحة عند توفرها.';
       });
     }
   }
