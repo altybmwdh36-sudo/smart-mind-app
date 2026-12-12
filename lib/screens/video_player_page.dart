@@ -44,6 +44,9 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
   Duration _filePositionBeforeLifecycle = Duration.zero;
   bool _resumeYoutubeAfterLifecycle = false;
   double _youtubePositionBeforeLifecycle = 0;
+  Timer? _rotationRestoreTimer;
+  bool _playbackRestoreInProgress = false;
+  bool _playbackRestorePending = false;
 
   SmartVideo get _video => _videos[_index];
   bool get _isYoutube => _video.sourceName == 'YouTube';
@@ -76,8 +79,10 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
   @override
   void didChangeMetrics() {
     if (widget.embedded) return;
-    // Rotation can resize the native video surface without disposing this page.
-    // Remember the active position and re-assert playback after the new layout.
+
+    // Keep the current controller and playback position. Android may resize the
+    // video surface more than once during a rotation, so wait for the final
+    // layout before asking the native player to resume.
     final file = _fileController;
     if (file != null && file.value.isInitialized && file.value.isPlaying) {
       _filePositionBeforeLifecycle = file.value.position;
@@ -85,7 +90,9 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
     }
     final youtube = _youtubeController;
     if (youtube != null) unawaited(_captureYoutubePlayback(youtube));
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+
+    _rotationRestoreTimer?.cancel();
+    _rotationRestoreTimer = Timer(const Duration(milliseconds: 450), () {
       if (mounted) unawaited(_restorePlaybackAfterInterruption());
     });
   }
@@ -114,28 +121,44 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
 
   Future<void> _restorePlaybackAfterInterruption() async {
     if (!mounted || widget.embedded) return;
-    final file = _fileController;
-    if (_resumeFileAfterLifecycle &&
-        file != null && file.value.isInitialized) {
-      final position = _filePositionBeforeLifecycle;
-      _resumeFileAfterLifecycle = false;
-      try {
-        await file.seekTo(position);
-        await file.play();
-      } catch (_) {
-        // Keep the current player state if the platform is still rebuilding its surface.
-      }
+    if (_playbackRestoreInProgress) {
+      _playbackRestorePending = true;
+      return;
     }
-    final youtube = _youtubeController;
-    if (_resumeYoutubeAfterLifecycle && youtube != null) {
-      final position = _youtubePositionBeforeLifecycle;
-      _resumeYoutubeAfterLifecycle = false;
-      try {
-        await youtube.seekTo(seconds: position, allowSeekAhead: true);
-        await youtube.playVideo();
-      } catch (_) {
-        // The iframe can briefly be unavailable during an orientation transition.
-      }
+
+    _playbackRestoreInProgress = true;
+    try {
+      do {
+        _playbackRestorePending = false;
+        if (!mounted || widget.embedded) break;
+
+        final file = _fileController;
+        if (_resumeFileAfterLifecycle &&
+            file != null && file.value.isInitialized) {
+          final position = _filePositionBeforeLifecycle;
+          try {
+            await file.seekTo(position);
+            await file.play();
+            _resumeFileAfterLifecycle = false;
+          } catch (_) {
+            // Keep the resume request: the native surface may not be ready yet.
+          }
+        }
+
+        final youtube = _youtubeController;
+        if (_resumeYoutubeAfterLifecycle && youtube != null) {
+          final position = _youtubePositionBeforeLifecycle;
+          try {
+            await youtube.seekTo(seconds: position, allowSeekAhead: true);
+            await youtube.playVideo();
+            _resumeYoutubeAfterLifecycle = false;
+          } catch (_) {
+            // Keep the resume request for the next settled layout/lifecycle event.
+          }
+        }
+      } while (_playbackRestorePending && mounted);
+    } finally {
+      _playbackRestoreInProgress = false;
     }
   }
 
@@ -286,7 +309,10 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
 
   @override
   void dispose() {
-    if (!widget.embedded) WidgetsBinding.instance.removeObserver(this);
+    if (!widget.embedded) {
+      WidgetsBinding.instance.removeObserver(this);
+      _rotationRestoreTimer?.cancel();
+    }
     _loadToken++;
     _pageController.dispose();
     if (widget.embedded) {
