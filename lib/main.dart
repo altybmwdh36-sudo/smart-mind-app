@@ -12,6 +12,7 @@ import 'screens/smart_mind_features_screen.dart';
 import 'services/backend.dart';
 import 'services/app_settings.dart';
 import 'services/video_service.dart';
+import 'widgets/published_video_feed.dart';
 
 Future<void> main() async { WidgetsFlutterBinding.ensureInitialized(); await SmartMindBackend.initialize(); runApp(const SmartMindApp()); }
 const navy = Color(0xFF071D1B), teal = Color(0xFF075B50), gold = Color(0xFF16A68A), page = Color(0xFFF3F5F1), violet = Color(0xFFD6B66C);
@@ -278,6 +279,8 @@ class _HomePageState extends State<HomePage> {
       const SizedBox(height: 12),
       _featuresEntry(),
       const SizedBox(height: 13),
+      const PublishedVideoFeed(),
+      const SizedBox(height: 15),
       _searchBox(),
       const SizedBox(height: 15),
       _videoResults(),
