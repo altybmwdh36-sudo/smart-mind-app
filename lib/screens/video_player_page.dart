@@ -542,31 +542,28 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
         fit: StackFit.expand,
         children: [
           if (isCurrent)
-            Padding(
-              padding: const EdgeInsets.all(7),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(16),
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () async {
-                    if (_isYoutube && _youtubeController != null) {
-                      final state = await _youtubeController!.playerState;
-                      if (state == PlayerState.playing) {
-                        await _youtubeController!.pauseVideo();
-                      } else {
-                        await _youtubeController!.playVideo();
-                      }
-                    } else {
-                      final c = _fileController;
-                      if (c != null && c.value.isInitialized) {
-                        c.value.isPlaying ? await c.pause() : await c.play();
-                      }
-                    }
-                    if (mounted) setState(() {});
-                  },
-                  child: _player(),
-                ),
-              ),
+            // Use the entire Reels viewport. The player keeps its source aspect
+            // ratio and BoxFit.cover applies only the minimum centered crop needed
+            // to fill the screen; no inset frame or letterbox is introduced.
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () async {
+                if (_isYoutube && _youtubeController != null) {
+                  final state = await _youtubeController!.playerState;
+                  if (state == PlayerState.playing) {
+                    await _youtubeController!.pauseVideo();
+                  } else {
+                    await _youtubeController!.playVideo();
+                  }
+                } else {
+                  final c = _fileController;
+                  if (c != null && c.value.isInitialized) {
+                    c.value.isPlaying ? await c.pause() : await c.play();
+                  }
+                }
+                if (mounted) setState(() {});
+              },
+              child: _player(),
             )
           else
             const Center(child: CircularProgressIndicator(color: _turquoise)),
