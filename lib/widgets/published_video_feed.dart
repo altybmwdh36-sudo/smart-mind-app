@@ -1,6 +1,9 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:video_thumbnail/video_thumbnail.dart';
 
 import '../services/backend.dart';
 import '../services/video_service.dart';
@@ -20,6 +23,7 @@ class _PublishedVideoFeedState extends State<PublishedVideoFeed> {
   late Future<List<SmartVideo>> _videosFuture;
   static const int _pageSize = 6;
   int _visibleVideoCount = _pageSize;
+  final Map<String, Future<Uint8List?>> _generatedThumbnails = {};
 
   @override
   void initState() {
@@ -136,8 +140,65 @@ class _PublishedVideoFeedState extends State<PublishedVideoFeed> {
     ])),
   );
 
+  Future<Uint8List?> _generateThumbnailFromVideo(SmartVideo video) async {
+    // Older member posts do not have thumbnail_url. Extract a real frame
+    // directly from the public video URL so old posts are repaired on-view.
+    final encodedUrl = Uri.encodeFull(video.videoUrl);
+    try {
+      var bytes = await VideoThumbnail.thumbnailData(
+        video: encodedUrl,
+        imageFormat: ImageFormat.JPEG,
+        maxWidth: 640,
+        timeMs: 1000,
+        quality: 82,
+      ).timeout(const Duration(seconds: 20));
+      if (bytes == null || bytes.isEmpty) {
+        bytes = await VideoThumbnail.thumbnailData(
+          video: encodedUrl,
+          imageFormat: ImageFormat.JPEG,
+          maxWidth: 640,
+          timeMs: 0,
+          quality: 82,
+        ).timeout(const Duration(seconds: 20));
+      }
+      return (bytes == null || bytes.isEmpty) ? null : bytes;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Widget _generatedThumbnail(SmartVideo video) {
+    final future = _generatedThumbnails.putIfAbsent(
+      video.id,
+      () => _generateThumbnailFromVideo(video),
+    );
+    return FutureBuilder<Uint8List?>(
+      future: future,
+      builder: (context, snapshot) {
+        final bytes = snapshot.data;
+        if (bytes != null && bytes.isNotEmpty) {
+          return Image.memory(bytes, fit: BoxFit.cover, gaplessPlayback: true);
+        }
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return Container(
+            color: const Color(0xFF102B38),
+            child: const Center(
+              child: SizedBox(
+                width: 24,
+                height: 24,
+                child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white70),
+              ),
+            ),
+          );
+        }
+        return _thumbnailFallback();
+      },
+    );
+  }
+
   Widget _videoThumbnail(SmartVideo video) {
     final thumbnail = video.thumbnailUrl;
+    final supplied = thumbnail != null && thumbnail.isNotEmpty;
     return AspectRatio(
       aspectRatio: 16 / 9,
       child: Container(
@@ -147,11 +208,16 @@ class _PublishedVideoFeedState extends State<PublishedVideoFeed> {
         ),
         clipBehavior: Clip.antiAlias,
         child: Stack(fit: StackFit.expand, children: [
-          if (thumbnail != null && thumbnail.isNotEmpty)
-            Image.network(thumbnail, fit: BoxFit.cover, cacheWidth: 480,
+          if (supplied)
+            Image.network(
+              thumbnail,
+              fit: BoxFit.cover,
+              cacheWidth: 480,
               filterQuality: FilterQuality.low,
-              errorBuilder: (_, __, ___) => _thumbnailFallback())
-          else _thumbnailFallback(),
+              errorBuilder: (_, __, ___) => _generatedThumbnail(video),
+            )
+          else
+            _generatedThumbnail(video),
           Center(child: Container(
             width: 58, height: 58,
             decoration: BoxDecoration(
