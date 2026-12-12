@@ -33,8 +33,11 @@ class VideoSocialActions extends StatefulWidget {
 
 class _VideoSocialActionsState extends State<VideoSocialActions> {
   bool _busy = false;
+  bool _liked = false;
+  bool _likeBusy = false;
   bool _subscribed = false;
   bool _alertsEnabled = true;
+  bool _commentsEnabled = true;
   int _subscriberCount = 0;
 
   SupabaseClient get _db => Supabase.instance.client;
@@ -44,21 +47,81 @@ class _VideoSocialActionsState extends State<VideoSocialActions> {
   void initState() {
     super.initState();
     _loadChannelState();
+    _loadLikeState();
   }
 
   @override
   void didUpdateWidget(covariant VideoSocialActions oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.channelId != widget.channelId) _loadChannelState();
+    if (oldWidget.videoKey != widget.videoKey) _loadLikeState();
+  }
+
+  Future<void> _loadLikeState() async {
+    final user = _db.auth.currentUser;
+    if (user == null) {
+      if (mounted) setState(() => _liked = false);
+      return;
+    }
+    try {
+      final row = await _db.from('video_likes')
+          .select('video_key')
+          .eq('video_key', widget.videoKey)
+          .eq('user_id', user.id)
+          .maybeSingle();
+      if (mounted) setState(() => _liked = row != null);
+    } catch (_) {
+      // Keep the action usable; the migration may still be propagating.
+    }
+  }
+
+  Future<void> _toggleLike() async {
+    final user = _db.auth.currentUser;
+    if (user == null) {
+      _message('سجّل الاشتراك المجاني أولاً للإعجاب بالفيديو.');
+      return;
+    }
+    if (_likeBusy) return;
+    setState(() => _likeBusy = true);
+    try {
+      if (_liked) {
+        await _db.from('video_likes').delete()
+            .eq('video_key', widget.videoKey)
+            .eq('user_id', user.id);
+        if (mounted) setState(() => _liked = false);
+      } else {
+        await _db.from('video_likes').insert({
+          'video_key': widget.videoKey,
+          'user_id': user.id,
+        });
+        if (mounted) setState(() => _liked = true);
+      }
+    } on PostgrestException catch (e) {
+      _message(e.message);
+    } catch (_) {
+      _message('تعذر تسجيل الإعجاب. حاول مرة أخرى.');
+    } finally {
+      if (mounted) setState(() => _likeBusy = false);
+    }
   }
 
   Future<void> _loadChannelState() async {
-    if (!_hasChannel || _db.auth.currentUser == null) {
+    if (!_hasChannel) {
+      if (mounted) setState(() => _commentsEnabled = true);
       return;
     }
     try {
       final channelId = widget.channelId!;
-      final userId = _db.auth.currentUser!.id;
+      final channel = await _db.from('channels')
+          .select('comments_enabled')
+          .eq('id', channelId)
+          .maybeSingle();
+      if (mounted) {
+        setState(() => _commentsEnabled = channel == null || channel['comments_enabled'] != false);
+      }
+      final currentUser = _db.auth.currentUser;
+      if (currentUser == null) return;
+      final userId = currentUser.id;
       final count = await _db.rpc(
         'get_smart_mind_channel_subscriber_count',
         params: {'p_channel_id': channelId},
@@ -76,6 +139,7 @@ class _VideoSocialActionsState extends State<VideoSocialActions> {
         _subscriberCount = (count as num).toInt();
         _subscribed = mine != null;
         _alertsEnabled = preference == null ? true : preference['enabled'] == true;
+        _commentsEnabled = channel == null || channel['comments_enabled'] != false;
       });
     } catch (_) {
       // Keep the video actions available if channel metadata is unavailable.
@@ -213,6 +277,22 @@ class _VideoSocialActionsState extends State<VideoSocialActions> {
   }
 
   Future<void> _openComments() async {
+    if (_hasChannel) {
+      try {
+        final channel = await _db.from('channels')
+            .select('comments_enabled')
+            .eq('id', widget.channelId!)
+            .maybeSingle();
+        if (channel?['comments_enabled'] == false) {
+          if (mounted) setState(() => _commentsEnabled = false);
+          _message('أوقف صاحب القناة التعليقات على هذا الفيديو.');
+          return;
+        }
+      } catch (_) {
+        _message('تعذر التحقق من إعدادات التعليقات. حاول مرة أخرى.');
+        return;
+      }
+    }
     final controller = TextEditingController();
     await showModalBottomSheet<void>(
       context: context,
@@ -361,9 +441,13 @@ class _VideoSocialActionsState extends State<VideoSocialActions> {
   @override
   Widget build(BuildContext context) {
     final actions = <Widget>[
+      _action(_likeBusy ? Icons.hourglass_top : (_liked ? Icons.thumb_up : Icons.thumb_up_alt_outlined),
+          _liked ? 'أعجبني' : 'إعجاب', _toggleLike, active: _liked),
       _action(Icons.share_outlined, 'مشاركة', _shareVideo),
-      _action(Icons.mode_comment_outlined, 'تعليق', _openComments),
-      _action(_busy ? Icons.hourglass_top : Icons.download_outlined, 'تنزيل', _downloadVideo),
+      if (!_hasChannel || _commentsEnabled)
+        _action(Icons.mode_comment_outlined, 'تعليق', _openComments),
+      if (widget.downloadable)
+        _action(_busy ? Icons.hourglass_top : Icons.download_outlined, 'تنزيل', _downloadVideo),
       if (_hasChannel) ...[
         _action(_subscribed ? Icons.notifications_active : Icons.notifications_none,
             'التنبيهات', _toggleAlerts, active: _alertsEnabled),

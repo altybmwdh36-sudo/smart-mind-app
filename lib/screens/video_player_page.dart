@@ -29,7 +29,7 @@ class VideoPlayerPage extends StatefulWidget {
   State<VideoPlayerPage> createState() => _VideoPlayerPageState();
 }
 
-class _VideoPlayerPageState extends State<VideoPlayerPage> {
+class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingObserver {
   VideoPlayerController? _fileController;
   YoutubePlayerController? _youtubeController;
   late int _index;
@@ -40,6 +40,10 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
   String? _error;
   bool _loading = true;
   int _loadToken = 0;
+  bool _resumeFileAfterLifecycle = false;
+  Duration _filePositionBeforeLifecycle = Duration.zero;
+  bool _resumeYoutubeAfterLifecycle = false;
+  double _youtubePositionBeforeLifecycle = 0;
 
   SmartVideo get _video => _videos[_index];
   bool get _isYoutube => _video.sourceName == 'YouTube';
@@ -47,11 +51,92 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
   @override
   void initState() {
     super.initState();
+    if (!widget.embedded) WidgetsBinding.instance.addObserver(this);
     _videos = List<SmartVideo>.of(widget.videos);
     _hasMore = widget.onLoadMore != null;
     _index = widget.initialIndex.clamp(0, _videos.length - 1).toInt();
     _pageController = PageController(initialPage: _index);
     _initializeVideo();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (widget.embedded) return;
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      unawaited(_capturePlaybackBeforeInterruption());
+    } else if (state == AppLifecycleState.resumed) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_restorePlaybackAfterInterruption());
+      });
+    }
+  }
+
+  @override
+  void didChangeMetrics() {
+    if (widget.embedded) return;
+    // Rotation can resize the native video surface without disposing this page.
+    // Remember the active position and re-assert playback after the new layout.
+    final file = _fileController;
+    if (file != null && file.value.isInitialized && file.value.isPlaying) {
+      _filePositionBeforeLifecycle = file.value.position;
+      _resumeFileAfterLifecycle = true;
+    }
+    final youtube = _youtubeController;
+    if (youtube != null) unawaited(_captureYoutubePlayback(youtube));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_restorePlaybackAfterInterruption());
+    });
+  }
+
+  Future<void> _capturePlaybackBeforeInterruption() async {
+    final file = _fileController;
+    if (file != null && file.value.isInitialized && file.value.isPlaying) {
+      _filePositionBeforeLifecycle = file.value.position;
+      _resumeFileAfterLifecycle = true;
+    }
+    final youtube = _youtubeController;
+    if (youtube != null) await _captureYoutubePlayback(youtube);
+  }
+
+  Future<void> _captureYoutubePlayback(YoutubePlayerController controller) async {
+    try {
+      final state = await controller.playerState;
+      if (state == PlayerState.playing && identical(controller, _youtubeController)) {
+        _youtubePositionBeforeLifecycle = await controller.currentTime;
+        _resumeYoutubeAfterLifecycle = true;
+      }
+    } catch (_) {
+      // The embedded web player may be transitioning between native surfaces.
+    }
+  }
+
+  Future<void> _restorePlaybackAfterInterruption() async {
+    if (!mounted || widget.embedded) return;
+    final file = _fileController;
+    if (_resumeFileAfterLifecycle &&
+        file != null && file.value.isInitialized) {
+      final position = _filePositionBeforeLifecycle;
+      _resumeFileAfterLifecycle = false;
+      try {
+        await file.seekTo(position);
+        await file.play();
+      } catch (_) {
+        // Keep the current player state if the platform is still rebuilding its surface.
+      }
+    }
+    final youtube = _youtubeController;
+    if (_resumeYoutubeAfterLifecycle && youtube != null) {
+      final position = _youtubePositionBeforeLifecycle;
+      _resumeYoutubeAfterLifecycle = false;
+      try {
+        await youtube.seekTo(seconds: position, allowSeekAhead: true);
+        await youtube.playVideo();
+      } catch (_) {
+        // The iframe can briefly be unavailable during an orientation transition.
+      }
+    }
   }
 
   Future<void> _initializeVideo() async {
@@ -175,16 +260,47 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
       ),
     );
   }
+  Future<void> _stopAndDisposeControllers() async {
+    final file = _fileController;
+    final youtube = _youtubeController;
+    _fileController = null;
+    _youtubeController = null;
+
+    if (file != null) {
+      try {
+        await file.pause();
+      } catch (_) {
+        // The controller may already be detached.
+      }
+      await file.dispose();
+    }
+    if (youtube != null) {
+      try {
+        await youtube.pauseVideo();
+      } catch (_) {
+        // The iframe may already be closing.
+      }
+      youtube.close();
+    }
+  }
+
   @override
   void dispose() {
+    if (!widget.embedded) WidgetsBinding.instance.removeObserver(this);
     _loadToken++;
     _pageController.dispose();
-    _fileController?.dispose();
-    _youtubeController?.close();
+    if (widget.embedded) {
+      // Keep the Reels player lifecycle exactly as it is.
+      _fileController?.dispose();
+      _youtubeController?.close();
+    } else {
+      // Stop the foreground video before returning to the home screen.
+      unawaited(_stopAndDisposeControllers());
+    }
     super.dispose();
   }
 
-  Widget _player() {
+  Widget _player({bool containVideo = false}) {
     if (_error != null) {
       return Center(child: Padding(
         padding: const EdgeInsets.all(24),
@@ -203,9 +319,13 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
           final viewportHeight = constraints.maxHeight;
           // Scale the 16:9 player to cover the available portrait stage.
           // The stage clips the sides instead of leaving dark bands above/below.
-          final playerWidth = viewportWidth / viewportHeight > videoRatio
-              ? viewportWidth
-              : viewportHeight * videoRatio;
+          final playerWidth = containVideo
+              ? (viewportWidth < viewportHeight * videoRatio
+                  ? viewportWidth
+                  : viewportHeight * videoRatio)
+              : (viewportWidth / viewportHeight > videoRatio
+                  ? viewportWidth
+                  : viewportHeight * videoRatio);
           final playerHeight = playerWidth / videoRatio;
           return ClipRect(
             child: Stack(
@@ -257,7 +377,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
         children: [
           // Fill the available stage; portrait playback may crop the outer edges of landscape videos.
           FittedBox(
-            fit: BoxFit.cover,
+            fit: containVideo ? BoxFit.contain : BoxFit.cover,
             clipBehavior: Clip.hardEdge,
             child: SizedBox(
               width: controller.value.size.width,
@@ -569,142 +689,120 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     );
   }
 
+  Widget _videoDetails(SmartVideo video, {bool compact = false}) {
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.fromLTRB( compact ? 12 : 16, 12,
+          compact ? 12 : 16, compact ? 10 : 14),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0x0010283A), Color(0xFF0D302A), Color(0xFF071D1B)],
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(video.title, maxLines: compact ? 3 : 2,
+            overflow: TextOverflow.ellipsis, textAlign: TextAlign.right,
+            style: TextStyle(color: Colors.white, fontSize: compact ? 15 : 17,
+              fontWeight: FontWeight.bold, height: 1.35),
+            textDirection: TextDirection.rtl),
+          const SizedBox(height: 5),
+          const Text('اسحب للتنقل بين الفيديوهات',
+            style: TextStyle(color: Colors.white70, fontSize: 11),
+            textDirection: TextDirection.rtl),
+          if (video.description.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(video.description, maxLines: compact ? 5 : 2,
+              overflow: TextOverflow.ellipsis, textAlign: TextAlign.right,
+              style: const TextStyle(color: Color(0xFFE4ECE7),
+                fontSize: 12, height: 1.35),
+              textDirection: TextDirection.rtl),
+          ],
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, runSpacing: 4, children: [
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: _turquoiseGlow,
+                side: const BorderSide(color: _turquoise),
+                visualDensity: compact ? VisualDensity.compact : VisualDensity.standard),
+              onPressed: () => SmartMindFeatures.showBeyondVideo(
+                context, title: video.title, description: video.description),
+              icon: const Icon(Icons.auto_awesome, size: 17),
+              label: const Text('ما وراء الفيديو')),
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: _gold, side: const BorderSide(color: _gold),
+                visualDensity: compact ? VisualDensity.compact : VisualDensity.standard),
+              onPressed: () async {
+                final added = await SmartMindFeatures.saveVideo(
+                  id: video.id, title: video.title, url: video.videoUrl,
+                  description: video.description, thumbnail: video.thumbnailUrl ?? '');
+                if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(added
+                    ? 'أُضيف الفيديو إلى مكتبة المعرفة.'
+                    : 'الفيديو محفوظ مسبقاً في مكتبتك.')));
+              },
+              icon: const Icon(Icons.bookmark_add_outlined, size: 17),
+              label: const Text('إلى مكتبتي')),
+          ]),
+          const SizedBox(height: 8),
+          VideoSocialActions(
+            videoKey: video.id, videoTitle: video.title, videoUrl: video.videoUrl,
+            downloadable: video.sourceName == 'SMART MIND',
+            channelId: video.channelId, channelName: video.channelName),
+        ],
+      ),
+    );
+  }
+
   Widget _feedPage(int pageIndex) {
     if (widget.embedded) return _reelsFeedPage(pageIndex);
     final video = _videos[pageIndex];
     final isCurrent = pageIndex == _index;
-    return Container(
-      color: _screenNavy,
-      child: SafeArea(
-        child: Column(
-          children: [
-            if (!widget.embedded)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(8, 2, 8, 8),
-              child: Row(
-                children: [
-                  IconButton(
-                    tooltip: 'رجوع',
-                    onPressed: () => Navigator.of(context).maybePop(),
-                    icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
-                  ),
-                  const Expanded(
-                    child: Text(
-                      'SMART MIND',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w800, letterSpacing: 1.1),
-                    ),
-                  ),
-                  SizedBox(
-                    width: 44,
-                    child: Center(
-                      child: Text(
-                        '${pageIndex + 1}/${_videos.length}',
-                        style: const TextStyle(color: Colors.white70, fontSize: 11),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: isCurrent
-                  ? ClipRect(child: _player())
-                  : const Center(child: CircularProgressIndicator(color: _turquoise)),
-            ),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [Color(0x0010283A), Color(0xFF0D302A), Color(0xFF071D1B)],
-                ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    video.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.right,
-                    style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold, height: 1.35),
-                    textDirection: TextDirection.rtl,
-                  ),
-                  const SizedBox(height: 5),
-                  Text(
-                    'اسحب للتنقل بين الفيديوهات',
-                    style: const TextStyle(color: Colors.white70, fontSize: 11),
-                    textDirection: TextDirection.rtl,
-                  ),
-                  if (video.description.isNotEmpty) ...[
-                    const SizedBox(height: 6),
-                    Text(
-                      video.description,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.right,
-                      style: const TextStyle(color: Color(0xFFE4ECE7), fontSize: 12, height: 1.35),
-                      textDirection: TextDirection.rtl,
-                    ),
-                  ],
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 4,
-                    children: [
-                      OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: _turquoiseGlow,
-                          side: const BorderSide(color: _turquoise),
-                        ),
-                        onPressed: () => SmartMindFeatures.showBeyondVideo(
-                          context, title: video.title, description: video.description,
-                        ),
-                        icon: const Icon(Icons.auto_awesome, size: 17),
-                        label: const Text('ما وراء الفيديو'),
-                      ),
-                      OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: _gold,
-                          side: const BorderSide(color: _gold),
-                        ),
-                        onPressed: () async {
-                          final added = await SmartMindFeatures.saveVideo(
-                            id: video.id, title: video.title, url: video.videoUrl,
-                            description: video.description,
-                            thumbnail: video.thumbnailUrl ?? '',
-                          );
-                          if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text(added
-                              ? 'أُضيف الفيديو إلى مكتبة المعرفة.'
-                              : 'الفيديو محفوظ مسبقاً في مكتبتك.')),
-                          );
-                        },
-                        icon: const Icon(Icons.bookmark_add_outlined, size: 17),
-                        label: const Text('إلى مكتبتي'),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  VideoSocialActions(
-                    videoKey: video.id,
-                    videoTitle: video.title,
-                    videoUrl: video.videoUrl,
-                    downloadable: video.sourceName == 'SMART MIND',
-                    channelId: video.channelId,
-                    channelName: video.channelName,
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+    return LayoutBuilder(builder: (context, constraints) {
+      final landscape = constraints.maxWidth > constraints.maxHeight;
+      final header = Padding(
+        padding: const EdgeInsets.fromLTRB(8, 2, 8, 8),
+        child: Row(children: [
+          IconButton(tooltip: 'رجوع',
+            onPressed: () => Navigator.of(context).maybePop(),
+            icon: const Icon(Icons.arrow_back_rounded, color: Colors.white)),
+          const Expanded(child: Text('SMART MIND', textAlign: TextAlign.center,
+            style: TextStyle(color: Colors.white, fontSize: 14,
+              fontWeight: FontWeight.w800, letterSpacing: 1.1))),
+          SizedBox(width: 44, child: Center(child: Text(
+            '${pageIndex + 1}/${_videos.length}',
+            style: const TextStyle(color: Colors.white70, fontSize: 11)))),
+        ]),
+      );
+      if (landscape) {
+        return SafeArea(child: Column(children: [
+          header,
+          Expanded(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(flex: 7, child: Container(
+                color: Colors.black, alignment: Alignment.center,
+                child: isCurrent ? ClipRect(child: _player(containVideo: true))
+                  : const Center(child: CircularProgressIndicator(color: _turquoise)))),
+              Expanded(flex: 3, child: Container(
+                color: _screenNavy,
+                child: SingleChildScrollView(
+                  physics: const ClampingScrollPhysics(),
+                  child: _videoDetails(video, compact: true)))),
+            ])),
+        ]));
+      }
+      return SafeArea(child: Column(children: [
+        header,
+        Expanded(child: isCurrent ? ClipRect(child: _player())
+          : const Center(child: CircularProgressIndicator(color: _turquoise))),
+        _videoDetails(video),
+      ]));
+    });
   }
 
   @override
