@@ -1,4 +1,5 @@
 import '../models/video_result.dart';
+import 'content_safety.dart';
 import 'video_engine.dart';
 
 class VideoDiscoveryReport {
@@ -42,6 +43,9 @@ class VideoDiscoveryService {
     Set<String> excludedEngineNames = const <String>{},
   }) async {
     final term = query.trim();
+    if (SmartMindContentSafety.isBlockedSearch(term)) {
+      throw FormatException(SmartMindContentSafety.warning);
+    }
     if (term.isEmpty) {
       return const VideoDiscoveryReport(videos: [], engineErrors: {});
     }
