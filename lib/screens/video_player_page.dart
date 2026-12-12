@@ -44,6 +44,13 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
   Duration _filePositionBeforeLifecycle = Duration.zero;
   bool _resumeYoutubeAfterLifecycle = false;
   double _youtubePositionBeforeLifecycle = 0;
+  Timer? _rotationRestoreTimer;
+  bool _playbackRestoreInProgress = false;
+  bool _playbackRestorePending = false;
+  int _rotationGeneration = 0;
+  bool _lastFileWasPlaying = false;
+  bool _userPausedFile = false;
+  Duration _lastFilePosition = Duration.zero;
 
   SmartVideo get _video => _videos[_index];
   bool get _isYoutube => _video.sourceName == 'YouTube';
@@ -76,24 +83,70 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
   @override
   void didChangeMetrics() {
     if (widget.embedded) return;
-    // Rotation can resize the native video surface without disposing this page.
-    // Remember the active position and re-assert playback after the new layout.
+    final generation = ++_rotationGeneration;
+    _rotationRestoreTimer?.cancel();
+
+    // Save the last confirmed playing state as well as the current position.
+    // Android can pause the native surface before Flutter reports new metrics.
     final file = _fileController;
-    if (file != null && file.value.isInitialized && file.value.isPlaying) {
-      _filePositionBeforeLifecycle = file.value.position;
+    if (file != null && file.value.isInitialized &&
+        (file.value.isPlaying || (_lastFileWasPlaying && !_userPausedFile))) {
+      _filePositionBeforeLifecycle =
+          file.value.isPlaying ? file.value.position : _lastFilePosition;
       _resumeFileAfterLifecycle = true;
     }
+
+    unawaited(_captureAndRestoreAfterRotation(generation));
+  }
+
+  Future<void> _captureAndRestoreAfterRotation(int generation) async {
     final youtube = _youtubeController;
-    if (youtube != null) unawaited(_captureYoutubePlayback(youtube));
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) unawaited(_restorePlaybackAfterInterruption());
+    if (youtube != null) await _captureYoutubePlayback(youtube);
+    if (!mounted || widget.embedded || generation != _rotationGeneration) return;
+
+    // Wait for Android's final surface/layout size, not its intermediate resize.
+    _rotationRestoreTimer = Timer(const Duration(milliseconds: 650), () {
+      if (mounted && generation == _rotationGeneration) {
+        unawaited(_restorePlaybackAfterInterruption());
+      }
     });
+  }
+
+  void _trackFilePlayback(VideoPlayerController controller) {
+    if (widget.embedded) return;
+    controller.addListener(() {
+      if (!mounted || !identical(controller, _fileController)) return;
+      final value = controller.value;
+      if (!value.isInitialized) return;
+      _lastFilePosition = value.position;
+      if (value.isPlaying) {
+        _lastFileWasPlaying = true;
+        _userPausedFile = false;
+      }
+    });
+  }
+
+  Future<void> _playFile(VideoPlayerController controller) async {
+    _userPausedFile = false;
+    _lastFileWasPlaying = true;
+    await controller.play();
+  }
+
+  Future<void> _pauseFile(VideoPlayerController controller) async {
+    _userPausedFile = true;
+    _lastFileWasPlaying = false;
+    if (controller.value.isInitialized) {
+      _lastFilePosition = controller.value.position;
+    }
+    await controller.pause();
   }
 
   Future<void> _capturePlaybackBeforeInterruption() async {
     final file = _fileController;
-    if (file != null && file.value.isInitialized && file.value.isPlaying) {
-      _filePositionBeforeLifecycle = file.value.position;
+    if (file != null && file.value.isInitialized &&
+        (file.value.isPlaying || (_lastFileWasPlaying && !_userPausedFile))) {
+      _filePositionBeforeLifecycle =
+          file.value.isPlaying ? file.value.position : _lastFilePosition;
       _resumeFileAfterLifecycle = true;
     }
     final youtube = _youtubeController;
@@ -114,28 +167,47 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
 
   Future<void> _restorePlaybackAfterInterruption() async {
     if (!mounted || widget.embedded) return;
-    final file = _fileController;
-    if (_resumeFileAfterLifecycle &&
-        file != null && file.value.isInitialized) {
-      final position = _filePositionBeforeLifecycle;
-      _resumeFileAfterLifecycle = false;
-      try {
-        await file.seekTo(position);
-        await file.play();
-      } catch (_) {
-        // Keep the current player state if the platform is still rebuilding its surface.
-      }
+    if (_playbackRestoreInProgress) {
+      _playbackRestorePending = true;
+      return;
     }
-    final youtube = _youtubeController;
-    if (_resumeYoutubeAfterLifecycle && youtube != null) {
-      final position = _youtubePositionBeforeLifecycle;
-      _resumeYoutubeAfterLifecycle = false;
-      try {
-        await youtube.seekTo(seconds: position, allowSeekAhead: true);
-        await youtube.playVideo();
-      } catch (_) {
-        // The iframe can briefly be unavailable during an orientation transition.
-      }
+
+    _playbackRestoreInProgress = true;
+    try {
+      do {
+        _playbackRestorePending = false;
+        if (!mounted || widget.embedded) break;
+
+        final file = _fileController;
+        if (_resumeFileAfterLifecycle &&
+            file != null && file.value.isInitialized) {
+          final position = _filePositionBeforeLifecycle;
+          try {
+            await file.seekTo(position);
+            await file.play();
+            _lastFileWasPlaying = true;
+            _userPausedFile = false;
+            _lastFilePosition = position;
+            _resumeFileAfterLifecycle = false;
+          } catch (_) {
+            // Keep the resume request: the native surface may not be ready yet.
+          }
+        }
+
+        final youtube = _youtubeController;
+        if (_resumeYoutubeAfterLifecycle && youtube != null) {
+          final position = _youtubePositionBeforeLifecycle;
+          try {
+            await youtube.seekTo(seconds: position, allowSeekAhead: true);
+            await youtube.playVideo();
+            _resumeYoutubeAfterLifecycle = false;
+          } catch (_) {
+            // Keep the resume request for the next settled layout/lifecycle event.
+          }
+        }
+      } while (_playbackRestorePending && mounted);
+    } finally {
+      _playbackRestoreInProgress = false;
     }
   }
 
@@ -162,10 +234,14 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
       } else {
         final controller = VideoPlayerController.networkUrl(Uri.parse(_video.videoUrl));
         _fileController = controller;
+        _lastFileWasPlaying = false;
+        _userPausedFile = false;
+        _lastFilePosition = Duration.zero;
+        _trackFilePlayback(controller);
         await controller.initialize();
         if (!mounted || token != _loadToken) { await controller.dispose(); return; }
         await controller.setLooping(false);
-        await controller.play();
+        await _playFile(controller);
         if (mounted && token == _loadToken) setState(() => _loading = false);
       }
     } catch (_) {
@@ -286,8 +362,12 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
 
   @override
   void dispose() {
-    if (!widget.embedded) WidgetsBinding.instance.removeObserver(this);
+    if (!widget.embedded) {
+      WidgetsBinding.instance.removeObserver(this);
+      _rotationRestoreTimer?.cancel();
+    }
     _loadToken++;
+    _rotationRestoreTimer?.cancel();
     _pageController.dispose();
     if (widget.embedded) {
       // Keep the Reels player lifecycle exactly as it is.
@@ -300,6 +380,52 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
     super.dispose();
   }
 
+  Widget _loadingPoster() {
+    final thumbnail = _video.thumbnailUrl;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (thumbnail != null && thumbnail.trim().isNotEmpty)
+          Image.network(
+            thumbnail,
+            fit: BoxFit.contain,
+            errorBuilder: (_, __, ___) => _loadingPosterFallback(),
+          )
+        else
+          _loadingPosterFallback(),
+        Container(color: Colors.black.withValues(alpha: .24)),
+        const Center(
+          child: CircularProgressIndicator(color: _turquoise, strokeWidth: 3),
+        ),
+      ],
+    );
+  }
+
+  Widget _loadingPosterFallback() {
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+          colors: [Color(0xFF087C68), Color(0xFF062E29)],
+        ),
+      ),
+      child: const Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.psychology_alt_rounded, color: Color(0xFF8BE4D2), size: 54),
+            SizedBox(height: 8),
+            Text('الذكاء العقلي',
+              style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 18)),
+            Text('شاهد • تعلّم • ابتكر',
+              style: TextStyle(color: Color(0xFFD4F5E9), fontSize: 12)),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _player({bool containVideo = false}) {
     if (_error != null) {
       return Center(child: Padding(
@@ -308,7 +434,9 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
       ));
     }
     if (_loading) {
-      return const Center(child: CircularProgressIndicator(color: _turquoise));
+      return widget.embedded
+          ? const Center(child: CircularProgressIndicator(color: _turquoise))
+          : _loadingPoster();
     }
     if (_isYoutube && _youtubeController != null) {
       return LayoutBuilder(
@@ -402,7 +530,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
                     foregroundColor: Colors.white,
                     iconSize: 42,
                   ),
-                  onPressed: controller.play,
+                  onPressed: () => _playFile(controller),
                   icon: const Icon(Icons.play_arrow_rounded),
                 ),
               ),
@@ -431,7 +559,9 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
               valueListenable: controller,
               builder: (context, value, child) => IconButton(
                 tooltip: value.isPlaying ? 'إيقاف مؤقت' : 'تشغيل',
-                onPressed: () => value.isPlaying ? controller.pause() : controller.play(),
+                onPressed: () => value.isPlaying
+                    ? _pauseFile(controller)
+                    : _playFile(controller),
                 color: Colors.white,
                 icon: Icon(value.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded),
               ),
@@ -542,31 +672,28 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
         fit: StackFit.expand,
         children: [
           if (isCurrent)
-            Padding(
-              padding: const EdgeInsets.all(7),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(16),
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () async {
-                    if (_isYoutube && _youtubeController != null) {
-                      final state = await _youtubeController!.playerState;
-                      if (state == PlayerState.playing) {
-                        await _youtubeController!.pauseVideo();
-                      } else {
-                        await _youtubeController!.playVideo();
-                      }
-                    } else {
-                      final c = _fileController;
-                      if (c != null && c.value.isInitialized) {
-                        c.value.isPlaying ? await c.pause() : await c.play();
-                      }
-                    }
-                    if (mounted) setState(() {});
-                  },
-                  child: _player(),
-                ),
-              ),
+            // Use the entire Reels viewport. The player keeps its source aspect
+            // ratio and BoxFit.cover applies only the minimum centered crop needed
+            // to fill the screen; no inset frame or letterbox is introduced.
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () async {
+                if (_isYoutube && _youtubeController != null) {
+                  final state = await _youtubeController!.playerState;
+                  if (state == PlayerState.playing) {
+                    await _youtubeController!.pauseVideo();
+                  } else {
+                    await _youtubeController!.playVideo();
+                  }
+                } else {
+                  final c = _fileController;
+                  if (c != null && c.value.isInitialized) {
+                    c.value.isPlaying ? await c.pause() : await c.play();
+                  }
+                }
+                if (mounted) setState(() {});
+              },
+              child: _player(),
             )
           else
             const Center(child: CircularProgressIndicator(color: _turquoise)),
