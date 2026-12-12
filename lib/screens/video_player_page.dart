@@ -79,6 +79,9 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
         state == AppLifecycleState.hidden) {
       unawaited(_capturePlaybackBeforeInterruption());
     } else if (state == AppLifecycleState.resumed) {
+      // Rotation has its own settled-layout restore; avoid racing it with
+      // the generic app-resume restore.
+      if (_rotationRestorePending) return;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) unawaited(_restorePlaybackAfterInterruption());
       });
@@ -255,6 +258,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
       _lastFilePosition = safePosition;
       _lastFileWasPlaying = shouldResume;
       _resumeFileAfterLifecycle = false;
+      _rotationRestorePending = false;
       _trackFilePlayback(replacement);
       setState(() => _loading = false);
       await oldController.dispose();
@@ -388,6 +392,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
     _youtubePositionSubscription = null;
     _lastYoutubeWasPlaying = false;
     _resumeYoutubeAfterLifecycle = false;
+    _rotationRestorePending = false;
     _fileController = null;
     _youtubeController = null;
     setState(() { _index = nextIndex; _loading = true; _error = null; });
