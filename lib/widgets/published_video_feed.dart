@@ -55,7 +55,14 @@ class _PublishedVideoFeedState extends State<PublishedVideoFeed> {
       final description = (row['description'] ?? '').toString().trim();
       // Older uploads stored the media filename/ID in the title column.
       // Never expose that internal identifier as the public-facing title.
-      final titleIsInternalId = RegExp(r'^\\d+_\\d+
+      final titleIsInternalId = RegExp(r'^[0-9]+_[0-9]+').hasMatch(storedTitle);
+      final displayTitle = storedTitle.isEmpty || titleIsInternalId
+          ? 'فيديو منشور'
+          : storedTitle;
+      videos.add(SmartVideo(
+        id: 'submitted:$id',
+        title: displayTitle,
+        description: description,
         videoUrl: url,
         sourceUrl: url,
         sourceName: youtube ? 'YouTube' : 'SMART MIND',
