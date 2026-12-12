@@ -231,10 +231,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
         _youtubeController = controller;
         setState(() => _loading = false);
       } else {
-        final controller = VideoPlayerController.networkUrl(
-          Uri.parse(_video.videoUrl),
-          videoPlayerOptions: VideoPlayerOptions(allowBackgroundPlayback: false),
-        );
+        final controller = VideoPlayerController.networkUrl(Uri.parse(_video.videoUrl));
         _fileController = controller;
         _lastFileWasPlaying = false;
         _userPausedFile = false;
@@ -382,6 +379,52 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
     super.dispose();
   }
 
+  Widget _loadingPoster() {
+    final thumbnail = _video.thumbnailUrl;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (thumbnail != null && thumbnail.trim().isNotEmpty)
+          Image.network(
+            thumbnail,
+            fit: BoxFit.contain,
+            errorBuilder: (_, __, ___) => _loadingPosterFallback(),
+          )
+        else
+          _loadingPosterFallback(),
+        Container(color: Colors.black.withValues(alpha: .24)),
+        const Center(
+          child: CircularProgressIndicator(color: _turquoise, strokeWidth: 3),
+        ),
+      ],
+    );
+  }
+
+  Widget _loadingPosterFallback() {
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+          colors: [Color(0xFF087C68), Color(0xFF062E29)],
+        ),
+      ),
+      child: const Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.psychology_alt_rounded, color: Color(0xFF8BE4D2), size: 54),
+            SizedBox(height: 8),
+            Text('الذكاء العقلي',
+              style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 18)),
+            Text('شاهد • تعلّم • ابتكر',
+              style: TextStyle(color: Color(0xFFD4F5E9), fontSize: 12)),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _player({bool containVideo = false}) {
     if (_error != null) {
       return Center(child: Padding(
@@ -390,7 +433,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
       ));
     }
     if (_loading) {
-      return const Center(child: CircularProgressIndicator(color: _turquoise));
+      return _loadingPoster();
     }
     if (_isYoutube && _youtubeController != null) {
       return LayoutBuilder(
