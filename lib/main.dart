@@ -661,7 +661,7 @@ class _HomePageState extends State<HomePage> {
       if (_visibleVideoCount < _videos.length)
         Center(child: TextButton.icon(
           onPressed: () => setState(() => _visibleVideoCount =
-            (_visibleVideoCount + _initialVisibleVideoCount).clamp(0, _videos.length)),
+            (_visibleVideoCount + _initialVisibleVideoCount).clamp(0, _videos.length).toInt()),
           icon: const Icon(Icons.expand_more_rounded),
           label: Text('عرض ${_videos.length - _visibleVideoCount > _initialVisibleVideoCount ? _initialVisibleVideoCount : _videos.length - _visibleVideoCount} فيديوهات إضافية'),
         )),
