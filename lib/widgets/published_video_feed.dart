@@ -266,7 +266,7 @@ class _PublishedVideoFeedState extends State<PublishedVideoFeed> {
                 child: TextButton.icon(
                   onPressed: () => setState(() {
                     _visibleVideoCount = (_visibleVideoCount + _pageSize)
-                        .clamp(0, videos.length);
+                        .clamp(0, videos.length).toInt();
                   }),
                   icon: const Icon(Icons.expand_more_rounded),
                   label: Text('عرض ${videos.length - _visibleVideoCount > _pageSize ? _pageSize : videos.length - _visibleVideoCount} فيديوهات إضافية'),
