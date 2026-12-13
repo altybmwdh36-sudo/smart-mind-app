@@ -51,6 +51,10 @@ jobs:
         with:
           channel: stable
           cache: true
+      - name: Cache Gradle dependencies
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
       - name: Generate Android platform files
         run: flutter create --platforms=android --project-name=smart_mind_app --org=com.smartmind .
       - name: Configure SMART MIND authentication deep link
@@ -157,15 +161,39 @@ jobs:
             exit 1
           fi
           echo "Supabase accepted the configured public key for this project."
-      - name: Build release APK
+      - name: Build release APK with Maven rate-limit retry
         shell: bash
         run: |
+          set -uo pipefail
           YOUTUBE_API_KEY_CLEAN="$(printf '%s' "$YOUTUBE_API_KEY" | tr -d '\r\n')"
           SUPABASE_ANON_KEY_CLEAN="$(printf '%s' "$SUPABASE_ANON_KEY" | tr -d '\r\n')"
-          flutter build apk --release \
-            --dart-define="YOUTUBE_API_KEY=$YOUTUBE_API_KEY_CLEAN" \
-            --dart-define="SUPABASE_URL=$SUPABASE_URL" \
-            --dart-define="SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY_CLEAN"
+          LOG_FILE="$RUNNER_TEMP/flutter-release-build.log"
+          for attempt in 1 2 3 4; do
+            echo "Release build attempt $attempt of 4"
+            set +e
+            flutter build apk --release \
+              --dart-define="YOUTUBE_API_KEY=$YOUTUBE_API_KEY_CLEAN" \
+              --dart-define="SUPABASE_URL=$SUPABASE_URL" \
+              --dart-define="SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY_CLEAN" \
+              --no-pub \
+              --dart-define=GRADLE_OPTS=-Dorg.gradle.workers.max=2 2>&1 | tee "$LOG_FILE"
+            BUILD_STATUS=${PIPESTATUS[0]}
+            set -e
+            if [ "$BUILD_STATUS" -eq 0 ]; then
+              exit 0
+            fi
+            if ! grep -Eqi 'HTTP 429|status code 429|Too Many Requests|429 from server' "$LOG_FILE"; then
+              echo "Build failed for a reason other than Maven HTTP 429; stopping retries."
+              exit "$BUILD_STATUS"
+            fi
+            if [ "$attempt" -lt 4 ]; then
+              WAIT_SECONDS=$((attempt * 30))
+              echo "Maven Central rate limit detected; waiting ${WAIT_SECONDS}s before retry."
+              sleep "$WAIT_SECONDS"
+            fi
+          done
+          echo "Release build still blocked by Maven Central HTTP 429 after 4 attempts."
+          exit 1
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
