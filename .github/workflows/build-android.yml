@@ -177,7 +177,7 @@ jobs:
               --dart-define="SUPABASE_URL=$SUPABASE_URL" \
               --dart-define="SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY_CLEAN" \
               --no-pub \
-              --dart-define=GRADLE_OPTS=-Dorg.gradle.workers.max=2 2>&1 | tee "$LOG_FILE"
+              2>&1 | tee "$LOG_FILE"
             BUILD_STATUS=${PIPESTATUS[0]}
             set -e
             if [ "$BUILD_STATUS" -eq 0 ]; then
