@@ -1112,7 +1112,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
           header,
           Expanded(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(flex: 7, child: Container(
+              Expanded(flex: 8, child: Container(
                 color: _screenNavy, alignment: Alignment.center,
                 // Use cover in landscape too: the video fills its dedicated
                 // stage instead of letterboxing inside a smaller centered box.
@@ -1120,7 +1120,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
                 // may be cropped when the stage ratio differs from the video.
                 child: isCurrent ? ClipRect(child: _player())
                   : const Center(child: CircularProgressIndicator(color: _turquoise)))),
-              Expanded(flex: 3, child: Container(
+              Expanded(flex: 2, child: Container(
                 color: _screenNavy,
                 child: SingleChildScrollView(
                   physics: const ClampingScrollPhysics(),
