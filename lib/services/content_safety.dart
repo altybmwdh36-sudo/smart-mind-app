@@ -35,8 +35,24 @@ class SmartMindContentSafety {
     'adultfilm', 'adultfilms', 'milf', 'pussy', 'dick', 'cock',
     'penis', 'vagina', 'boobs', 'tits', 'genital', 'genitals',
     'rape fantasy', 'incest', 'sugar daddy', 'sugar baby',
+    // Search-site names, abbreviations, and common English variants.
+    'xnxx', 'xvideos', 'xhamster', 'pornhub', 'redtube', 'youporn',
+    'spankbang', 'tube8', 'brazzers', 'realitykings', 'bangbros',
+    'sexstory', 'sexstories', 'eroticstory', 'eroticstories',
+    'adultstory', 'adultstories', 'sexualstory', 'sexualstories',
+    'adultfiction', 'eroticfiction', 'explicitfiction', 'sexfiction',
+    'six', 'sx', 's e x', 'x n x x',
+    // Arabic stories, novels, titles, and search phrases.
+    'قصص جنسية', 'قصة جنسية', 'روايات جنسية', 'رواية جنسية',
+    'قصص اباحية', 'قصة اباحية', 'روايات اباحية', 'رواية اباحية',
+    'قصص شهوانية', 'روايات شهوانية', 'قصص للكبار', 'روايات للكبار',
+    'قصص مثيرة جنسيا', 'قصص ساخنة', 'روايات ساخنة',
+    'مواضيع جنسية', 'موضوع جنسي', 'محتوى مثير جنسيا',
+    'مشاهد مثيرة جنسيا', 'افلام اباحية', 'مواقع اباحية',
+    'مقاطع ساخنة', 'فيديوهات ساخنة', 'صور مثيرة جنسيا',
+    'الكس', 'كس',
     // Common Arabizi spellings.
-    'jns', 'jnsia', 'abahy', 'abahi', 'ksks', 'seks',
+    'jns', 'jnsia', 'abahy', 'abahi', 'ksks', 'seks', 'sks', 'siks',
   ];
 
   static String _normalize(String value) {
@@ -74,14 +90,44 @@ class SmartMindContentSafety {
         .replaceAll('4', 'a')
         .replaceAll('@', 'a')
         .replaceAll(r'$', 's');
-    // Removing separators catches words split by spaces, punctuation or symbols.
-    return text.replaceAll(RegExp(r'[^a-z\u0621-\u064A]+'), '');
+    // Preserve word boundaries so short fragments do not block unrelated words.
+    return text
+        .replaceAll(RegExp(r'[^a-z\u0621-\u064A]+'), ' ')
+        .trim()
+        .replaceAll(RegExp(r'\s+'), ' ');
+  }
+
+  static bool _containsSeparatedSpelling(List<String> words, String term) {
+    if (term.length < 2 || term.contains(' ')) return false;
+    for (var start = 0; start < words.length; start++) {
+      if (words[start].length != 1) continue;
+      final buffer = StringBuffer();
+      for (var end = start; end < words.length && end < start + term.length; end++) {
+        if (words[end].length != 1) break;
+        buffer.write(words[end]);
+        final candidate = buffer.toString();
+        if (candidate == term) return true;
+        if (!term.startsWith(candidate)) break;
+      }
+    }
+    return false;
   }
 
   static bool containsBlockedText(String value) {
     if (value.trim().isEmpty) return false;
     final normalized = _normalize(value);
-    return _blockedTerms.any((term) => normalized.contains(_normalize(term)));
+    final words = normalized.split(' ');
+    for (final rawTerm in _blockedTerms) {
+      final term = _normalize(rawTerm);
+      if (term.isEmpty) continue;
+      // Match complete words/phrases, not short substrings inside harmless
+      // words (for example, 'anal' inside 'analysis' or 'cock' in 'cockpit').
+      if (RegExp(r'(?:^| )' + RegExp.escape(term) + r'(?: |$)').hasMatch(normalized)) {
+        return true;
+      }
+      if (_containsSeparatedSpelling(words, term)) return true;
+    }
+    return false;
   }
 
   static bool isBlockedSearch(String query) => containsBlockedText(query);
