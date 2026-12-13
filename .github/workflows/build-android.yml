@@ -167,6 +167,7 @@ jobs:
           set -uo pipefail
           YOUTUBE_API_KEY_CLEAN="$(printf '%s' "$YOUTUBE_API_KEY" | tr -d '\r\n')"
           SUPABASE_ANON_KEY_CLEAN="$(printf '%s' "$SUPABASE_ANON_KEY" | tr -d '\r\n')"
+          export GRADLE_OPTS="${GRADLE_OPTS:-} -Dorg.gradle.workers.max=2 -Dorg.gradle.parallel=false"
           LOG_FILE="$RUNNER_TEMP/flutter-release-build.log"
           for attempt in 1 2 3 4; do
             echo "Release build attempt $attempt of 4"
