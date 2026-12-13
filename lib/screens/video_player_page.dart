@@ -112,15 +112,13 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
       _resumeYoutubeAfterLifecycle = true;
     }
 
-    unawaited(_captureAndRestoreAfterRotation(generation));
-  }
-
-  Future<void> _captureAndRestoreAfterRotation(int generation) async {
+    // Start the settled-layout timer immediately. Reading the YouTube iframe's
+    // currentTime can stall while Android is resizing its WebView; waiting for
+    // that platform call here previously prevented the resume timer from being
+    // scheduled at all. The position stream already keeps a recent checkpoint.
     final youtube = _youtubeController;
-    if (youtube != null) await _captureYoutubePlayback(youtube);
-    if (!mounted || widget.embedded || generation != _rotationGeneration) return;
+    if (youtube != null) unawaited(_captureYoutubePlayback(youtube));
 
-    // Wait for Android's final surface/layout size, not its intermediate resize.
     _rotationRestoreTimer = Timer(const Duration(milliseconds: 700), () {
       if (!mounted || generation != _rotationGeneration) return;
       if (_fileController != null && !_isYoutube) {
