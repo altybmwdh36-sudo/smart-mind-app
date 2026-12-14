@@ -32,6 +32,10 @@ class VideoPlayerPage extends StatefulWidget {
 class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingObserver {
   VideoPlayerController? _fileController;
   YoutubePlayerController? _youtubeController;
+  StreamSubscription<YoutubePlayerValue>? _youtubeStateSubscription;
+  StreamSubscription<Duration>? _youtubePositionSubscription;
+  bool _lastYoutubeWasPlaying = false;
+  bool _rotationRestorePending = false;
   late int _index;
   late final PageController _pageController;
   late List<SmartVideo> _videos;
@@ -48,6 +52,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
   bool _playbackRestoreInProgress = false;
   bool _playbackRestorePending = false;
   int _rotationGeneration = 0;
+  bool _rotationWasPlaying = false;
   bool _lastFileWasPlaying = false;
   bool _userPausedFile = false;
   Duration _lastFilePosition = Duration.zero;
@@ -74,6 +79,9 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
         state == AppLifecycleState.hidden) {
       unawaited(_capturePlaybackBeforeInterruption());
     } else if (state == AppLifecycleState.resumed) {
+      // Rotation has its own settled-layout restore; avoid racing it with
+      // the generic app-resume restore.
+      if (_rotationRestorePending) return;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) unawaited(_restorePlaybackAfterInterruption());
       });
@@ -84,16 +92,21 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
   void didChangeMetrics() {
     if (widget.embedded) return;
     final generation = ++_rotationGeneration;
+    _rotationRestorePending = true;
     _rotationRestoreTimer?.cancel();
 
     // Save the last confirmed playing state as well as the current position.
     // Android can pause the native surface before Flutter reports new metrics.
     final file = _fileController;
-    if (file != null && file.value.isInitialized &&
-        (file.value.isPlaying || (_lastFileWasPlaying && !_userPausedFile))) {
+    if (file != null && file.value.isInitialized) {
+      _rotationWasPlaying =
+          file.value.isPlaying || (_lastFileWasPlaying && !_userPausedFile);
       _filePositionBeforeLifecycle =
           file.value.isPlaying ? file.value.position : _lastFilePosition;
-      _resumeFileAfterLifecycle = true;
+      _resumeFileAfterLifecycle = _rotationWasPlaying;
+    }
+    if (_lastYoutubeWasPlaying) {
+      _resumeYoutubeAfterLifecycle = true;
     }
 
     unawaited(_captureAndRestoreAfterRotation(generation));
@@ -105,8 +118,11 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
     if (!mounted || widget.embedded || generation != _rotationGeneration) return;
 
     // Wait for Android's final surface/layout size, not its intermediate resize.
-    _rotationRestoreTimer = Timer(const Duration(milliseconds: 650), () {
-      if (mounted && generation == _rotationGeneration) {
+    _rotationRestoreTimer = Timer(const Duration(milliseconds: 700), () {
+      if (!mounted || generation != _rotationGeneration) return;
+      if (_fileController != null && !_isYoutube) {
+        unawaited(_rebuildFileControllerAfterRotation(generation));
+      } else {
         unawaited(_restorePlaybackAfterInterruption());
       }
     });
@@ -153,15 +169,106 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
     if (youtube != null) await _captureYoutubePlayback(youtube);
   }
 
+  void _watchYoutubePlayback(YoutubePlayerController controller) {
+    if (widget.embedded) return;
+    _youtubeStateSubscription?.cancel();
+    _youtubePositionSubscription?.cancel();
+    _lastYoutubeWasPlaying = false;
+    _resumeYoutubeAfterLifecycle = false;
+    _youtubeStateSubscription = controller.listen((value) {
+      if (!mounted || !identical(controller, _youtubeController)) return;
+      if (value.playerState == PlayerState.playing) {
+        _lastYoutubeWasPlaying = true;
+      } else if (value.playerState == PlayerState.paused ||
+          value.playerState == PlayerState.ended) {
+        _lastYoutubeWasPlaying = false;
+        // A pause caused by the orientation transition must not erase the
+        // play intent captured immediately before the layout changes.
+        if (!_rotationRestorePending) {
+          _resumeYoutubeAfterLifecycle = false;
+        }
+      }
+    });
+    _youtubePositionSubscription = controller.getCurrentPositionStream(
+      period: const Duration(milliseconds: 400),
+    ).listen((position) {
+      if (!mounted || !identical(controller, _youtubeController)) return;
+      _youtubePositionBeforeLifecycle = position.inMilliseconds / 1000.0;
+    });
+  }
+
   Future<void> _captureYoutubePlayback(YoutubePlayerController controller) async {
     try {
       final state = await controller.playerState;
-      if (state == PlayerState.playing && identical(controller, _youtubeController)) {
+      if (state == PlayerState.playing) _lastYoutubeWasPlaying = true;
+      if (identical(controller, _youtubeController) &&
+          (state == PlayerState.playing ||
+              (_rotationRestorePending && _lastYoutubeWasPlaying))) {
         _youtubePositionBeforeLifecycle = await controller.currentTime;
         _resumeYoutubeAfterLifecycle = true;
       }
     } catch (_) {
-      // The embedded web player may be transitioning between native surfaces.
+      // Keep the last position and play intent recorded by the state streams.
+    }
+  }
+
+  // Recreate the native video surface after Android changes orientation.
+  // Keeping the same controller can leave the texture detached on some devices.
+  // The video URL and playback intent are retained; Reels are excluded.
+  Future<void> _rebuildFileControllerAfterRotation(int generation) async {
+    if (!mounted || widget.embedded || _isYoutube ||
+        generation != _rotationGeneration) return;
+
+    final oldController = _fileController;
+    if (oldController == null) return;
+    final savedPosition = _filePositionBeforeLifecycle;
+    final shouldResume = _rotationWasPlaying && !_userPausedFile;
+    final replacement = VideoPlayerController.networkUrl(
+      Uri.parse(_video.videoUrl),
+    );
+
+    try {
+      await replacement.initialize();
+      if (!mounted || generation != _rotationGeneration ||
+          !identical(oldController, _fileController)) {
+        await replacement.dispose();
+        return;
+      }
+
+      await replacement.setLooping(false);
+      final duration = replacement.value.duration;
+      final safePosition = duration > Duration.zero && savedPosition > duration
+          ? duration
+          : savedPosition;
+      await replacement.seekTo(safePosition);
+
+      if (shouldResume) {
+        await replacement.play();
+      } else {
+        await replacement.pause();
+      }
+
+      if (!mounted || generation != _rotationGeneration ||
+          !identical(oldController, _fileController)) {
+        await replacement.dispose();
+        return;
+      }
+
+      _fileController = replacement;
+      _lastFilePosition = safePosition;
+      _lastFileWasPlaying = shouldResume;
+      _resumeFileAfterLifecycle = false;
+      _rotationRestorePending = false;
+      _trackFilePlayback(replacement);
+      setState(() => _loading = false);
+      await oldController.dispose();
+    } catch (_) {
+      await replacement.dispose();
+      // Fall back to the existing controller's resume path if native
+      // reinitialization is not supported for this stream/device.
+      if (mounted && generation == _rotationGeneration) {
+        unawaited(_restorePlaybackAfterInterruption());
+      }
     }
   }
 
@@ -200,6 +307,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
           try {
             await youtube.seekTo(seconds: position, allowSeekAhead: true);
             await youtube.playVideo();
+            _lastYoutubeWasPlaying = true;
             _resumeYoutubeAfterLifecycle = false;
           } catch (_) {
             // Keep the resume request for the next settled layout/lifecycle event.
@@ -207,6 +315,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
         }
       } while (_playbackRestorePending && mounted);
     } finally {
+      _rotationRestorePending = false;
       _playbackRestoreInProgress = false;
     }
   }
@@ -230,6 +339,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
         );
         if (!mounted || token != _loadToken) { controller.close(); return; }
         _youtubeController = controller;
+        _watchYoutubePlayback(controller);
         setState(() => _loading = false);
       } else {
         final controller = VideoPlayerController.networkUrl(Uri.parse(_video.videoUrl));
@@ -276,6 +386,13 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
     _loadToken++;
     final oldFile = _fileController;
     final oldYoutube = _youtubeController;
+    _youtubeStateSubscription?.cancel();
+    _youtubePositionSubscription?.cancel();
+    _youtubeStateSubscription = null;
+    _youtubePositionSubscription = null;
+    _lastYoutubeWasPlaying = false;
+    _resumeYoutubeAfterLifecycle = false;
+    _rotationRestorePending = false;
     _fileController = null;
     _youtubeController = null;
     setState(() { _index = nextIndex; _loading = true; _error = null; });
@@ -369,6 +486,8 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
     _loadToken++;
     _rotationRestoreTimer?.cancel();
     _pageController.dispose();
+    _youtubeStateSubscription?.cancel();
+    _youtubePositionSubscription?.cancel();
     if (widget.embedded) {
       // Keep the Reels player lifecycle exactly as it is.
       _fileController?.dispose();
