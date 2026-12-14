@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:video_player/video_player.dart';
 import 'package:youtube_player_iframe/youtube_player_iframe.dart';
 import '../services/video_service.dart';
@@ -36,6 +37,8 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
   StreamSubscription<Duration>? _youtubePositionSubscription;
   bool _lastYoutubeWasPlaying = false;
   bool _rotationRestorePending = false;
+  bool _manualOrientationChange = false;
+  bool _isLandscapeMode = false;
   late int _index;
   late final PageController _pageController;
   late List<SmartVideo> _videos;
@@ -88,6 +91,35 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
     }
   }
 
+  Future<void> _toggleOrientation() async {
+    if (widget.embedded || !mounted) return;
+    final targetLandscape = !_isLandscapeMode;
+    _manualOrientationChange = true;
+
+    // Capture the current playback intent before requesting a layout change.
+    final file = _fileController;
+    if (file != null && file.value.isInitialized) {
+      _rotationWasPlaying =
+          file.value.isPlaying || (_lastFileWasPlaying && !_userPausedFile);
+      _filePositionBeforeLifecycle =
+          file.value.isPlaying ? file.value.position : _lastFilePosition;
+      _resumeFileAfterLifecycle = _rotationWasPlaying;
+    }
+    if (_lastYoutubeWasPlaying) _resumeYoutubeAfterLifecycle = true;
+
+    setState(() => _isLandscapeMode = targetLandscape);
+    try {
+      await SystemChrome.setPreferredOrientations(
+        targetLandscape
+            ? const [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]
+            : const [DeviceOrientation.portraitUp],
+      );
+    } catch (_) {
+      _manualOrientationChange = false;
+      if (mounted) setState(() => _isLandscapeMode = !targetLandscape);
+    }
+  }
+
   @override
   void didChangeMetrics() {
     if (widget.embedded) return;
@@ -120,7 +152,12 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
     // Wait for Android's final surface/layout size, not its intermediate resize.
     _rotationRestoreTimer = Timer(const Duration(milliseconds: 700), () {
       if (!mounted || generation != _rotationGeneration) return;
-      if (_fileController != null && !_isYoutube) {
+      // A tap on the in-player orientation button keeps the same controller
+      // and native/YouTube player instance; only restore playback if Android
+      // briefly paused it while resizing the view.
+      if (_manualOrientationChange) {
+        unawaited(_restorePlaybackAfterInterruption());
+      } else if (_fileController != null && !_isYoutube) {
         unawaited(_rebuildFileControllerAfterRotation(generation));
       } else {
         unawaited(_restorePlaybackAfterInterruption());
@@ -316,6 +353,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
       } while (_playbackRestorePending && mounted);
     } finally {
       _rotationRestorePending = false;
+      _manualOrientationChange = false;
       _playbackRestoreInProgress = false;
     }
   }
@@ -453,6 +491,30 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
       ),
     );
   }
+  Widget _orientationControl() {
+    return Positioned(
+      top: 10,
+      right: 10,
+      child: IconButton.filled(
+        tooltip: _isLandscapeMode
+            ? 'العودة إلى الوضع العمودي'
+            : 'تدوير الفيديو إلى الوضع الأفقي',
+        style: IconButton.styleFrom(
+          backgroundColor: const Color(0xCC102D3D),
+          foregroundColor: Colors.white,
+          iconSize: 21,
+          padding: const EdgeInsets.all(8),
+          minimumSize: const Size(40, 40),
+          side: const BorderSide(color: Color(0xAA65F5E8), width: 1),
+        ),
+        onPressed: _toggleOrientation,
+        icon: Icon(_isLandscapeMode
+            ? Icons.stay_current_portrait_rounded
+            : Icons.screen_rotation_rounded),
+      ),
+    );
+  }
+
   Future<void> _stopAndDisposeControllers() async {
     final file = _fileController;
     final youtube = _youtubeController;
@@ -482,6 +544,11 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
     if (!widget.embedded) {
       WidgetsBinding.instance.removeObserver(this);
       _rotationRestoreTimer?.cancel();
+      if (_isLandscapeMode) {
+        unawaited(SystemChrome.setPreferredOrientations(
+          const [DeviceOrientation.portraitUp],
+        ));
+      }
     }
     _loadToken++;
     _rotationRestoreTimer?.cancel();
@@ -599,6 +666,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
                             ),
                           ),
                           if (!widget.embedded) ...[
+                            _orientationControl(),
                             _seekControl(forward: false),
                             _seekControl(forward: true),
                           ],
@@ -633,6 +701,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
             ),
           ),
           if (!widget.embedded) ...[
+            _orientationControl(),
             _seekControl(forward: false),
             _seekControl(forward: true),
           ],
