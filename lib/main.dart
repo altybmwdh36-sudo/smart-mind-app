@@ -49,6 +49,8 @@ class _HomePageState extends State<HomePage> {
   String? _error;
   int _tab = 0;
   int _searchRequestId = 0;
+  static const int _initialVisibleVideoCount = 6;
+  int _visibleVideoCount = _initialVisibleVideoCount;
   final Random _recommendationRandom = Random();
   String? _lastRecommendationTopic;
   final _categories = const [
@@ -202,7 +204,7 @@ class _HomePageState extends State<HomePage> {
     final rawTerm = query.trim().isEmpty ? 'التعليم والتحفيز الدراسي والنجاح' : query.trim();
     final term = _expandedSearchTerm(rawTerm);
     if (updateSearchField) _searchController.text = rawTerm;
-    setState(() { _loading = true; _error = null; });
+    setState(() { _loading = true; _error = null; _visibleVideoCount = _initialVisibleVideoCount; });
     try {
       final results = rawTerm == 'رياضيات الأستاذ محمد الدوكري'
           ? await _videoService.searchFromChannel(
@@ -275,15 +277,16 @@ class _HomePageState extends State<HomePage> {
   Widget _home() => RefreshIndicator(
     onRefresh: _refreshRecommendations,
     child: ListView(padding: const EdgeInsets.fromLTRB(12, 10, 12, 18), children: [
+      _searchBox(),
+      const SizedBox(height: 15),
+      _videoResults(),
+      const SizedBox(height: 18),
       _heroBanner(),
       const SizedBox(height: 12),
       _featuresEntry(),
       const SizedBox(height: 13),
       const PublishedVideoFeed(),
       const SizedBox(height: 15),
-      _searchBox(),
-      const SizedBox(height: 15),
-      _videoResults(),
       const SizedBox(height: 16),
       Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
         const Text('استكشف المجالات', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: navy)),
@@ -575,7 +578,7 @@ class _HomePageState extends State<HomePage> {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       const Text('فيديوهات مقترحة', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: navy)),
       const SizedBox(height: 11),
-      ..._videos.asMap().entries.map((entry) {
+      ..._videos.take(_visibleVideoCount).toList().asMap().entries.map((entry) {
         final index = entry.key;
         final video = entry.value;
         return Card(
@@ -609,7 +612,8 @@ class _HomePageState extends State<HomePage> {
                           Image.network(
                             video.thumbnailUrl!,
                             fit: BoxFit.cover,
-                            filterQuality: FilterQuality.high,
+                            cacheWidth: 640,
+                            filterQuality: FilterQuality.low,
                             errorBuilder: (_, __, ___) => _thumbnailFallback(),
                           )
                         else
@@ -655,6 +659,13 @@ class _HomePageState extends State<HomePage> {
           ),
         );
       }),
+      if (_visibleVideoCount < _videos.length)
+        Center(child: TextButton.icon(
+          onPressed: () => setState(() => _visibleVideoCount =
+            (_visibleVideoCount + _initialVisibleVideoCount).clamp(0, _videos.length).toInt()),
+          icon: const Icon(Icons.expand_more_rounded),
+          label: Text('عرض ${_videos.length - _visibleVideoCount > _initialVisibleVideoCount ? _initialVisibleVideoCount : _videos.length - _visibleVideoCount} فيديوهات إضافية'),
+        )),
       if (_loadingMore) const Padding(padding: EdgeInsets.all(18), child: Center(child: CircularProgressIndicator(color: teal))),
     ]);
   }
