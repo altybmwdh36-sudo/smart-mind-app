@@ -237,6 +237,20 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
         );
         if (!mounted || token != _loadToken) { controller.close(); return; }
         _youtubeController = controller;
+        controller.addListener(() {
+          if (_repeatVideo &&
+              controller.value.playerState == PlayerState.ended &&
+              !_youtubeRepeatRestarting &&
+              identical(controller, _youtubeController)) {
+            _youtubeRepeatRestarting = true;
+            unawaited(controller.seekTo(
+              seconds: 0, allowSeekAhead: true).then((_) {
+                return controller.playVideo();
+              }).whenComplete(() {
+                _youtubeRepeatRestarting = false;
+              }));
+          }
+        });
         setState(() => _loading = false);
       } else {
         final controller = VideoPlayerController.networkUrl(Uri.parse(_video.videoUrl));
@@ -631,11 +645,13 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
 
   void _startSleepTimer(Duration? duration) {
     _sleepTimer?.cancel();
+    _sleepTimer = null;
     if (duration == null) {
       if (mounted) setState(() {});
       return;
     }
     _sleepTimer = Timer(duration, () async {
+      _sleepTimer = null;
       if (!mounted) return;
       if (_isYoutube) {
         await _youtubeController?.pauseVideo();
@@ -770,7 +786,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
                   alignment: WrapAlignment.end,
                   spacing: 8,
                   runSpacing: 8,
-                  children: rates.toSet().toList()..sort()
+                  children: (rates.toSet().toList()..sort())
                     .map((rate) => ChoiceChip(
                       label: Text('${rate}x'),
                       selected: (_playbackSpeed - rate).abs() < 0.001,
@@ -1137,11 +1153,13 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
       width: double.infinity,
       padding: EdgeInsets.fromLTRB( compact ? 12 : 16, 12,
           compact ? 12 : 16, compact ? 10 : 14),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0x0010283A), Color(0xFF0D302A), Color(0xFF071D1B)],
+          colors: _cinemaMode
+              ? [Colors.transparent, Colors.black, Colors.black]
+              : [const Color(0x0010283A), const Color(0xFF0D302A), const Color(0xFF071D1B)],
         ),
       ),
       child: Column(
