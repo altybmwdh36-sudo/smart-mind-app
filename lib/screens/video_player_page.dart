@@ -59,6 +59,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
   bool _stableVolume = false;
   double _playbackSpeed = 1.0;
   bool _youtubeRepeatRestarting = false;
+  StreamSubscription<YoutubePlayerValue>? _youtubeValueSubscription;
 
   SmartVideo get _video => _videos[_index];
   bool get _isYoutube => _video.sourceName == 'YouTube';
@@ -238,20 +239,22 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
         );
         if (!mounted || token != _loadToken) { controller.close(); return; }
         _youtubeController = controller;
-        controller.addListener(() {
-          if (_repeatVideo &&
-              controller.value.playerState == PlayerState.ended &&
-              !_youtubeRepeatRestarting &&
-              identical(controller, _youtubeController)) {
-            _youtubeRepeatRestarting = true;
-            unawaited(controller.seekTo(
-              seconds: 0, allowSeekAhead: true).then((_) {
-                return controller.playVideo();
-              }).whenComplete(() {
-                _youtubeRepeatRestarting = false;
-              }));
-          }
-        });
+        if (!widget.embedded) {
+          _youtubeValueSubscription = controller.stream.listen((value) {
+            if (_repeatVideo &&
+                value.playerState == PlayerState.ended &&
+                !_youtubeRepeatRestarting &&
+                identical(controller, _youtubeController)) {
+              _youtubeRepeatRestarting = true;
+              unawaited(controller.seekTo(
+                seconds: 0, allowSeekAhead: true).then((_) {
+                  return controller.playVideo();
+                }).whenComplete(() {
+                  _youtubeRepeatRestarting = false;
+                }));
+            }
+          });
+        }
         setState(() => _loading = false);
       } else {
         final controller = VideoPlayerController.networkUrl(Uri.parse(_video.videoUrl));
@@ -298,6 +301,8 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
     _loadToken++;
     final oldFile = _fileController;
     final oldYoutube = _youtubeController;
+    await _youtubeValueSubscription?.cancel();
+    _youtubeValueSubscription = null;
     _fileController = null;
     _youtubeController = null;
     setState(() { _index = nextIndex; _loading = true; _error = null; });
@@ -361,6 +366,8 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
   Future<void> _stopAndDisposeControllers() async {
     final file = _fileController;
     final youtube = _youtubeController;
+    await _youtubeValueSubscription?.cancel();
+    _youtubeValueSubscription = null;
     _fileController = null;
     _youtubeController = null;
 
@@ -389,6 +396,8 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
       _rotationRestoreTimer?.cancel();
     }
     _sleepTimer?.cancel();
+    unawaited(_youtubeValueSubscription?.cancel() ?? Future<void>.value());
+    _youtubeValueSubscription = null;
     _loadToken++;
     _rotationRestoreTimer?.cancel();
     _pageController.dispose();
