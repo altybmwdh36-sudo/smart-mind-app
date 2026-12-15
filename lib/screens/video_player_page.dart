@@ -911,11 +911,11 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
           header,
           Expanded(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(flex: 7, child: Container(
+              Expanded(flex: 9, child: Container(
                 color: Colors.black, alignment: Alignment.center,
                 child: isCurrent ? ClipRect(child: _player(containVideo: true))
                   : const Center(child: CircularProgressIndicator(color: _turquoise)))),
-              Expanded(flex: 3, child: Container(
+              Expanded(flex: 1, child: Container(
                 color: _screenNavy,
                 child: SingleChildScrollView(
                   physics: const ClampingScrollPhysics(),
