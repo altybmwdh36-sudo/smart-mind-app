@@ -51,6 +51,13 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
   bool _lastFileWasPlaying = false;
   bool _userPausedFile = false;
   Duration _lastFilePosition = Duration.zero;
+  Timer? _sleepTimer;
+  bool _repeatVideo = false;
+  bool _cinemaMode = false;
+  bool _screenLocked = false;
+  bool _stableVolume = false;
+  double _playbackSpeed = 1.0;
+  bool _youtubeRepeatRestarting = false;
 
   SmartVideo get _video => _videos[_index];
   bool get _isYoutube => _video.sourceName == 'YouTube';
@@ -366,6 +373,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
       WidgetsBinding.instance.removeObserver(this);
       _rotationRestoreTimer?.cancel();
     }
+    _sleepTimer?.cancel();
     _loadToken++;
     _rotationRestoreTimer?.cancel();
     _pageController.dispose();
@@ -482,6 +490,8 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
                           if (!widget.embedded) ...[
                             _seekControl(forward: false),
                             _seekControl(forward: true),
+                            _settingsControl(),
+                            _screenLockOverlay(),
                           ],
                         ],
                       ),
@@ -516,6 +526,8 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
           if (!widget.embedded) ...[
             _seekControl(forward: false),
             _seekControl(forward: true),
+            _settingsControl(),
+            _screenLockOverlay(),
           ],
           ValueListenableBuilder<VideoPlayerValue>(
             valueListenable: controller,
@@ -568,6 +580,310 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
             ),
           ),
         ],
+      ),
+    );
+  }
+
+
+  Future<void> _setPlaybackSpeed(double speed) async {
+    try {
+      if (_isYoutube) {
+        final controller = _youtubeController;
+        if (controller != null) controller.setPlaybackRate(speed);
+      } else {
+        final controller = _fileController;
+        if (controller != null && controller.value.isInitialized) {
+          await controller.setPlaybackSpeed(speed);
+        }
+      }
+      if (mounted) setState(() => _playbackSpeed = speed);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('تعذّر تغيير سرعة هذا الفيديو.')));
+      }
+    }
+  }
+
+  Future<void> _toggleRepeat(bool enabled) async {
+    _repeatVideo = enabled;
+    final file = _fileController;
+    if (file != null && file.value.isInitialized) {
+      await file.setLooping(enabled);
+    }
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _toggleStableVolume(bool enabled) async {
+    _stableVolume = enabled;
+    try {
+      if (_isYoutube) {
+        _youtubeController?.setVolume(enabled ? 80 : 100);
+      } else {
+        final file = _fileController;
+        if (file != null && file.value.isInitialized) {
+          await file.setVolume(enabled ? 0.8 : 1.0);
+        }
+      }
+    } catch (_) {}
+    if (mounted) setState(() {});
+  }
+
+  void _startSleepTimer(Duration? duration) {
+    _sleepTimer?.cancel();
+    if (duration == null) {
+      if (mounted) setState(() {});
+      return;
+    }
+    _sleepTimer = Timer(duration, () async {
+      if (!mounted) return;
+      if (_isYoutube) {
+        await _youtubeController?.pauseVideo();
+      } else {
+        final file = _fileController;
+        if (file != null && file.value.isInitialized) await _pauseFile(file);
+      }
+      if (mounted) {
+        setState(() {});
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('انتهى مؤقت المشاهدة وتم إيقاف الفيديو.')));
+      }
+    });
+    if (mounted) setState(() {});
+  }
+
+  Widget _settingsControl() => Positioned(
+    top: 8,
+    right: 8,
+    child: IconButton.filled(
+      tooltip: 'إعدادات الفيديو',
+      style: IconButton.styleFrom(
+        backgroundColor: const Color(0xCC071D1B),
+        foregroundColor: Colors.white,
+        side: const BorderSide(color: Color(0x8865F5E8)),
+      ),
+      onPressed: _showPlaybackSettings,
+      icon: const Icon(Icons.settings_rounded),
+    ),
+  );
+
+  Widget _screenLockOverlay() {
+    if (!_screenLocked) return const SizedBox.shrink();
+    return Positioned.fill(
+      child: ColoredBox(
+        color: Colors.black.withValues(alpha: 0.12),
+        child: Center(
+          child: IconButton.filled(
+            tooltip: 'إلغاء قفل الشاشة',
+            style: IconButton.styleFrom(
+              backgroundColor: const Color(0xE6071D1B),
+              foregroundColor: Colors.white,
+              iconSize: 30,
+              padding: const EdgeInsets.all(18),
+              side: const BorderSide(color: _turquoiseGlow, width: 1.5),
+            ),
+            onPressed: () => setState(() => _screenLocked = false),
+            icon: const Icon(Icons.lock_open_rounded),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showSleepTimerOptions() async {
+    final selected = await showModalBottomSheet<Duration?>(
+      context: context,
+      backgroundColor: const Color(0xFF0D302A),
+      builder: (sheetContext) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Padding(
+            padding: EdgeInsets.all(16),
+            child: Text('مؤقّت إيقاف التشغيل',
+              style: TextStyle(color: Colors.white, fontSize: 17,
+                fontWeight: FontWeight.w900))),
+          ListTile(
+            textColor: Colors.white,
+            title: const Text('إيقاف المؤقّت'),
+            onTap: () => Navigator.pop(sheetContext, null)),
+          for (final minutes in [15, 30, 45, 60])
+            ListTile(
+              textColor: Colors.white,
+              title: Text('إيقاف الفيديو بعد $minutes دقيقة'),
+              onTap: () => Navigator.pop(
+                sheetContext, Duration(minutes: minutes))),
+        ]),
+      ),
+    );
+    if (selected != null) _startSleepTimer(selected);
+    else if (mounted && _sleepTimer != null) _startSleepTimer(null);
+  }
+
+  Future<void> _showPlaybackSettings() async {
+    if (widget.embedded) return;
+    final rates = _isYoutube
+        ? await (_youtubeController?.availablePlaybackRates ??
+            Future.value(<double>[1.0]))
+        : <double>[0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0];
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFF0B2421),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, refreshSheet) => SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Center(child: Container(width: 42, height: 4,
+                  decoration: BoxDecoration(color: Colors.white30,
+                    borderRadius: BorderRadius.circular(8)))),
+                const SizedBox(height: 16),
+                const Align(alignment: Alignment.centerRight,
+                  child: Text('إعدادات الفيديو',
+                    style: TextStyle(color: Colors.white, fontSize: 19,
+                      fontWeight: FontWeight.w900))),
+                const SizedBox(height: 10),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.high_quality_rounded, color: _turquoiseGlow),
+                  title: const Text('الجودة', textAlign: TextAlign.right,
+                    style: TextStyle(color: Colors.white)),
+                  subtitle: Text(
+                    _isYoutube
+                      ? 'تلقائية – يختار المصدر الجودة المناسبة للاتصال'
+                      : 'تعتمد على جودة ملف الفيديو الأصلي',
+                    textAlign: TextAlign.right,
+                    style: const TextStyle(color: Colors.white60)),
+                  trailing: const Icon(Icons.auto_awesome, color: _turquoiseGlow)),
+                const Divider(color: Colors.white12),
+                Align(alignment: Alignment.centerRight,
+                  child: Text('سرعة التشغيل  •  ${_playbackSpeed}x',
+                    style: const TextStyle(color: Colors.white,
+                      fontWeight: FontWeight.w800))),
+                const SizedBox(height: 10),
+                Wrap(
+                  alignment: WrapAlignment.end,
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: rates.toSet().toList()..sort()
+                    .map((rate) => ChoiceChip(
+                      label: Text('${rate}x'),
+                      selected: (_playbackSpeed - rate).abs() < 0.001,
+                      onSelected: (_) async {
+                        await _setPlaybackSpeed(rate);
+                        refreshSheet(() {});
+                      },
+                      selectedColor: _turquoise,
+                      backgroundColor: const Color(0xFF173B35),
+                      labelStyle: const TextStyle(color: Colors.white),
+                    )).toList(),
+                ),
+                const Divider(color: Colors.white12, height: 24),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.subtitles_rounded, color: _turquoiseGlow),
+                  title: const Text('الترجمة', textAlign: TextAlign.right,
+                    style: TextStyle(color: Colors.white)),
+                  subtitle: const Text(
+                    'تتوفر فقط إذا أتاحها مصدر الفيديو؛ لا توجد ترجمة مضمونة لكل المقاطع.',
+                    textAlign: TextAlign.right,
+                    style: TextStyle(color: Colors.white60)),
+                  trailing: const Text('حسب المصدر',
+                    style: TextStyle(color: Colors.white60, fontSize: 11))),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: _repeatVideo,
+                  activeColor: _turquoiseGlow,
+                  onChanged: (value) async {
+                    await _toggleRepeat(value);
+                    refreshSheet(() {});
+                  },
+                  title: const Text('تكرار الفيديو',
+                    textAlign: TextAlign.right,
+                    style: TextStyle(color: Colors.white))),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: _cinemaMode,
+                  activeColor: _turquoiseGlow,
+                  onChanged: (value) {
+                    setState(() => _cinemaMode = value);
+                    refreshSheet(() {});
+                  },
+                  title: const Text('وضع الإضاءة السينمائية',
+                    textAlign: TextAlign.right,
+                    style: TextStyle(color: Colors.white))),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: _stableVolume,
+                  activeColor: _turquoiseGlow,
+                  onChanged: (value) async {
+                    await _toggleStableVolume(value);
+                    refreshSheet(() {});
+                  },
+                  title: const Text('مستوى الصوت الثابت',
+                    textAlign: TextAlign.right,
+                    style: TextStyle(color: Colors.white)),
+                  subtitle: const Text('يثبّت مستوى صوت المشغّل عند 80%؛ ولا يعادل اختلاف مستوى الصوت بين التسجيلات.',
+                    textAlign: TextAlign.right,
+                    style: TextStyle(color: Colors.white54, fontSize: 11))),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: _screenLocked,
+                  activeColor: _turquoiseGlow,
+                  onChanged: (value) {
+                    setState(() => _screenLocked = value);
+                    refreshSheet(() {});
+                    if (value) Navigator.pop(sheetContext);
+                  },
+                  title: const Text('قفل الشاشة أثناء المشاهدة',
+                    textAlign: TextAlign.right,
+                    style: TextStyle(color: Colors.white))),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.timer_outlined, color: _turquoiseGlow),
+                  title: const Text('مؤقّت إيقاف التشغيل',
+                    textAlign: TextAlign.right,
+                    style: TextStyle(color: Colors.white)),
+                  subtitle: Text(
+                    _sleepTimer == null ? 'إيقاف' : 'مفعّل',
+                    textAlign: TextAlign.right,
+                    style: const TextStyle(color: Colors.white60)),
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    _showSleepTimerOptions();
+                  }),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.help_outline_rounded, color: _turquoiseGlow),
+                  title: const Text('المساعدة والملاحظات',
+                    textAlign: TextAlign.right,
+                    style: TextStyle(color: Colors.white)),
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    showDialog<void>(
+                      context: context,
+                      builder: (dialogContext) => AlertDialog(
+                        backgroundColor: const Color(0xFF0D302A),
+                        title: const Text('مساعدة إعدادات الفيديو',
+                          style: TextStyle(color: Colors.white)),
+                        content: const Text(
+                          'تختلف الخيارات المتاحة بحسب مصدر الفيديو. الجودة والترجمة قد يتحكم بهما المصدر نفسه.',
+                          textAlign: TextAlign.right,
+                          style: TextStyle(color: Colors.white70)),
+                        actions: [TextButton(
+                          onPressed: () => Navigator.pop(dialogContext),
+                          child: const Text('حسنًا'))],
+                      ));
+                  }),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -934,7 +1250,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: _screenNavy,
+    backgroundColor: _cinemaMode ? Colors.black : _screenNavy,
     body: PageView.builder(
       controller: _pageController,
       scrollDirection: Axis.vertical,
