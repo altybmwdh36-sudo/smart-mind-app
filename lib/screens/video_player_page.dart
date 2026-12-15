@@ -1,3 +1,4 @@
+// Main-player playback settings; embedded Reels retain their existing controls and behavior.
 import 'dart:async';
 
 import 'package:flutter/gestures.dart';
