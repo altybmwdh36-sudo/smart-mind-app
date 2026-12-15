@@ -275,15 +275,15 @@ class _HomePageState extends State<HomePage> {
   Widget _home() => RefreshIndicator(
     onRefresh: _refreshRecommendations,
     child: ListView(padding: const EdgeInsets.fromLTRB(12, 10, 12, 18), children: [
-      _heroBanner(),
-      const SizedBox(height: 12),
-      _featuresEntry(),
-      const SizedBox(height: 13),
-      const PublishedVideoFeed(),
-      const SizedBox(height: 15),
       _searchBox(),
       const SizedBox(height: 15),
       _videoResults(),
+      const SizedBox(height: 15),
+      const PublishedVideoFeed(),
+      const SizedBox(height: 16),
+      _heroBanner(),
+      const SizedBox(height: 12),
+      _featuresEntry(),
       const SizedBox(height: 16),
       Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
         const Text('استكشف المجالات', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: navy)),
@@ -572,90 +572,126 @@ class _HomePageState extends State<HomePage> {
       OutlinedButton(onPressed: () => _searchVideos(_searchController.text), child: const Text('إعادة المحاولة')),
     ])));
     if (_videos.isEmpty) return const Center(child: Text('لا توجد فيديوهات لعرضها حالياً.'));
+
+    // Build only the cards that are near the viewport. The old spread-map
+    // eagerly created every card and started every thumbnail request at once.
+    final thumbnailCacheWidth = (MediaQuery.sizeOf(context).width *
+            MediaQuery.devicePixelRatioOf(context))
+        .round()
+        .clamp(480, 1440);
+
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       const Text('فيديوهات مقترحة', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: navy)),
       const SizedBox(height: 11),
-      ..._videos.asMap().entries.map((entry) {
-        final index = entry.key;
-        final video = entry.value;
-        return Card(
-          color: Colors.white, elevation: 1, margin: const EdgeInsets.only(bottom: 13),
-          clipBehavior: Clip.antiAlias,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(17)),
-          child: InkWell(
-            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => VideoPlayerPage(videos: _videos, initialIndex: index, onLoadMore: _loadMoreVideos))),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              AspectRatio(
-                aspectRatio: 16 / 9,
-                child: Container(
-                  padding: const EdgeInsets.all(6.5),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(17),
-                    border: Border.all(color: const Color(0xFF16A68A), width: 6.5),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: Color(0x3325C9C5),
-                        blurRadius: 13,
-                        spreadRadius: 1,
-                      ),
-                    ],
-                  ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(9),
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        if (video.thumbnailUrl != null && video.thumbnailUrl!.isNotEmpty)
-                          Image.network(
-                            video.thumbnailUrl!,
-                            fit: BoxFit.cover,
-                            filterQuality: FilterQuality.high,
-                            errorBuilder: (_, __, ___) => _thumbnailFallback(),
-                          )
-                        else
-                          _thumbnailFallback(),
-                        Center(
-                          child: Container(
-                            width: 50,
-                            height: 50,
-                            decoration: BoxDecoration(
-                              color: teal.withValues(alpha: .92),
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(
-                              Icons.play_arrow_rounded,
-                              color: Colors.white,
-                              size: 34,
-                            ),
-                          ),
+      ListView.builder(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        itemCount: _videos.length + (_loadingMore ? 1 : 0),
+        itemBuilder: (context, index) {
+          if (index >= _videos.length) {
+            return const Padding(
+              padding: EdgeInsets.all(18),
+              child: Center(child: CircularProgressIndicator(color: teal)),
+            );
+          }
+          final video = _videos[index];
+          return Card(
+            color: Colors.white, elevation: 1, margin: const EdgeInsets.only(bottom: 13),
+            clipBehavior: Clip.antiAlias,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(17)),
+            child: InkWell(
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => VideoPlayerPage(
+                  videos: _videos,
+                  initialIndex: index,
+                  onLoadMore: _loadMoreVideos,
+                ),
+              )),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                AspectRatio(
+                  aspectRatio: 16 / 9,
+                  child: Container(
+                    padding: const EdgeInsets.all(6.5),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(17),
+                      border: Border.all(color: const Color(0xFF16A68A), width: 6.5),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0x3325C9C5),
+                          blurRadius: 13,
+                          spreadRadius: 1,
                         ),
                       ],
                     ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(9),
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          if (video.thumbnailUrl != null && video.thumbnailUrl!.isNotEmpty)
+                            Image.network(
+                              video.thumbnailUrl!,
+                              fit: BoxFit.cover,
+                              cacheWidth: thumbnailCacheWidth,
+                              filterQuality: FilterQuality.medium,
+                              errorBuilder: (_, __, ___) => _thumbnailFallback(),
+                            )
+                          else
+                            _thumbnailFallback(),
+                          Center(
+                            child: Container(
+                              width: 50,
+                              height: 50,
+                              decoration: BoxDecoration(
+                                color: teal.withValues(alpha: .92),
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
+                                Icons.play_arrow_rounded,
+                                color: Colors.white,
+                                size: 34,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
-              ),
-              Padding(padding: const EdgeInsets.fromLTRB(13, 11, 13, 13), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const CircleAvatar(radius: 17, backgroundColor: Color(0xFFE6F0E9), child: Icon(Icons.play_lesson_rounded, color: teal, size: 19)),
-                const SizedBox(width: 10),
-                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(video.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: navy)),
-                  const SizedBox(height: 5),
-                  Text(video.sourceName, style: const TextStyle(fontSize: 11, color: Colors.black54)),
-                ])),
-                if (video.submissionId != null)
-                  IconButton(
-                    tooltip: 'الإبلاغ عن الفيديو',
-                    onPressed: () => _reportUploadedVideo(video),
-                    icon: const Icon(Icons.flag_outlined, color: Colors.deepOrange),
-                  )
-                else
-                  const Icon(Icons.more_vert, color: Colors.black45, size: 20),
-              ])),
-            ]),
-          ),
-        );
-      }),
-      if (_loadingMore) const Padding(padding: EdgeInsets.all(18), child: Center(child: CircularProgressIndicator(color: teal))),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(13, 11, 13, 13),
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const CircleAvatar(
+                      radius: 17,
+                      backgroundColor: Color(0xFFE6F0E9),
+                      child: Icon(Icons.play_lesson_rounded, color: teal, size: 19),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(
+                        video.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: navy),
+                      ),
+                      const SizedBox(height: 5),
+                      Text(video.sourceName, style: const TextStyle(fontSize: 11, color: Colors.black54)),
+                    ])),
+                    if (video.submissionId != null)
+                      IconButton(
+                        tooltip: 'الإبلاغ عن الفيديو',
+                        onPressed: () => _reportUploadedVideo(video),
+                        icon: const Icon(Icons.flag_outlined, color: Colors.deepOrange),
+                      )
+                    else
+                      const Icon(Icons.more_vert, color: Colors.black45, size: 20),
+                  ]),
+                ),
+              ]),
+            ),
+          );
+        },
+      ),
     ]);
   }
 
