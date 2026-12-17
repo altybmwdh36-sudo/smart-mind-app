@@ -6,6 +6,7 @@ import '../services/backend.dart';
 import '../services/video_service.dart';
 import '../widgets/video_social_actions.dart';
 import '../screens/video_player_page.dart';
+import 'smart_video_thumbnail.dart';
 
 const _publishedTeal = Color(0xFF8BCFC2);
 const _publishedNavy = Color(0xFF082F2A);
@@ -132,31 +133,21 @@ class _PublishedVideoFeedState extends State<PublishedVideoFeed> {
   );
 
   Widget _videoThumbnail(SmartVideo video) {
-    final thumbnail = video.thumbnailUrl;
-    return AspectRatio(
-      aspectRatio: 16 / 9,
-      child: Container(
+    return SmartVideoThumbnail(
+      url: video.thumbnailUrl,
+      fallback: _thumbnailFallback(),
+      borderColor: _publishedTeal,
+      borderWidth: 1.4,
+      radius: 16,
+      overlay: Center(child: Container(
+        width: 58, height: 58,
         decoration: BoxDecoration(
-          border: Border.all(color: _publishedTeal, width: 1.4),
-          borderRadius: BorderRadius.circular(16),
+          color: _publishedNavy.withValues(alpha: .78),
+          shape: BoxShape.circle,
+          border: Border.all(color: Colors.white.withValues(alpha: .9), width: 1.3),
         ),
-        clipBehavior: Clip.antiAlias,
-        child: Stack(fit: StackFit.expand, children: [
-          if (thumbnail != null && thumbnail.isNotEmpty)
-            Image.network(thumbnail, fit: BoxFit.cover, filterQuality: FilterQuality.high,
-              errorBuilder: (_, __, ___) => _thumbnailFallback())
-          else _thumbnailFallback(),
-          Center(child: Container(
-            width: 58, height: 58,
-            decoration: BoxDecoration(
-              color: _publishedNavy.withValues(alpha: .78),
-              shape: BoxShape.circle,
-              border: Border.all(color: Colors.white.withValues(alpha: .9), width: 1.3),
-            ),
-            child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 40),
-          )),
-        ]),
-      ),
+        child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 40),
+      )),
     );
   }
 

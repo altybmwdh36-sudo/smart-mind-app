@@ -13,6 +13,7 @@ import 'services/backend.dart';
 import 'services/app_settings.dart';
 import 'services/video_service.dart';
 import 'widgets/published_video_feed.dart';
+import 'widgets/smart_video_thumbnail.dart';
 
 Future<void> main() async { WidgetsFlutterBinding.ensureInitialized(); await SmartMindBackend.initialize(); runApp(const SmartMindApp()); }
 const navy = Color(0xFF071D1B), teal = Color(0xFF075B50), gold = Color(0xFF16A68A), page = Color(0xFFF3F5F1), violet = Color(0xFFD6B66C);
@@ -585,52 +586,22 @@ class _HomePageState extends State<HomePage> {
           child: InkWell(
             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => VideoPlayerPage(videos: _videos, initialIndex: index, onLoadMore: _loadMoreVideos))),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              AspectRatio(
-                aspectRatio: 16 / 9,
-                child: Container(
-                  padding: const EdgeInsets.all(6.5),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(17),
-                    border: Border.all(color: const Color(0xFF16A68A), width: 6.5),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: Color(0x3325C9C5),
-                        blurRadius: 13,
-                        spreadRadius: 1,
-                      ),
-                    ],
-                  ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(9),
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        if (video.thumbnailUrl != null && video.thumbnailUrl!.isNotEmpty)
-                          Image.network(
-                            video.thumbnailUrl!,
-                            fit: BoxFit.cover,
-                            filterQuality: FilterQuality.high,
-                            errorBuilder: (_, __, ___) => _thumbnailFallback(),
-                          )
-                        else
-                          _thumbnailFallback(),
-                        Center(
-                          child: Container(
-                            width: 50,
-                            height: 50,
-                            decoration: BoxDecoration(
-                              color: teal.withValues(alpha: .92),
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(
-                              Icons.play_arrow_rounded,
-                              color: Colors.white,
-                              size: 34,
-                            ),
-                          ),
-                        ),
-                      ],
+              SmartVideoThumbnail(
+                url: video.thumbnailUrl,
+                fallback: _thumbnailFallback(),
+                borderColor: const Color(0xFF16A68A),
+                borderWidth: 1.5,
+                radius: 17,
+                overlay: Center(
+                  child: Container(
+                    width: 50,
+                    height: 50,
+                    decoration: BoxDecoration(
+                      color: teal.withValues(alpha: .92),
+                      shape: BoxShape.circle,
                     ),
+                    child: const Icon(Icons.play_arrow_rounded,
+                      color: Colors.white, size: 34),
                   ),
                 ),
               ),
