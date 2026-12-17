@@ -45,6 +45,7 @@ class _SmartVideoThumbnailState extends State<SmartVideoThumbnail> {
     _stream?.removeListener(_listener!);
     _stream = null;
     _listener = null;
+    if (mounted) setState(() => _aspectRatio = 16 / 9);
     final url = widget.url?.trim() ?? '';
     if (url.isEmpty) {
       if (mounted) setState(() => _aspectRatio = 16 / 9);
@@ -90,6 +91,7 @@ class _SmartVideoThumbnailState extends State<SmartVideoThumbnail> {
           if (widget.url?.trim().isNotEmpty == true)
             Image.network(
               widget.url!,
+              key: ValueKey(widget.url),
               fit: BoxFit.contain,
               filterQuality: FilterQuality.medium,
               errorBuilder: (_, __, ___) => widget.fallback,
