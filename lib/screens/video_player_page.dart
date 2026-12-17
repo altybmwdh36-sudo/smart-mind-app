@@ -441,12 +441,11 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
     if (_isYoutube && _youtubeController != null) {
       return LayoutBuilder(
         builder: (context, constraints) {
-          // Fill the portrait viewport with a 16:9 YouTube player and clip its sides.
+          // Keep the YouTube iframe's 16:9 frame; standard playback fits it without cropping.
           final videoRatio = 16 / 9;
           final viewportWidth = constraints.maxWidth;
           final viewportHeight = constraints.maxHeight;
-          // Scale the 16:9 player to cover the available portrait stage.
-          // The stage clips the sides instead of leaving dark bands above/below.
+          // The normal player is fitted to the available stage; Reels retains its cover layout.
           // Keep the complete source frame in normal video playback.
           // Reels keeps its existing cover-and-crop presentation unchanged.
           final preserveSourceFrame = !widget.embedded || containVideo;
