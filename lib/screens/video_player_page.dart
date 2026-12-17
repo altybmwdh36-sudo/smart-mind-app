@@ -447,7 +447,10 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
           final viewportHeight = constraints.maxHeight;
           // Scale the 16:9 player to cover the available portrait stage.
           // The stage clips the sides instead of leaving dark bands above/below.
-          final playerWidth = containVideo
+          // Keep the complete source frame in normal video playback.
+          // Reels keeps its existing cover-and-crop presentation unchanged.
+          final preserveSourceFrame = !widget.embedded || containVideo;
+          final playerWidth = preserveSourceFrame
               ? (viewportWidth < viewportHeight * videoRatio
                   ? viewportWidth
                   : viewportHeight * videoRatio)
@@ -505,7 +508,9 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
         children: [
           // Fill the available stage; portrait playback may crop the outer edges of landscape videos.
           FittedBox(
-            fit: containVideo ? BoxFit.contain : BoxFit.cover,
+            fit: (!widget.embedded || containVideo)
+                ? BoxFit.contain
+                : BoxFit.cover,
             clipBehavior: Clip.hardEdge,
             child: SizedBox(
               width: controller.value.size.width,
