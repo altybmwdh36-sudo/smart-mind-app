@@ -94,18 +94,11 @@ class YouTubeDataEngine implements VideoEngine {
       if (id.isEmpty) return null;
       final thumbs = snippet['thumbnails'] as Map? ?? {};
       final high = thumbs['high'] as Map? ?? thumbs['default'] as Map? ?? {};
-      final thumbnailWidth = (high['width'] as num?)?.toDouble();
-      final thumbnailHeight = (high['height'] as num?)?.toDouble();
-      final aspectRatio = thumbnailWidth != null && thumbnailHeight != null &&
-              thumbnailWidth > 0 && thumbnailHeight > 0
-          ? thumbnailWidth / thumbnailHeight
-          : null;
       return VideoResult(
         id: id, title: title, source: name,
         videoUrl: 'https://www.youtube.com/watch?v=$id',
         sourcePageUrl: 'https://www.youtube.com/watch?v=$id',
         thumbnailUrl: high['url']?.toString(), description: description,
-        aspectRatio: aspectRatio,
       );
     }).whereType<VideoResult>().toList(growable: false);
   }
