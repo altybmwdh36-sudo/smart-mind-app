@@ -21,10 +21,12 @@ class SmartVideo {
     this.channelId,
     this.channelName,
     this.downloadable = false,
+    this.aspectRatio,
   });
   final String id, title, description, videoUrl, sourceUrl, sourceName;
   final String? thumbnailUrl, submissionId, channelId, channelName;
   final bool downloadable;
+  final double? aspectRatio;
 }
 
 class VideoSearchException implements Exception {
@@ -96,6 +98,7 @@ class VideoService {
                     channelId: row['channelId']?.toString(),
                     channelName: row['channelName']?.toString(),
                     downloadable: row['downloadable'] == true,
+                    aspectRatio: (row['aspectRatio'] as num?)?.toDouble(),
                   ))
               .where((video) => video.id.isNotEmpty && video.videoUrl.isNotEmpty)
               .toList(growable: false);
@@ -127,6 +130,7 @@ class VideoService {
             'channelId': video.channelId,
             'channelName': video.channelName,
             'downloadable': video.downloadable,
+            'aspectRatio': video.aspectRatio,
           }).toList(growable: false);
       await preferences.setString('$_cachePrefix$key', jsonEncode({
         'savedAt': entry.savedAt.toIso8601String(),
@@ -454,6 +458,7 @@ class VideoService {
     sourceUrl: video.sourcePageUrl ?? video.videoUrl,
     sourceName: video.source,
     thumbnailUrl: video.thumbnailUrl,
+    aspectRatio: video.aspectRatio,
     downloadable: _hasReusableDownloadLicense(video.license),
   );
 
