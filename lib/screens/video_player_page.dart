@@ -442,7 +442,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
       return LayoutBuilder(
         builder: (context, constraints) {
           // Fill the portrait viewport with a 16:9 YouTube player and clip its sides.
-          final videoRatio = 16 / 9;
+          final videoRatio = _video.aspectRatio ?? 16 / 9;
           final viewportWidth = constraints.maxWidth;
           final viewportHeight = constraints.maxHeight;
           // Scale the 16:9 player to cover the available portrait stage.
