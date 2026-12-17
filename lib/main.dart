@@ -590,7 +590,7 @@ class _HomePageState extends State<HomePage> {
                 url: video.thumbnailUrl,
                 fallback: _thumbnailFallback(),
                 borderColor: const Color(0xFF16A68A),
-                borderWidth: 6.5,
+                borderWidth: 1.5,
                 radius: 17,
                 overlay: Center(
                   child: Container(
