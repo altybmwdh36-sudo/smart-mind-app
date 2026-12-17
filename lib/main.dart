@@ -588,7 +588,6 @@ class _HomePageState extends State<HomePage> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               SmartVideoThumbnail(
                 url: video.thumbnailUrl,
-                aspectRatio: video.aspectRatio,
                 fallback: _thumbnailFallback(),
                 borderColor: const Color(0xFF16A68A),
                 borderWidth: 6.5,
