@@ -135,6 +135,7 @@ class _PublishedVideoFeedState extends State<PublishedVideoFeed> {
   Widget _videoThumbnail(SmartVideo video) {
     return SmartVideoThumbnail(
       url: video.thumbnailUrl,
+      aspectRatio: video.aspectRatio,
       fallback: _thumbnailFallback(),
       borderColor: _publishedTeal,
       borderWidth: 1.4,
