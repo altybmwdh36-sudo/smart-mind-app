@@ -7,7 +7,6 @@ class SmartVideoThumbnail extends StatefulWidget {
     super.key,
     required this.fallback,
     this.url,
-    this.aspectRatio,
     this.overlay,
     this.borderColor = const Color(0xFF16A68A),
     this.borderWidth = 1.4,
@@ -15,7 +14,6 @@ class SmartVideoThumbnail extends StatefulWidget {
   });
 
   final String? url;
-  final double? aspectRatio;
   final Widget fallback;
   final Widget? overlay;
   final Color borderColor;
@@ -34,16 +32,12 @@ class _SmartVideoThumbnailState extends State<SmartVideoThumbnail> {
   @override
   void initState() {
     super.initState();
-    _aspectRatio = _validRatio(widget.aspectRatio) ?? 16 / 9;
     _resolveThumbnail();
   }
 
   @override
   void didUpdateWidget(covariant SmartVideoThumbnail oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.aspectRatio != widget.aspectRatio) {
-      _aspectRatio = _validRatio(widget.aspectRatio) ?? 16 / 9;
-    }
     if (oldWidget.url != widget.url) _resolveThumbnail();
   }
 
@@ -53,7 +47,7 @@ class _SmartVideoThumbnailState extends State<SmartVideoThumbnail> {
     _listener = null;
     final url = widget.url?.trim() ?? '';
     if (url.isEmpty) {
-      if (mounted && widget.aspectRatio == null) setState(() => _aspectRatio = 16 / 9);
+      if (mounted) setState(() => _aspectRatio = 16 / 9);
       return;
     }
     final stream = NetworkImage(url).resolve(const ImageConfiguration());
@@ -61,7 +55,6 @@ class _SmartVideoThumbnailState extends State<SmartVideoThumbnail> {
       final width = image.image.width.toDouble();
       final height = image.image.height.toDouble();
       if (width <= 0 || height <= 0) return;
-      if (widget.aspectRatio != null) return;
       final ratio = width / height;
       if (!ratio.isFinite || ratio < 0.35 || ratio > 3.2) return;
       if (mounted && (_aspectRatio - ratio).abs() > 0.01) {
@@ -80,10 +73,6 @@ class _SmartVideoThumbnailState extends State<SmartVideoThumbnail> {
     }
     super.dispose();
   }
-
-  double? _validRatio(double? ratio) =>
-      ratio != null && ratio.isFinite && ratio >= 0.35 && ratio <= 3.2
-          ? ratio : null;
 
   @override
   Widget build(BuildContext context) => AspectRatio(
