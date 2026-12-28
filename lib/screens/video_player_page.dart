@@ -241,28 +241,30 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
         );
         if (!mounted || token != _loadToken) { controller.close(); return; }
         _youtubeController = controller;
-        _lastYoutubeWasPlaying = false;
-        _youtubePauseIntentTimer?.cancel();
-        _youtubeValueSubscription?.cancel();
-        _youtubeValueSubscription = controller.stream.listen((value) {
-          if (!mounted || !identical(controller, _youtubeController)) return;
-          if (value.playerState == PlayerState.playing) {
-            _lastYoutubeWasPlaying = true;
-            _youtubePauseIntentTimer?.cancel();
-          } else if (value.playerState == PlayerState.paused) {
-            // Defer clearing playback intent: a rotation can pause the iframe
-            // just before Flutter delivers didChangeMetrics.
-            _youtubePauseIntentTimer?.cancel();
-            _youtubePauseIntentTimer = Timer(const Duration(milliseconds: 900), () {
-              if (mounted && identical(controller, _youtubeController)) {
-                _lastYoutubeWasPlaying = false;
-              }
-            });
-          } else if (value.playerState == PlayerState.ended) {
-            _youtubePauseIntentTimer?.cancel();
-            _lastYoutubeWasPlaying = false;
-          }
-        });
+        if (!widget.embedded) {
+          _lastYoutubeWasPlaying = false;
+          _youtubePauseIntentTimer?.cancel();
+          _youtubeValueSubscription?.cancel();
+          _youtubeValueSubscription = controller.stream.listen((value) {
+            if (!mounted || !identical(controller, _youtubeController)) return;
+            if (value.playerState == PlayerState.playing) {
+              _lastYoutubeWasPlaying = true;
+              _youtubePauseIntentTimer?.cancel();
+            } else if (value.playerState == PlayerState.paused) {
+              // Defer clearing playback intent: a rotation can pause the iframe
+              // just before Flutter delivers didChangeMetrics.
+              _youtubePauseIntentTimer?.cancel();
+              _youtubePauseIntentTimer = Timer(const Duration(milliseconds: 900), () {
+                if (mounted && identical(controller, _youtubeController)) {
+                  _lastYoutubeWasPlaying = false;
+                }
+              });
+            } else if (value.playerState == PlayerState.ended) {
+              _youtubePauseIntentTimer?.cancel();
+              _lastYoutubeWasPlaying = false;
+            }
+          });
+        }
         setState(() => _loading = false);
       } else {
         final controller = VideoPlayerController.networkUrl(Uri.parse(_video.videoUrl));
