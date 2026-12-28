@@ -51,6 +51,11 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
   bool _lastFileWasPlaying = false;
   bool _userPausedFile = false;
   Duration _lastFilePosition = Duration.zero;
+  Timer? _youtubePlaybackWatchTimer;
+  bool _youtubeWatchInFlight = false;
+  bool _lastYoutubeWasPlaying = false;
+  double _lastYoutubePosition = 0;
+  bool _rotationInProgress = false;
 
   SmartVideo get _video => _videos[_index];
   bool get _isYoutube => _video.sourceName == 'YouTube';
@@ -88,12 +93,17 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
 
     // Save the last confirmed playing state as well as the current position.
     // Android can pause the native surface before Flutter reports new metrics.
+    _rotationInProgress = true;
     final file = _fileController;
     if (file != null && file.value.isInitialized &&
         (file.value.isPlaying || (_lastFileWasPlaying && !_userPausedFile))) {
       _filePositionBeforeLifecycle =
           file.value.isPlaying ? file.value.position : _lastFilePosition;
       _resumeFileAfterLifecycle = true;
+    }
+    if (_lastYoutubeWasPlaying) {
+      _youtubePositionBeforeLifecycle = _lastYoutubePosition;
+      _resumeYoutubeAfterLifecycle = true;
     }
 
     unawaited(_captureAndRestoreAfterRotation(generation));
@@ -107,7 +117,12 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
     // Wait for Android's final surface/layout size, not its intermediate resize.
     _rotationRestoreTimer = Timer(const Duration(milliseconds: 650), () {
       if (mounted && generation == _rotationGeneration) {
-        unawaited(_restorePlaybackAfterInterruption());
+        unawaited(() async {
+          await _restorePlaybackAfterInterruption();
+          if (mounted && generation == _rotationGeneration) {
+            _rotationInProgress = false;
+          }
+        }());
       }
     });
   }
@@ -153,12 +168,62 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
     if (youtube != null) await _captureYoutubePlayback(youtube);
   }
 
+  void _startYoutubePlaybackWatch(YoutubePlayerController controller) {
+    _youtubePlaybackWatchTimer?.cancel();
+    if (widget.embedded) return;
+    _youtubePlaybackWatchTimer = Timer.periodic(
+      const Duration(milliseconds: 700),
+      (_) {
+        if (!mounted ||
+            _rotationInProgress ||
+            _youtubeWatchInFlight ||
+            !identical(controller, _youtubeController)) {
+          return;
+        }
+        _youtubeWatchInFlight = true;
+        unawaited(() async {
+          try {
+            final state = await controller.playerState;
+            if (!mounted || !identical(controller, _youtubeController)) return;
+            if (state == PlayerState.playing) {
+              final position = await controller.currentTime;
+              if (mounted && identical(controller, _youtubeController)) {
+                _lastYoutubePosition = position;
+                _lastYoutubeWasPlaying = true;
+              }
+            } else if (state == PlayerState.paused ||
+                state == PlayerState.ended) {
+              _lastYoutubeWasPlaying = false;
+              try {
+                _lastYoutubePosition = await controller.currentTime;
+              } catch (_) {
+                // Keep the last confirmed position if the iframe is transitioning.
+              }
+            }
+          } catch (_) {
+            // Ignore transient iframe errors; keep the last confirmed playback state.
+          } finally {
+            _youtubeWatchInFlight = false;
+          }
+        }());
+      },
+    );
+  }
+
   Future<void> _captureYoutubePlayback(YoutubePlayerController controller) async {
     try {
       final state = await controller.playerState;
-      if (state == PlayerState.playing && identical(controller, _youtubeController)) {
-        _youtubePositionBeforeLifecycle = await controller.currentTime;
+      if (!identical(controller, _youtubeController)) return;
+      if (state == PlayerState.playing) {
+        final position = await controller.currentTime;
+        if (!identical(controller, _youtubeController)) return;
+        _youtubePositionBeforeLifecycle = position;
+        _lastYoutubePosition = position;
+        _lastYoutubeWasPlaying = true;
         _resumeYoutubeAfterLifecycle = true;
+      } else if (!_rotationInProgress &&
+          (state == PlayerState.paused || state == PlayerState.ended)) {
+        _lastYoutubeWasPlaying = false;
       }
     } catch (_) {
       // The embedded web player may be transitioning between native surfaces.
@@ -200,6 +265,8 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
           try {
             await youtube.seekTo(seconds: position, allowSeekAhead: true);
             await youtube.playVideo();
+            _lastYoutubePosition = position;
+            _lastYoutubeWasPlaying = true;
             _resumeYoutubeAfterLifecycle = false;
           } catch (_) {
             // Keep the resume request for the next settled layout/lifecycle event.
@@ -230,6 +297,9 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
         );
         if (!mounted || token != _loadToken) { controller.close(); return; }
         _youtubeController = controller;
+        _lastYoutubeWasPlaying = true;
+        _lastYoutubePosition = 0;
+        _startYoutubePlaybackWatch(controller);
         setState(() => _loading = false);
       } else {
         final controller = VideoPlayerController.networkUrl(Uri.parse(_video.videoUrl));
@@ -274,6 +344,13 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
   Future<void> _changeVideo(int nextIndex) async {
     if (nextIndex < 0 || nextIndex >= _videos.length || nextIndex == _index) return;
     _loadToken++;
+    _youtubePlaybackWatchTimer?.cancel();
+    _youtubePlaybackWatchTimer = null;
+    _youtubeWatchInFlight = false;
+    _lastYoutubeWasPlaying = false;
+    _lastYoutubePosition = 0;
+    _resumeYoutubeAfterLifecycle = false;
+    _rotationInProgress = false;
     final oldFile = _fileController;
     final oldYoutube = _youtubeController;
     _fileController = null;
@@ -337,6 +414,8 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
     );
   }
   Future<void> _stopAndDisposeControllers() async {
+    _youtubePlaybackWatchTimer?.cancel();
+    _youtubePlaybackWatchTimer = null;
     final file = _fileController;
     final youtube = _youtubeController;
     _fileController = null;
@@ -365,6 +444,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
     if (!widget.embedded) {
       WidgetsBinding.instance.removeObserver(this);
       _rotationRestoreTimer?.cancel();
+      _youtubePlaybackWatchTimer?.cancel();
     }
     _loadToken++;
     _rotationRestoreTimer?.cancel();
