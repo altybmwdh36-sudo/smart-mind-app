@@ -56,6 +56,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
   bool _lastYoutubeWasPlaying = false;
   double _lastYoutubePosition = 0;
   bool _rotationInProgress = false;
+  bool _lifecycleInterruptionInProgress = false;
 
   SmartVideo get _video => _videos[_index];
   bool get _isYoutube => _video.sourceName == 'YouTube';
@@ -77,10 +78,14 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
     if (state == AppLifecycleState.inactive ||
         state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden) {
+      _lifecycleInterruptionInProgress = true;
       unawaited(_capturePlaybackBeforeInterruption());
     } else if (state == AppLifecycleState.resumed) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) unawaited(_restorePlaybackAfterInterruption());
+        if (!mounted) return;
+        unawaited(_restorePlaybackAfterInterruption().whenComplete(() {
+          if (mounted) _lifecycleInterruptionInProgress = false;
+        }));
       });
     }
   }
@@ -176,6 +181,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
       (_) {
         if (!mounted ||
             _rotationInProgress ||
+            _lifecycleInterruptionInProgress ||
             _youtubeWatchInFlight ||
             !identical(controller, _youtubeController)) {
           return;
@@ -193,11 +199,13 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
               }
             } else if (state == PlayerState.paused ||
                 state == PlayerState.ended) {
-              _lastYoutubeWasPlaying = false;
-              try {
-                _lastYoutubePosition = await controller.currentTime;
-              } catch (_) {
-                // Keep the last confirmed position if the iframe is transitioning.
+              if (!_rotationInProgress && !_lifecycleInterruptionInProgress) {
+                _lastYoutubeWasPlaying = false;
+                try {
+                  _lastYoutubePosition = await controller.currentTime;
+                } catch (_) {
+                  // Keep the last confirmed position if the iframe is transitioning.
+                }
               }
             }
           } catch (_) {
@@ -222,12 +230,14 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
         _lastYoutubeWasPlaying = true;
         _resumeYoutubeAfterLifecycle = true;
       } else if (state == PlayerState.paused) {
-        // A lifecycle transition can pause the iframe before Flutter reports
-        // the interruption. Preserve the last confirmed playing snapshot in
-        // that case; an ordinary user pause is recorded by the playback watcher.
-        if (!_rotationInProgress && _lastYoutubeWasPlaying) {
+        // A lifecycle/rotation transition can pause the iframe before Flutter
+        // reports the interruption. Preserve the last confirmed playing state.
+        if ((_rotationInProgress || _lifecycleInterruptionInProgress) &&
+            _lastYoutubeWasPlaying) {
           _youtubePositionBeforeLifecycle = _lastYoutubePosition;
           _resumeYoutubeAfterLifecycle = true;
+        } else if (!_rotationInProgress && !_lifecycleInterruptionInProgress) {
+          _lastYoutubeWasPlaying = false;
         }
       } else if (state == PlayerState.ended) {
         _lastYoutubeWasPlaying = false;
@@ -304,7 +314,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
         );
         if (!mounted || token != _loadToken) { controller.close(); return; }
         _youtubeController = controller;
-        _lastYoutubeWasPlaying = true;
+        _lastYoutubeWasPlaying = false;
         _lastYoutubePosition = 0;
         _startYoutubePlaybackWatch(controller);
         setState(() => _loading = false);
@@ -358,6 +368,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
     _lastYoutubePosition = 0;
     _resumeYoutubeAfterLifecycle = false;
     _rotationInProgress = false;
+    _lifecycleInterruptionInProgress = false;
     final oldFile = _fileController;
     final oldYoutube = _youtubeController;
     _fileController = null;
