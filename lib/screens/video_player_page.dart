@@ -221,8 +221,15 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
         _lastYoutubePosition = position;
         _lastYoutubeWasPlaying = true;
         _resumeYoutubeAfterLifecycle = true;
-      } else if (!_rotationInProgress &&
-          (state == PlayerState.paused || state == PlayerState.ended)) {
+      } else if (state == PlayerState.paused) {
+        // A lifecycle transition can pause the iframe before Flutter reports
+        // the interruption. Preserve the last confirmed playing snapshot in
+        // that case; an ordinary user pause is recorded by the playback watcher.
+        if (!_rotationInProgress && _lastYoutubeWasPlaying) {
+          _youtubePositionBeforeLifecycle = _lastYoutubePosition;
+          _resumeYoutubeAfterLifecycle = true;
+        }
+      } else if (state == PlayerState.ended) {
         _lastYoutubeWasPlaying = false;
       }
     } catch (_) {
