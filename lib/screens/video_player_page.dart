@@ -58,7 +58,6 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
   double _lastYoutubePosition = 0;
   bool _rotationInProgress = false;
   bool _lifecycleInterruptionInProgress = false;
-  bool _landscapeRequested = false;
   bool _orientationChangeInProgress = false;
 
   SmartVideo get _video => _videos[_index];
@@ -370,11 +369,12 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
             ? const [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]
             : const [DeviceOrientation.portraitUp],
       );
-      if (mounted) setState(() => _landscapeRequested = landscape);
+      if (mounted) setState(() {});
     } catch (_) {
       // Retain the current layout if the platform rejects the orientation request.
     } finally {
       _orientationChangeInProgress = false;
+      if (mounted) setState(() {});
     }
   }
 
