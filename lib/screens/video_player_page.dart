@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:video_player/video_player.dart';
 import 'package:youtube_player_iframe/youtube_player_iframe.dart';
 import '../services/video_service.dart';
@@ -57,6 +58,8 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
   double _lastYoutubePosition = 0;
   bool _rotationInProgress = false;
   bool _lifecycleInterruptionInProgress = false;
+  bool _landscapeRequested = false;
+  bool _orientationChangeInProgress = false;
 
   SmartVideo get _video => _videos[_index];
   bool get _isYoutube => _video.sourceName == 'YouTube';
@@ -279,14 +282,33 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
         final youtube = _youtubeController;
         if (_resumeYoutubeAfterLifecycle && youtube != null) {
           final position = _youtubePositionBeforeLifecycle;
-          try {
-            await youtube.seekTo(seconds: position, allowSeekAhead: true);
-            await youtube.playVideo();
+          // Wait for the iframe player to become ready after Android resizes
+          // its surface. Keep the same controller and retry transient failures.
+          var restored = false;
+          for (var attempt = 0; attempt < 10 && mounted; attempt++) {
+            if (!identical(youtube, _youtubeController)) break;
+            try {
+              final duration = await youtube.duration;
+              if (duration > 0) {
+                await youtube.seekTo(seconds: position, allowSeekAhead: true);
+                await youtube.playVideo();
+                await Future<void>.delayed(const Duration(milliseconds: 250));
+                if (await youtube.playerState == PlayerState.playing) {
+                  restored = true;
+                  break;
+                }
+              }
+            } catch (_) {
+              // The iframe may still be attaching its playback surface.
+            }
+            if (!restored && attempt < 9) {
+              await Future<void>.delayed(const Duration(milliseconds: 300));
+            }
+          }
+          if (restored && identical(youtube, _youtubeController)) {
             _lastYoutubePosition = position;
             _lastYoutubeWasPlaying = true;
             _resumeYoutubeAfterLifecycle = false;
-          } catch (_) {
-            // Keep the resume request for the next settled layout/lifecycle event.
           }
         }
       } while (_playbackRestorePending && mounted);
@@ -336,6 +358,24 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
         _loading = false;
         _error = 'تعذّر تشغيل هذا الفيديو. اسحب للأعلى أو للأسفل للانتقال إلى فيديو آخر.';
       });
+    }
+  }
+
+  Future<void> _toggleVideoOrientation() async {
+    if (widget.embedded || _orientationChangeInProgress) return;
+    _orientationChangeInProgress = true;
+    final nextLandscape = !_landscapeRequested;
+    try {
+      await SystemChrome.setPreferredOrientations(
+        nextLandscape
+            ? const [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]
+            : const [DeviceOrientation.portraitUp],
+      );
+      if (mounted) setState(() => _landscapeRequested = nextLandscape);
+    } catch (_) {
+      // Retain the current layout if the platform rejects the orientation request.
+    } finally {
+      _orientationChangeInProgress = false;
     }
   }
 
@@ -466,6 +506,9 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
     }
     _loadToken++;
     _rotationRestoreTimer?.cancel();
+    if (!widget.embedded) {
+      unawaited(SystemChrome.setPreferredOrientations(const []));
+    }
     _pageController.dispose();
     if (widget.embedded) {
       // Keep the Reels player lifecycle exactly as it is.
@@ -999,7 +1042,16 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
           const Expanded(child: Text('SMART MIND', textAlign: TextAlign.center,
             style: TextStyle(color: Colors.white, fontSize: 14,
               fontWeight: FontWeight.w800, letterSpacing: 1.1))),
-          SizedBox(width: 44, child: Center(child: Text(
+          if (!widget.embedded)
+            IconButton(
+              tooltip: _landscapeRequested ? 'العودة للوضع الرأسي' : 'تدوير الفيديو أفقياً',
+              onPressed: _orientationChangeInProgress ? null : _toggleVideoOrientation,
+              icon: Icon(
+                _landscapeRequested ? Icons.stay_current_portrait_rounded : Icons.stay_current_landscape_rounded,
+                color: Colors.white,
+              ),
+            ),
+          SizedBox(width: 38, child: Center(child: Text(
             '${pageIndex + 1}/${_videos.length}',
             style: const TextStyle(color: Colors.white70, fontSize: 11)))),
         ]),
