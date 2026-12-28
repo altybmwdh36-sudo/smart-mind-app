@@ -361,17 +361,16 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
     }
   }
 
-  Future<void> _toggleVideoOrientation() async {
+  Future<void> _setVideoOrientation(bool landscape) async {
     if (widget.embedded || _orientationChangeInProgress) return;
     _orientationChangeInProgress = true;
-    final nextLandscape = !_landscapeRequested;
     try {
       await SystemChrome.setPreferredOrientations(
-        nextLandscape
+        landscape
             ? const [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]
             : const [DeviceOrientation.portraitUp],
       );
-      if (mounted) setState(() => _landscapeRequested = nextLandscape);
+      if (mounted) setState(() => _landscapeRequested = landscape);
     } catch (_) {
       // Retain the current layout if the platform rejects the orientation request.
     } finally {
@@ -1044,10 +1043,10 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
               fontWeight: FontWeight.w800, letterSpacing: 1.1))),
           if (!widget.embedded)
             IconButton(
-              tooltip: _landscapeRequested ? 'العودة للوضع الرأسي' : 'تدوير الفيديو أفقياً',
-              onPressed: _orientationChangeInProgress ? null : _toggleVideoOrientation,
+              tooltip: landscape ? 'العودة للوضع الرأسي' : 'تدوير الفيديو أفقياً',
+              onPressed: _orientationChangeInProgress ? null : () => _setVideoOrientation(!landscape),
               icon: Icon(
-                _landscapeRequested ? Icons.stay_current_portrait_rounded : Icons.stay_current_landscape_rounded,
+                landscape ? Icons.stay_current_portrait_rounded : Icons.stay_current_landscape_rounded,
                 color: Colors.white,
               ),
             ),
