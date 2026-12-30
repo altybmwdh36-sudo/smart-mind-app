@@ -62,8 +62,8 @@ jobs:
 
           manifest = Path("android/app/src/main/AndroidManifest.xml")
           source = manifest.read_text()
-          pattern = re.compile(r'(<application\\b[^>]*\\bandroid:label=")[^"]*(")', re.DOTALL)
-          updated, count = pattern.subn(r'\\g<1>الذكاء العقلي\\g<2>', source, count=1)
+          pattern = re.compile(r'(<application\b[^>]*\bandroid:label=")[^"]*(")', re.DOTALL)
+          updated, count = pattern.subn(r'\g<1>الذكاء العقلي\g<2>', source, count=1)
           if count != 1:
               raise SystemExit("Could not safely locate the Android application label.")
           manifest.write_text(updated)
