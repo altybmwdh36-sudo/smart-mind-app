@@ -32,12 +32,13 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
-    - assets/smart-mind-icon.png
+    - assets/smart_mind_icon.webp
+    - assets/smart_mind_banner.webp
 
 flutter_launcher_icons:
   android: true
   ios: false
-  image_path: "assets/smart-mind-icon.png"
-  adaptive_icon_background: "#081A4A"
-  adaptive_icon_foreground: "assets/smart-mind-icon.png"
+  image_path: "assets/smart_mind_icon.webp"
+  adaptive_icon_background: "#064E3B"
+  adaptive_icon_foreground: "assets/smart_mind_icon.webp"
   min_sdk_android: 21
