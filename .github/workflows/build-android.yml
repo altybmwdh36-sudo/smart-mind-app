@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -182,10 +182,13 @@ jobs:
             --dart-define="YOUTUBE_API_KEY=$YOUTUBE_API_KEY_CLEAN" \
             --dart-define="SUPABASE_URL=$SUPABASE_URL" \
             --dart-define="SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY_CLEAN"
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
+      - name: Publish APK to GitHub Release
+        uses: softprops/action-gh-release@v2
         with:
-          name: smart-mind-android-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
-          if-no-files-found: error
-          retention-days: 1
+          tag_name: smart-mind-${{ github.run_number }}
+          name: SMART MIND build #${{ github.run_number }}
+          body: "Automatically built SMART MIND Android APK."
+          files: build/app/outputs/flutter-apk/app-release.apk
+          draft: false
+          prerelease: false
+          make_latest: false
