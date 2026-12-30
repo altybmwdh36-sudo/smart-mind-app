@@ -275,6 +275,18 @@ class _HomePageState extends State<HomePage> {
   Widget _home() => RefreshIndicator(
     onRefresh: _refreshRecommendations,
     child: ListView(padding: const EdgeInsets.fromLTRB(12, 10, 12, 18), children: [
+      AspectRatio(
+        aspectRatio: 16 / 9,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(20),
+          child: Image.asset(
+            'assets/smart_mind_banner.webp',
+            width: double.infinity,
+            fit: BoxFit.cover,
+          ),
+        ),
+      ),
+      const SizedBox(height: 12),
       _heroBanner(),
       const SizedBox(height: 12),
       _featuresEntry(),
