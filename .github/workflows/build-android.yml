@@ -53,6 +53,22 @@ jobs:
           cache: true
       - name: Generate Android platform files
         run: flutter create --platforms=android --project-name=smart_mind_app --org=com.smartmind .
+      - name: Set Arabic Android launcher label
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          source = manifest.read_text()
+          pattern = re.compile(r'(<application\\b[^>]*\\bandroid:label=")[^"]*(")', re.DOTALL)
+          updated, count = pattern.subn(r'\\g<1>الذكاء العقلي\\g<2>', source, count=1)
+          if count != 1:
+              raise SystemExit("Could not safely locate the Android application label.")
+          manifest.write_text(updated)
+          print("Android launcher label set to الذكاء العقلي")
+          PY
       - name: Configure SMART MIND authentication deep link
         shell: bash
         run: |
@@ -172,4 +188,4 @@ jobs:
           name: smart-mind-android-apk
           path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 1
