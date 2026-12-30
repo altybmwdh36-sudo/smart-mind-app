@@ -49,8 +49,8 @@ workflows:
           import re
           manifest = Path("android/app/src/main/AndroidManifest.xml")
           source = manifest.read_text()
-          pattern = re.compile(r'(<application\\b[^>]*\\bandroid:label=")[^"]*(")', re.DOTALL)
-          updated, count = pattern.subn(r'\\g<1>الذكاء العقلي\\g<2>', source, count=1)
+          pattern = re.compile(r'(<application\b[^>]*\bandroid:label=")[^"]*(")', re.DOTALL)
+          updated, count = pattern.subn(r'\g<1>الذكاء العقلي\g<2>', source, count=1)
           if count != 1:
               raise SystemExit("Could not safely set the Android app label.")
           source = updated
@@ -65,8 +65,8 @@ workflows:
               """
               if "</activity>" not in source:
                   raise SystemExit("Main Android activity was not found.")
-              source = source.replace("</activity>", callback + "\\n        </activity>", 1)
-          source = source.replace("</manifest>", '    <uses-permission android:name="android.permission.INTERNET" />\\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />\\n</manifest>')
+              source = source.replace("</activity>", callback + "\n        </activity>", 1)
+          source = source.replace("</manifest>", '    <uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n</manifest>')
           manifest.write_text(source)
           print("Android app label, auth callback, and required permissions configured.")
           PY
@@ -85,10 +85,10 @@ workflows:
           from pathlib import Path
           import os
           import re
-          pattern = re.compile(r'(?m)^(\\s*compileSdk(?:Version)?\\s*(?:=\\s*|\\s+))(?:flutter\\.compileSdkVersion|[0-9]+)\\b')
+          pattern = re.compile(r'(?m)^(\s*compileSdk(?:Version)?\s*(?:=\s*|\s+))(?:flutter\.compileSdkVersion|[0-9]+)\b')
           def patch(path, required=True):
               source = path.read_text()
-              updated, count = pattern.subn(r'\\g<1>36', source)
+              updated, count = pattern.subn(r'\g<1>36', source)
               if count:
                   path.write_text(updated)
                   print(f"Configured compile SDK 36 in {path} ({count} setting(s))")
