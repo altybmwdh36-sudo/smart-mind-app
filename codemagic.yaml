@@ -1,0 +1,156 @@
+workflows:
+  smart-mind-android:
+    name: SMART MIND Android APK
+    max_build_duration: 120
+    instance_type: linux_x2
+    environment:
+      flutter: stable
+    scripts:
+      - name: Check required secret variables
+        script: |
+          set -e
+          if [ -z "${YOUTUBE_API_KEY:-}" ]; then
+            echo "Missing Codemagic environment variable: YOUTUBE_API_KEY"
+            exit 1
+          fi
+          if [ -z "${SUPABASE_ANON_KEY:-}" ]; then
+            echo "Missing Codemagic environment variable: SUPABASE_ANON_KEY"
+            exit 1
+          fi
+          echo "Required secret variables are present."
+      - name: Validate YouTube API key
+        script: |
+          set -e
+          KEY_CLEAN="$(printf '%s' "$YOUTUBE_API_KEY" | tr -d '\r\n')"
+          HTTP_CODE="$(curl --silent --show-error --get --output /tmp/youtube-api-check.json --write-out '%{http_code}' 'https://youtube.googleapis.com/youtube/v3/search' --data-urlencode "part=snippet" --data-urlencode "type=video" --data-urlencode "maxResults=1" --data-urlencode "q=تعليم" --data-urlencode "safeSearch=strict" --data-urlencode "key=$KEY_CLEAN")"
+          if [ "$HTTP_CODE" != "200" ]; then
+            REASON="$(python3 -c 'import json; d=json.load(open("/tmp/youtube-api-check.json")); e=d.get("error",{}); print(e.get("errors",[{}])[0].get("reason", e.get("status","unknown")))' 2>/dev/null || echo unknown)"
+            case "$REASON" in
+              rateLimitExceeded|userRateLimitExceeded|quotaExceeded|dailyLimitExceeded)
+                echo "YouTube quota/rate limit reached; continuing build."
+                ;;
+              *)
+                echo "YouTube API key validation failed (HTTP $HTTP_CODE; reason: $REASON)."
+                exit 1
+                ;;
+            esac
+          else
+            echo "YouTube API key accepted."
+          fi
+      - name: Generate Android platform files
+        script: |
+          set -e
+          flutter create --platforms=android --project-name=smart_mind_app --org=com.smartmind .
+      - name: Set Android app name and authentication callback
+        script: |
+          set -e
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          source = manifest.read_text()
+          pattern = re.compile(r'(<application\\b[^>]*\\bandroid:label=")[^"]*(")', re.DOTALL)
+          updated, count = pattern.subn(r'\\g<1>الذكاء العقلي\\g<2>', source, count=1)
+          if count != 1:
+              raise SystemExit("Could not safely set the Android app label.")
+          source = updated
+          marker = 'android:scheme="smartmind"'
+          if marker not in source:
+              callback = """          <intent-filter>
+                          <action android:name="android.intent.action.VIEW" />
+                          <category android:name="android.intent.category.DEFAULT" />
+                          <category android:name="android.intent.category.BROWSABLE" />
+                          <data android:scheme="smartmind" android:host="login-callback" />
+                      </intent-filter>
+              """
+              if "</activity>" not in source:
+                  raise SystemExit("Main Android activity was not found.")
+              source = source.replace("</activity>", callback + "\\n        </activity>", 1)
+          source = source.replace("</manifest>", '    <uses-permission android:name="android.permission.INTERNET" />\\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />\\n</manifest>')
+          manifest.write_text(source)
+          print("Android app label, auth callback, and required permissions configured.")
+          PY
+      - name: Install Flutter dependencies
+        script: |
+          set -e
+          flutter pub get
+      - name: Generate launcher icons
+        script: |
+          set -e
+          dart run flutter_launcher_icons
+      - name: Configure Android compile SDK 36 for app and plugins
+        script: |
+          set -e
+          python3 - <<'PY'
+          from pathlib import Path
+          import os
+          import re
+          pattern = re.compile(r'(?m)^(\\s*compileSdk(?:Version)?\\s*(?:=\\s*|\\s+))(?:flutter\\.compileSdkVersion|[0-9]+)\\b')
+          def patch(path, required=True):
+              source = path.read_text()
+              updated, count = pattern.subn(r'\\g<1>36', source)
+              if count:
+                  path.write_text(updated)
+                  print(f"Configured compile SDK 36 in {path} ({count} setting(s))")
+                  return count
+              if required:
+                  raise SystemExit(f"No compileSdk setting found in {path}")
+              return 0
+          root = Path.cwd()
+          app_candidates = [root / "android/app/build.gradle", root / "android/app/build.gradle.kts"]
+          app_gradle = next((p for p in app_candidates if p.is_file()), None)
+          if app_gradle is None:
+              raise SystemExit("Generated Android app Gradle file not found.")
+          patch(app_gradle)
+          pub_cache = Path(os.environ.get("PUB_CACHE", str(Path.home() / ".pub-cache")))
+          picker_dirs = list((pub_cache / "hosted").glob("*/file_picker-*/android"))
+          if not picker_dirs:
+              raise SystemExit(f"file_picker Android Gradle project not found under {pub_cache}")
+          picker_files = []
+          for directory in picker_dirs:
+              picker_files.extend(directory.glob("build.gradle"))
+              picker_files.extend(directory.glob("build.gradle.kts"))
+          if not picker_files:
+              raise SystemExit("file_picker Gradle build file not found.")
+          for gradle_file in picker_files:
+              patch(gradle_file)
+          lifecycle_dirs = list((pub_cache / "hosted").glob("*/flutter_plugin_android_lifecycle-*/android"))
+          for directory in lifecycle_dirs:
+              for gradle_file in (*directory.glob("build.gradle"), *directory.glob("build.gradle.kts")):
+                  patch(gradle_file, required=False)
+          PY
+      - name: Analyze Dart code
+        script: |
+          set -e
+          flutter analyze --no-pub --no-fatal-infos
+      - name: Run Flutter tests
+        script: |
+          set -e
+          flutter test --no-pub
+      - name: Verify Supabase public key
+        script: |
+          set -e
+          SUPABASE_URL="https://uzewgqlzepcqfkehiobx.supabase.co"
+          KEY_CLEAN="$(printf '%s' "$SUPABASE_ANON_KEY" | tr -d '\r\n')"
+          case "$KEY_CLEAN" in
+            sb_publishable_*|eyJ*) ;;
+            *) echo "Supabase key format is not recognized."; exit 1 ;;
+          esac
+          HTTP_CODE="$(curl --silent --show-error --output /tmp/supabase-auth-settings.json --write-out '%{http_code}' "$SUPABASE_URL/auth/v1/settings" -H "apikey: $KEY_CLEAN")"
+          if [ "$HTTP_CODE" != "200" ]; then
+            echo "Supabase rejected the configured public key (HTTP $HTTP_CODE)."
+            exit 1
+          fi
+          echo "Supabase public key accepted."
+      - name: Build release APK
+        script: |
+          set -e
+          YOUTUBE_API_KEY_CLEAN="$(printf '%s' "$YOUTUBE_API_KEY" | tr -d '\r\n')"
+          SUPABASE_ANON_KEY_CLEAN="$(printf '%s' "$SUPABASE_ANON_KEY" | tr -d '\r\n')"
+          flutter build apk --release \
+            --dart-define="YOUTUBE_API_KEY=$YOUTUBE_API_KEY_CLEAN" \
+            --dart-define="SUPABASE_URL=https://uzewgqlzepcqfkehiobx.supabase.co" \
+            --dart-define="SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY_CLEAN"
+    artifacts:
+      - build/app/outputs/flutter-apk/app-release.apk
+      - flutter_drive.log
