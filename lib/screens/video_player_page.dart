@@ -52,6 +52,10 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
   bool _playbackRestorePending = false;
   int _rotationGeneration = 0;
   bool _lastFileWasPlaying = false;
+  // Preserve the YouTube WebView state when the home player moves between
+  // portrait and landscape layout branches. Recreating this widget reloads
+  // the iframe even though its controller is still alive.
+  final GlobalKey _youtubePlayerWidgetKey = GlobalKey();
   bool _userPausedFile = false;
   Duration _lastFilePosition = Duration.zero;
 
@@ -521,6 +525,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
                           IgnorePointer(
                             ignoring: widget.embedded,
                             child: YoutubePlayer(
+                              key: widget.embedded ? null : _youtubePlayerWidgetKey,
                               controller: _youtubeController!,
                               aspectRatio: videoRatio,
                             ),
