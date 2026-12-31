@@ -5,6 +5,7 @@ workflows:
     instance_type: mac_mini_m2
     environment:
       flutter: stable
+      java: 21
       groups:
         - smart_mind_keys
     scripts:
