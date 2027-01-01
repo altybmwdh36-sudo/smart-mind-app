@@ -629,7 +629,7 @@ class _HomePageState extends State<HomePage> {
     if (_error != null) return Card(color: Colors.white, child: Padding(padding: const EdgeInsets.all(18), child: Column(children: [
       const Icon(Icons.video_library_outlined, color: teal, size: 34), const SizedBox(height: 9),
       Text(_error!, textAlign: TextAlign.center), const SizedBox(height: 10),
-      OutlinedButton(onPressed: () => _searchVideos(_searchController.text), child: const Text('إعادة المحاولة')),
+      OutlinedButton(onPressed: () => _showingDailyTrends ? _loadDailyTrends() : _searchVideos(_searchController.text), child: const Text('إعادة المحاولة')),
     ])));
     if (_videos.isEmpty) return const Center(child: Text('لا توجد فيديوهات لعرضها حالياً.'));
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
