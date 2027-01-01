@@ -275,6 +275,12 @@ class _HomePageState extends State<HomePage> {
   Widget _home() => RefreshIndicator(
     onRefresh: _refreshRecommendations,
     child: ListView(padding: const EdgeInsets.fromLTRB(12, 10, 12, 18), children: [
+      _searchBox(),
+      const SizedBox(height: 15),
+      _videoResults(),
+      const SizedBox(height: 15),
+      const PublishedVideoFeed(),
+      const SizedBox(height: 18),
       AspectRatio(
         aspectRatio: 16 / 9,
         child: ClipRRect(
@@ -290,12 +296,6 @@ class _HomePageState extends State<HomePage> {
       _heroBanner(),
       const SizedBox(height: 12),
       _featuresEntry(),
-      const SizedBox(height: 13),
-      const PublishedVideoFeed(),
-      const SizedBox(height: 15),
-      _searchBox(),
-      const SizedBox(height: 15),
-      _videoResults(),
       const SizedBox(height: 16),
       Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
         const Text('استكشف المجالات', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: navy)),
