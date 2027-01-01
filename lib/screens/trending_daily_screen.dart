@@ -56,10 +56,10 @@ class _TrendingDailyScreenState extends State<TrendingDailyScreen> {
           const Row(children: [
             Icon(Icons.local_fire_department_rounded, color: Color(0xFF16A68A), size: 27),
             SizedBox(width: 8),
-            Expanded(child: Text('الرائج اليومي', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900))),
+            Expanded(child: Text('الترند اليومي', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900))),
           ]),
           const SizedBox(height: 6),
-          const Text('فيديوهات حديثة مرتبة بحسب المشاهدات خلال الأيام السبعة الماضية على YouTube.',
+          const Text('فيديوهات YouTube الرائجة في الفترة الأخيرة، مع تحديث القائمة بالسحب للأسفل.',
             style: TextStyle(fontSize: 12, color: Colors.black54)),
           const SizedBox(height: 14),
           if (_loading)
