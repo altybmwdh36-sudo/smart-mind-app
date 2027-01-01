@@ -27,6 +27,20 @@ class YouTubeDataEngine implements VideoEngine {
     return _fetchPage(_lastQuery!, limit: limit, pageToken: null);
   }
 
+  Future<List<VideoResult>> searchTrending(String query, {int limit = 15}) async {
+    _lastQuery = query.trim();
+    _lastChannelId = null;
+    _nextPageToken = null;
+    final publishedAfter = DateTime.now().toUtc().subtract(const Duration(days: 7));
+    return _fetchPage(
+      _lastQuery!,
+      limit: limit,
+      pageToken: null,
+      order: 'viewCount',
+      publishedAfter: publishedAfter,
+    );
+  }
+
   Future<List<VideoResult>> searchFromChannel(
     String channelId,
     String query, {
@@ -51,13 +65,15 @@ class YouTubeDataEngine implements VideoEngine {
     return _fetchPage(term, limit: limit, pageToken: token, channelId: _lastChannelId);
   }
 
-  Future<List<VideoResult>> _fetchPage(String term, {required int limit, required String? pageToken, String? channelId}) async {
+  Future<List<VideoResult>> _fetchPage(String term, {required int limit, required String? pageToken, String? channelId, String? order, DateTime? publishedAfter}) async {
     if (_apiKey.isEmpty) throw StateError('YOUTUBE_API_KEY is not configured');
     if (term.isEmpty) return [];
     final params = <String, String>{
       'part': 'snippet', 'type': 'video', 'q': term,
       'maxResults': limit.clamp(1, 15).toString(),
       'safeSearch': 'strict', 'videoEmbeddable': 'true',
+      if (order != null) 'order': order,
+      if (publishedAfter != null) 'publishedAfter': publishedAfter.toIso8601String(),
       'regionCode': 'YE', 'relevanceLanguage': 'ar', 'key': _apiKey,
       if (channelId != null && channelId.isNotEmpty) 'channelId': channelId,
     };
