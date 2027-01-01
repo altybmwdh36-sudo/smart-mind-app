@@ -42,7 +42,7 @@ class _SavedVideosScreenState extends State<SavedVideosScreen> {
     )).where((video) => video.videoUrl.isNotEmpty).toList(growable: false);
     if (videos.isEmpty) return;
     Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => VideoPlayerPage(videos: videos, initialIndex: index.clamp(0, videos.length - 1)),
+      builder: (_) => VideoPlayerPage(videos: videos, initialIndex: index.clamp(0, videos.length - 1).toInt()),
     ));
   }
 
