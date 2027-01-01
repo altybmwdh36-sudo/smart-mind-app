@@ -275,12 +275,8 @@ class _HomePageState extends State<HomePage> {
   Widget _home() => RefreshIndicator(
     onRefresh: _refreshRecommendations,
     child: ListView(padding: const EdgeInsets.fromLTRB(12, 10, 12, 18), children: [
-      _searchBox(),
-      const SizedBox(height: 15),
-      _videoResults(),
-      const SizedBox(height: 15),
-      const PublishedVideoFeed(),
-      const SizedBox(height: 18),
+      // Keep the brand artwork and welcome panel at the top of Home,
+      // directly below the app bar and above all video sections.
       AspectRatio(
         aspectRatio: 16 / 9,
         child: ClipRRect(
@@ -294,7 +290,13 @@ class _HomePageState extends State<HomePage> {
       ),
       const SizedBox(height: 12),
       _heroBanner(),
-      const SizedBox(height: 12),
+      const SizedBox(height: 16),
+      _searchBox(),
+      const SizedBox(height: 15),
+      _videoResults(),
+      const SizedBox(height: 15),
+      const PublishedVideoFeed(),
+      const SizedBox(height: 18),
       _featuresEntry(),
       const SizedBox(height: 16),
       Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
