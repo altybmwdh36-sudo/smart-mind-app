@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:video_player/video_player.dart';
 import 'package:youtube_player_iframe/youtube_player_iframe.dart';
 import '../services/video_service.dart';
@@ -358,6 +359,41 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
     await controller.seekTo(clamped);
   }
 
+  Future<void> _toggleVideoOrientation() async {
+    if (widget.embedded) return;
+    final isLandscape = MediaQuery.orientationOf(context) == Orientation.landscape;
+    await SystemChrome.setPreferredOrientations(
+      isLandscape
+          ? const [DeviceOrientation.portraitUp]
+          : const [
+              DeviceOrientation.landscapeLeft,
+              DeviceOrientation.landscapeRight,
+            ],
+    );
+  }
+
+  Widget _orientationButton() {
+    final isLandscape = MediaQuery.orientationOf(context) == Orientation.landscape;
+    return Positioned(
+      left: 10,
+      bottom: 18,
+      child: IconButton.filled(
+        tooltip: isLandscape ? 'العودة للوضع العمودي' : 'ملء الشاشة بالوضع الأفقي',
+        style: IconButton.styleFrom(
+          backgroundColor: const Color(0xCC102D3D),
+          foregroundColor: Colors.white,
+          iconSize: 25,
+          padding: const EdgeInsets.all(10),
+          side: const BorderSide(color: Color(0xAA65F5E8), width: 1),
+        ),
+        onPressed: _toggleVideoOrientation,
+        icon: Icon(
+          isLandscape ? Icons.fullscreen_exit_rounded : Icons.fullscreen_rounded,
+        ),
+      ),
+    );
+  }
+
   Widget _seekControl({required bool forward}) {
     return Positioned(
       left: forward ? null : 8,
@@ -412,6 +448,12 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
     if (!widget.embedded) {
       WidgetsBinding.instance.removeObserver(this);
       _rotationRestoreTimer?.cancel();
+      unawaited(SystemChrome.setPreferredOrientations(const [
+        DeviceOrientation.portraitUp,
+        DeviceOrientation.portraitDown,
+        DeviceOrientation.landscapeLeft,
+        DeviceOrientation.landscapeRight,
+      ]));
     }
     _loadToken++;
     _rotationRestoreTimer?.cancel();
@@ -533,6 +575,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
                           if (!widget.embedded) ...[
                             _seekControl(forward: false),
                             _seekControl(forward: true),
+                            _orientationButton(),
                           ],
                         ],
                       ),
@@ -567,6 +610,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
           if (!widget.embedded) ...[
             _seekControl(forward: false),
             _seekControl(forward: true),
+            _orientationButton(),
           ],
           ValueListenableBuilder<VideoPlayerValue>(
             valueListenable: controller,
