@@ -57,6 +57,8 @@ class VideoService {
   bool _youtubeTemporarilyUnavailable = false;
   bool _channelSearchActive = false;
   Future<void>? _cacheLoadFuture;
+  List<SmartVideo>? _trendingCache;
+  DateTime? _trendingFetchedAt;
 
   static const Duration _cacheFreshFor = Duration(minutes: 5);
   static const Duration _cacheRetention = Duration(days: 1);
@@ -185,6 +187,27 @@ class VideoService {
       if (text.contains(term)) score += 3;
     }
     return score;
+  }
+
+  /// Cached YouTube trending feed. Refreshes at most every 30 minutes.
+  Future<List<SmartVideo>> fetchTrendingYouTube({bool forceRefresh = false}) async {
+    final fetchedAt = _trendingFetchedAt;
+    final cached = _trendingCache;
+    if (!forceRefresh && cached != null && fetchedAt != null &&
+        DateTime.now().difference(fetchedAt) < const Duration(minutes: 30)) {
+      return cached;
+    }
+    final engine = _youtubeEngine;
+    if (engine == null) {
+      throw const VideoSearchException('مصدر YouTube غير متاح حالياً؛ تحقق من مفتاح API.');
+    }
+    final results = await engine.fetchMostPopular(limit: 15);
+    final videos = results.map(_toSmartVideo)
+        .where((video) => !_isClearlyUnsuitable(video))
+        .toList(growable: false);
+    _trendingCache = List.unmodifiable(videos);
+    _trendingFetchedAt = DateTime.now();
+    return _trendingCache!;
   }
 
   Future<List<SmartVideo>> searchFromChannel(
