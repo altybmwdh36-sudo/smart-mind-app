@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:speech_to_text/speech_to_text.dart';
@@ -44,6 +45,10 @@ class _HomePageState extends State<HomePage> {
   final SpeechToText _speech = SpeechToText();
   bool _voiceListening = false;
   List<SmartVideo> _videos = [];
+  List<SmartVideo> _trendingVideos = [];
+  bool _trendingLoading = false;
+  String? _trendingError;
+  Timer? _trendingRefreshTimer;
   bool _loading = false;
   bool _loadingMore = false;
   String? _error;
@@ -73,7 +78,15 @@ class _HomePageState extends State<HomePage> {
   ];
 
   @override
-  void initState() { super.initState(); _refreshRecommendations(); }
+  void initState() {
+    super.initState();
+    _refreshRecommendations();
+    _loadTrendingVideos();
+    _trendingRefreshTimer = Timer.periodic(
+      const Duration(minutes: 30),
+      (_) => _loadTrendingVideos(forceRefresh: true),
+    );
+  }
 
   Future<void> _refreshRecommendations() async {
     final topics = _categories.map((category) => category.$1).toList()
@@ -84,7 +97,33 @@ class _HomePageState extends State<HomePage> {
     await _searchVideos(topic, updateSearchField: false);
   }
   @override
-  void dispose() { _speech.stop(); _searchController.dispose(); _videoService.dispose(); super.dispose(); }
+  void dispose() {
+    _trendingRefreshTimer?.cancel();
+    _speech.stop();
+    _searchController.dispose();
+    _videoService.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadTrendingVideos({bool forceRefresh = false}) async {
+    if (_trendingLoading) return;
+    if (mounted) setState(() { _trendingLoading = true; _trendingError = null; });
+    try {
+      final results = await _videoService.fetchTrendingYouTube(forceRefresh: forceRefresh);
+      if (!mounted) return;
+      setState(() {
+        _trendingVideos = results;
+        _trendingLoading = false;
+        _trendingError = results.isEmpty ? 'لا توجد نتائج رائجة متاحة حالياً.' : null;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _trendingLoading = false;
+        _trendingError = _trendingVideos.isEmpty ? 'تعذر تحميل الرائج الآن: $error' : null;
+      });
+    }
+  }
 
   Future<void> _voiceSearch() async {
     try {
@@ -273,7 +312,12 @@ class _HomePageState extends State<HomePage> {
   ));
 
   Widget _home() => RefreshIndicator(
-    onRefresh: _refreshRecommendations,
+    onRefresh: () async {
+      await Future.wait([
+        _refreshRecommendations(),
+        _loadTrendingVideos(forceRefresh: true),
+      ]);
+    },
     child: ListView(padding: const EdgeInsets.fromLTRB(12, 10, 12, 18), children: [
       // Keep the brand artwork and welcome panel at the top of Home,
       // directly below the app bar and above all video sections.
@@ -292,6 +336,8 @@ class _HomePageState extends State<HomePage> {
       _heroBanner(),
       const SizedBox(height: 16),
       _searchBox(),
+      const SizedBox(height: 15),
+      _trendingSection(),
       const SizedBox(height: 15),
       _videoResults(),
       const SizedBox(height: 15),
@@ -321,6 +367,83 @@ class _HomePageState extends State<HomePage> {
       ),
     ]),
   );
+
+  Widget _trendingSection() {
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        const Expanded(
+          child: Text('الرائج الآن', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: navy)),
+        ),
+        const Text('YouTube • اليمن', style: TextStyle(fontSize: 10, color: Colors.black54)),
+        IconButton(
+          tooltip: 'تحديث الرائج',
+          onPressed: _trendingLoading ? null : () => _loadTrendingVideos(forceRefresh: true),
+          icon: Icon(Icons.refresh_rounded, color: _trendingLoading ? Colors.black38 : teal, size: 21),
+        ),
+      ]),
+      if (_trendingLoading && _trendingVideos.isEmpty)
+        const Padding(padding: EdgeInsets.all(18), child: Center(child: CircularProgressIndicator(color: teal)))
+      else if (_trendingVideos.isEmpty)
+        Card(
+          color: Colors.white,
+          child: Padding(
+            padding: const EdgeInsets.all(13),
+            child: Row(children: [
+              const Icon(Icons.trending_up_rounded, color: teal),
+              const SizedBox(width: 9),
+              Expanded(child: Text(_trendingError ?? 'سيظهر المحتوى الرائج هنا عند توفره.', style: const TextStyle(fontSize: 12))),
+            ]),
+          ),
+        )
+      else
+        SizedBox(
+          height: 188,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: _trendingVideos.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 10),
+            itemBuilder: (context, index) {
+              final video = _trendingVideos[index];
+              return SizedBox(
+                width: 218,
+                child: Card(
+                  margin: EdgeInsets.zero,
+                  clipBehavior: Clip.antiAlias,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  child: InkWell(
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                      builder: (_) => VideoPlayerPage(videos: _trendingVideos, initialIndex: index),
+                    )),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      AspectRatio(
+                        aspectRatio: 16 / 9,
+                        child: video.thumbnailUrl == null || video.thumbnailUrl!.isEmpty
+                            ? _thumbnailFallback()
+                            : Image.network(
+                                video.thumbnailUrl!, fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) => _thumbnailFallback(),
+                              ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(9, 7, 9, 5),
+                        child: Text(video.title, maxLines: 2, overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 11, height: 1.2, fontWeight: FontWeight.w800, color: navy)),
+                      ),
+                    ]),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      const SizedBox(height: 7),
+      const Row(children: [
+        Icon(Icons.info_outline_rounded, size: 13, color: Colors.black45),
+        SizedBox(width: 5),
+        Expanded(child: Text('Instagram: الربط ينتظر صلاحيات Meta الرسمية.', style: TextStyle(fontSize: 10, color: Colors.black54))),
+      ]),
+    ]);
+  }
 
   Widget _featuresEntry() => InkWell(
     borderRadius: BorderRadius.circular(18),
