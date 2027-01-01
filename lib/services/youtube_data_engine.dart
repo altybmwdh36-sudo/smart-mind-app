@@ -27,6 +27,58 @@ class YouTubeDataEngine implements VideoEngine {
     return _fetchPage(_lastQuery!, limit: limit, pageToken: null);
   }
 
+  /// Fetches the current YouTube most-popular chart for Yemen.
+  /// Uses videos.list (low quota cost) rather than repeated search.list calls.
+  Future<List<VideoResult>> fetchMostPopular({int limit = 15}) async {
+    if (_apiKey.isEmpty) throw StateError('YOUTUBE_API_KEY is not configured');
+    final params = <String, String>{
+      'part': 'snippet',
+      'chart': 'mostPopular',
+      'regionCode': 'YE',
+      'maxResults': limit.clamp(1, 50).toString(),
+      'hl': 'ar',
+      'key': _apiKey,
+    };
+    final uri = Uri.https('youtube.googleapis.com', '/youtube/v3/videos', params);
+    final response = await _client.get(uri).timeout(const Duration(seconds: 20));
+    if (response.statusCode != 200) {
+      var reason = '';
+      try {
+        final body = jsonDecode(response.body) as Map<String, dynamic>;
+        final error = body['error'] as Map<String, dynamic>?;
+        reason = (error?['message'] ?? '').toString();
+        final errors = error?['errors'] as List?;
+        if (errors != null && errors.isNotEmpty) {
+          final first = errors.first as Map?;
+          final apiReason = (first?['reason'] ?? '').toString();
+          if (apiReason.isNotEmpty) reason = '$reason ($apiReason)';
+        }
+      } catch (_) {
+        reason = response.body.length > 240 ? response.body.substring(0, 240) : response.body;
+      }
+      throw Exception('YouTube trending HTTP ${response.statusCode}${reason.isEmpty ? '' : ': $reason'}');
+    }
+    final root = jsonDecode(response.body) as Map<String, dynamic>;
+    final items = root['items'] as List? ?? [];
+    return items.map((raw) {
+      final item = raw as Map<String, dynamic>;
+      final id = (item['id'] ?? '').toString();
+      final snippet = item['snippet'] as Map? ?? {};
+      if (id.isEmpty) return null;
+      final thumbs = snippet['thumbnails'] as Map? ?? {};
+      final high = thumbs['high'] as Map? ?? thumbs['medium'] as Map? ?? thumbs['default'] as Map? ?? {};
+      return VideoResult(
+        id: id,
+        title: (snippet['title'] ?? 'YouTube video').toString(),
+        source: name,
+        videoUrl: 'https://www.youtube.com/watch?v=$id',
+        sourcePageUrl: 'https://www.youtube.com/watch?v=$id',
+        thumbnailUrl: high['url']?.toString(),
+        description: (snippet['description'] ?? '').toString(),
+      );
+    }).whereType<VideoResult>().toList(growable: false);
+  }
+
   Future<List<VideoResult>> searchFromChannel(
     String channelId,
     String query, {
