@@ -896,7 +896,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
             const SizedBox(height: 6),
             Text(video.description, maxLines: compact ? 3 : 2,
               overflow: TextOverflow.ellipsis, textAlign: TextAlign.right,
-              style: const TextStyle(color: Color(0xFFE4ECE7),
+              style: TextStyle(color: const Color(0xFFE4ECE7),
                 fontSize: compact ? 11 : 12, height: 1.35),
               textDirection: TextDirection.rtl),
           ],
