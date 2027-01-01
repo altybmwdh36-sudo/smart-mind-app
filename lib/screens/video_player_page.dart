@@ -885,8 +885,8 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
         children: [
           Text(video.title, maxLines: 2,
             overflow: TextOverflow.ellipsis, textAlign: TextAlign.right,
-            style: TextStyle(color: Colors.white, fontSize: compact ? 13 : 15,
-              fontWeight: FontWeight.w700, height: 1.3),
+            style: TextStyle(color: Colors.white, fontSize: compact ? 11 : 12,
+              fontWeight: FontWeight.w600, height: 1.3),
             textDirection: TextDirection.rtl),
           const SizedBox(height: 5),
           const Text('اسحب للتنقل بين الفيديوهات',
