@@ -9,6 +9,7 @@ import 'screens/publish_screen.dart';
 import 'screens/registration_gate.dart';
 import 'screens/search_browser_page.dart';
 import 'screens/smart_mind_features_screen.dart';
+import 'screens/trending_daily_screen.dart';
 import 'services/backend.dart';
 import 'services/app_settings.dart';
 import 'services/video_service.dart';
@@ -261,14 +262,14 @@ class _HomePageState extends State<HomePage> {
         }
         return false;
       },
-      child: IndexedStack(index: _tab, children: [_home(), _discover(), _tab == 2 ? _reels() : const SizedBox.shrink(), PublishScreen(isActive: _tab == 3), SmartMindFeaturesScreen()]),
+      child: IndexedStack(index: _tab, children: [_home(), _discover(), _tab == 2 ? _reels() : const SizedBox.shrink(), PublishScreen(isActive: _tab == 3), const TrendingDailyScreen()]),
     ),
     bottomNavigationBar: NavigationBar(selectedIndex: _tab, onDestinationSelected: (v) => setState(() => _tab = v), destinations: const [
       NavigationDestination(icon: Icon(Icons.home_rounded), label: 'الرئيسية'),
       NavigationDestination(icon: Icon(Icons.grid_view_rounded), label: 'اكتشف'),
       NavigationDestination(icon: Icon(Icons.video_library_rounded), label: 'ريلز'),
       NavigationDestination(icon: Icon(Icons.add_circle_outline), label: 'نشر'),
-      NavigationDestination(icon: Icon(Icons.bookmark_border), label: 'المحفوظات'),
+      NavigationDestination(icon: Icon(Icons.local_fire_department_rounded), label: 'الرائج اليومي'),
     ]),
   ));
 
