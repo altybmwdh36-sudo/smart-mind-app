@@ -187,6 +187,27 @@ class VideoService {
     return score;
   }
 
+  Future<List<SmartVideo>> searchTrending() async {
+    final engine = _youtubeEngine;
+    if (engine == null) {
+      throw const VideoSearchException('مصدر الرائج اليومي غير متاح: مفتاح YouTube API غير مهيأ.');
+    }
+    _lastSearchTerm = 'ترند اليوم';
+    _continuationQueryIndex = _continuationQueries.length;
+    _youtubeTemporarilyUnavailable = false;
+    _channelSearchActive = false;
+    _lastSourceErrors = const {};
+    _seenVideoIds.clear();
+    final results = await engine.searchTrending('ترند اليوم', limit: 15);
+    final videos = results.map(_toSmartVideo)
+        .where((video) => !_isClearlyUnsuitable(video))
+        .toList(growable: false);
+    for (final video in videos) {
+      _seenVideoIds.add(video.id);
+    }
+    return List.unmodifiable(videos);
+  }
+
   Future<List<SmartVideo>> searchFromChannel(
     String query, {
     required String channelId,
