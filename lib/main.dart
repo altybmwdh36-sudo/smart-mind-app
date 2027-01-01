@@ -9,14 +9,15 @@ import 'screens/publish_screen.dart';
 import 'screens/registration_gate.dart';
 import 'screens/search_browser_page.dart';
 import 'screens/smart_mind_features_screen.dart';
-import 'screens/trending_daily_screen.dart';
 import 'services/backend.dart';
 import 'services/app_settings.dart';
 import 'services/video_service.dart';
+import 'services/daily_trend_service.dart';
 import 'widgets/published_video_feed.dart';
 
 Future<void> main() async { WidgetsFlutterBinding.ensureInitialized(); await SmartMindBackend.initialize(); runApp(const SmartMindApp()); }
 const navy = Color(0xFF071D1B), teal = Color(0xFF075B50), gold = Color(0xFF16A68A), page = Color(0xFFF3F5F1), violet = Color(0xFFD6B66C);
+const String youtubeApiKey = String.fromEnvironment('YOUTUBE_API_KEY');
 
 class SmartMindApp extends StatelessWidget {
   const SmartMindApp({super.key});
@@ -50,6 +51,7 @@ class _HomePageState extends State<HomePage> {
   String? _error;
   int _tab = 0;
   int _searchRequestId = 0;
+  bool _showingDailyTrends = false;
   final Random _recommendationRandom = Random();
   String? _lastRecommendationTopic;
   final _categories = const [
@@ -200,6 +202,7 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _searchVideos(String query, {bool updateSearchField = true}) async {
     final requestId = ++_searchRequestId;
+    _showingDailyTrends = false;
     final rawTerm = query.trim().isEmpty ? 'التعليم والتحفيز الدراسي والنجاح' : query.trim();
     final term = _expandedSearchTerm(rawTerm);
     if (updateSearchField) _searchController.text = rawTerm;
@@ -228,8 +231,45 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
+  Future<void> _loadDailyTrends() async {
+    final requestId = ++_searchRequestId;
+    _showingDailyTrends = true;
+    setState(() { _loading = true; _loadingMore = false; _error = null; });
+    try {
+      const service = DailyTrendService(
+        DailyTrendConfig(region: 'YE', youtubeApiKey: youtubeApiKey),
+      );
+      final trends = await service.loadDailyTrends();
+      if (!mounted || requestId != _searchRequestId) return;
+      final videos = trends
+          .where((item) => item.url.isNotEmpty)
+          .map((item) => SmartVideo(
+                id: '${item.platform}:${item.id}',
+                title: item.title,
+                description: '',
+                videoUrl: item.url,
+                sourceUrl: item.url,
+                sourceName: item.platform,
+                thumbnailUrl: item.thumbnail.isEmpty ? null : item.thumbnail,
+              ))
+          .toList(growable: false);
+      setState(() {
+        _videos = videos;
+        _loading = false;
+        if (videos.isEmpty) {
+          _error = youtubeApiKey.isEmpty
+              ? 'أضف مفتاح YouTube API في متغير YOUTUBE_API_KEY لإظهار الترند اليومي.'
+              : 'لا توجد نتائج ترند متاحة حالياً. تحقق من المفتاح أو حصة YouTube API أو مصادر JSON الإضافية.';
+        }
+      });
+    } catch (error) {
+      if (!mounted || requestId != _searchRequestId) return;
+      setState(() { _loading = false; _error = error.toString(); });
+    }
+  }
+
   Future<List<SmartVideo>> _loadMoreVideos() async {
-    if (_loadingMore || !_videoService.hasMoreYouTube) return const [];
+    if (_showingDailyTrends || _loadingMore || !_videoService.hasMoreYouTube) return const [];
     setState(() => _loadingMore = true);
     try {
       final next = await _videoService.loadMore();
@@ -262,14 +302,17 @@ class _HomePageState extends State<HomePage> {
         }
         return false;
       },
-      child: IndexedStack(index: _tab, children: [_home(), _discover(), _tab == 2 ? _reels() : const SizedBox.shrink(), PublishScreen(isActive: _tab == 3), const TrendingDailyScreen()]),
+      child: IndexedStack(index: _tab, children: [_home(), _discover(), _tab == 2 ? _reels() : const SizedBox.shrink(), PublishScreen(isActive: _tab == 3), _videoResults()]),
     ),
-    bottomNavigationBar: NavigationBar(selectedIndex: _tab, onDestinationSelected: (v) => setState(() => _tab = v), destinations: const [
+    bottomNavigationBar: NavigationBar(selectedIndex: _tab, onDestinationSelected: (v) {
+      setState(() => _tab = v);
+      if (v == 4) _loadDailyTrends();
+    }, destinations: const [
       NavigationDestination(icon: Icon(Icons.home_rounded), label: 'الرئيسية'),
       NavigationDestination(icon: Icon(Icons.grid_view_rounded), label: 'اكتشف'),
       NavigationDestination(icon: Icon(Icons.video_library_rounded), label: 'ريلز'),
       NavigationDestination(icon: Icon(Icons.add_circle_outline), label: 'نشر'),
-      NavigationDestination(icon: Icon(Icons.local_fire_department_rounded), label: 'الرائج اليومي'),
+      NavigationDestination(icon: Icon(Icons.local_fire_department_rounded), label: 'الترند اليومي'),
     ]),
   ));
 
