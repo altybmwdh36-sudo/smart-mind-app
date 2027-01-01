@@ -619,8 +619,17 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  List<SmartVideo> get _reelsVideos {
+    final seen = <String>{};
+    return <SmartVideo>[
+      ..._trendingVideos,
+      ..._videos,
+    ].where((video) => seen.add(video.id)).toList(growable: false);
+  }
+
   Widget _reels() {
-    if (_videos.isEmpty) {
+    final reelsVideos = _reelsVideos;
+    if (reelsVideos.isEmpty) {
       return Container(
         color: const Color(0xFF071D1B),
         alignment: Alignment.center,
@@ -638,7 +647,12 @@ class _HomePageState extends State<HomePage> {
               style: TextStyle(color: Colors.white70, fontSize: 13)),
             const SizedBox(height: 16),
             FilledButton.icon(
-              onPressed: _refreshRecommendations,
+              onPressed: () async {
+                await Future.wait([
+                  _refreshRecommendations(),
+                  _loadTrendingVideos(forceRefresh: true),
+                ]);
+              },
               icon: const Icon(Icons.refresh_rounded),
               label: const Text('تحميل المقاطع'),
             ),
@@ -647,8 +661,8 @@ class _HomePageState extends State<HomePage> {
       );
     }
     return VideoPlayerPage(
-      key: ValueKey('reels-${_videos.first.id}'),
-      videos: _videos,
+      key: ValueKey('reels-${reelsVideos.first.id}'),
+      videos: reelsVideos,
       initialIndex: 0,
       onLoadMore: _loadMoreVideos,
       embedded: true,
