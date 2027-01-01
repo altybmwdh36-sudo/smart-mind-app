@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../services/app_settings.dart';
+import 'saved_videos_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -50,6 +51,17 @@ class SettingsScreen extends StatelessWidget {
                   value: mode == ThemeMode.dark,
                   onChanged: (enabled) => smartMindThemeMode.value =
                       enabled ? ThemeMode.dark : ThemeMode.light,
+                ),
+              ),
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.bookmarks_outlined),
+                  title: const Text('المحفوظات'),
+                  subtitle: const Text('الفيديوهات التي حفظتها للعودة إليها لاحقاً.'),
+                  trailing: const Icon(Icons.chevron_left),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const SavedVideosScreen()),
+                  ),
                 ),
               ),
               const SizedBox(height: 18),
