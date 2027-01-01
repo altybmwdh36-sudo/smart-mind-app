@@ -883,10 +883,10 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
         crossAxisAlignment: CrossAxisAlignment.end,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(video.title, maxLines: compact ? 3 : 2,
+          Text(video.title, maxLines: 2,
             overflow: TextOverflow.ellipsis, textAlign: TextAlign.right,
-            style: TextStyle(color: Colors.white, fontSize: compact ? 15 : 17,
-              fontWeight: FontWeight.bold, height: 1.35),
+            style: TextStyle(color: Colors.white, fontSize: compact ? 13 : 15,
+              fontWeight: FontWeight.w700, height: 1.3),
             textDirection: TextDirection.rtl),
           const SizedBox(height: 5),
           const Text('اسحب للتنقل بين الفيديوهات',
@@ -894,10 +894,10 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
             textDirection: TextDirection.rtl),
           if (video.description.isNotEmpty) ...[
             const SizedBox(height: 6),
-            Text(video.description, maxLines: compact ? 5 : 2,
+            Text(video.description, maxLines: compact ? 3 : 2,
               overflow: TextOverflow.ellipsis, textAlign: TextAlign.right,
               style: const TextStyle(color: Color(0xFFE4ECE7),
-                fontSize: 12, height: 1.35),
+                fontSize: compact ? 11 : 12, height: 1.35),
               textDirection: TextDirection.rtl),
           ],
           const SizedBox(height: 8),
@@ -962,11 +962,11 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
           header,
           Expanded(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(flex: 9, child: Container(
-                color: Colors.black, alignment: Alignment.center,
-                child: isCurrent ? ClipRect(child: _player(containVideo: true))
+              Expanded(flex: 8, child: Container(
+                color: _screenNavy, alignment: Alignment.center,
+                child: isCurrent ? ClipRect(child: _player())
                   : const Center(child: CircularProgressIndicator(color: _turquoise)))),
-              Expanded(flex: 1, child: Container(
+              Expanded(flex: 2, child: Container(
                 color: _screenNavy,
                 child: SingleChildScrollView(
                   physics: const ClampingScrollPhysics(),
