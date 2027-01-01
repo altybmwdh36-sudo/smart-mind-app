@@ -13,6 +13,7 @@ import 'services/backend.dart';
 import 'services/app_settings.dart';
 import 'services/video_service.dart';
 import 'services/daily_trend_service.dart';
+import 'screens/trending_daily_screen.dart';
 import 'widgets/published_video_feed.dart';
 
 Future<void> main() async { WidgetsFlutterBinding.ensureInitialized(); await SmartMindBackend.initialize(); runApp(const SmartMindApp()); }
@@ -302,17 +303,18 @@ class _HomePageState extends State<HomePage> {
         }
         return false;
       },
-      child: IndexedStack(index: _tab, children: [_home(), _discover(), _tab == 2 ? _reels() : const SizedBox.shrink(), PublishScreen(isActive: _tab == 3), _videoResults()]),
+      child: IndexedStack(index: _tab, children: [_home(), _discover(), _tab == 2 ? _reels() : const SizedBox.shrink(), PublishScreen(isActive: _tab == 3), const TrendingDailyScreen(), _videoResults()]),
     ),
     bottomNavigationBar: NavigationBar(selectedIndex: _tab, onDestinationSelected: (v) {
       setState(() => _tab = v);
-      if (v == 4) _loadDailyTrends();
+      if (v == 5) _loadDailyTrends();
     }, destinations: const [
       NavigationDestination(icon: Icon(Icons.home_rounded), label: 'الرئيسية'),
       NavigationDestination(icon: Icon(Icons.grid_view_rounded), label: 'اكتشف'),
       NavigationDestination(icon: Icon(Icons.video_library_rounded), label: 'ريلز'),
       NavigationDestination(icon: Icon(Icons.add_circle_outline), label: 'نشر'),
-      NavigationDestination(icon: Icon(Icons.local_fire_department_rounded), label: 'الترند اليومي'),
+      NavigationDestination(icon: Icon(Icons.local_fire_department_rounded), label: 'الرائج اليومي'),
+      NavigationDestination(icon: Icon(Icons.trending_up_rounded), label: 'الترند اليومي'),
     ]),
   ));
 
