@@ -11,20 +11,21 @@ class VideoPublishTime extends StatelessWidget {
     final date = publishedAt;
     if (date == null) return const SizedBox.shrink();
     final difference = DateTime.now().difference(date);
-    String label;
+    String relative;
     if (difference.isNegative) {
-      label = 'نُشر في ${_dateLabel(date)}';
+      relative = 'موعد النشر ${_dateLabel(date)}';
     } else if (difference.inSeconds < 60) {
-      label = 'منذ لحظات';
+      relative = 'منذ لحظات';
     } else if (difference.inMinutes < 60) {
-      label = 'منذ ${difference.inMinutes} دقيقة';
+      relative = 'منذ ${difference.inMinutes} دقيقة';
     } else if (difference.inHours < 24) {
-      label = 'منذ ${difference.inHours} ساعة';
+      relative = 'منذ ${difference.inHours} ساعة';
     } else if (difference.inDays < 30) {
-      label = 'منذ ${difference.inDays} يوم';
+      relative = 'منذ ${difference.inDays} يوم';
     } else {
-      label = 'نُشر في ${_dateLabel(date)}';
+      relative = 'نُشر';
     }
+    final label = '$relative • ${_dateLabel(date)}';
     return Row(mainAxisSize: MainAxisSize.min, children: [
       Icon(Icons.schedule_rounded, size: fontSize + 2, color: color),
       const SizedBox(width: 4),
