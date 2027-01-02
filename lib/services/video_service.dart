@@ -20,10 +20,12 @@ class SmartVideo {
     this.submissionId,
     this.channelId,
     this.channelName,
+    this.publishedAt,
     this.downloadable = false,
   });
   final String id, title, description, videoUrl, sourceUrl, sourceName;
   final String? thumbnailUrl, submissionId, channelId, channelName;
+  final DateTime? publishedAt;
   final bool downloadable;
 }
 
@@ -95,6 +97,7 @@ class VideoService {
                     submissionId: row['submissionId']?.toString(),
                     channelId: row['channelId']?.toString(),
                     channelName: row['channelName']?.toString(),
+                    publishedAt: DateTime.tryParse((row['publishedAt'] ?? '').toString()),
                     downloadable: row['downloadable'] == true,
                   ))
               .where((video) => video.id.isNotEmpty && video.videoUrl.isNotEmpty)
@@ -126,6 +129,7 @@ class VideoService {
             'submissionId': video.submissionId,
             'channelId': video.channelId,
             'channelName': video.channelName,
+            'publishedAt': video.publishedAt?.toIso8601String(),
             'downloadable': video.downloadable,
           }).toList(growable: false);
       await preferences.setString('$_cachePrefix$key', jsonEncode({
@@ -294,7 +298,7 @@ class VideoService {
       try {
         final rows = await Supabase.instance.client
             .from('video_submissions')
-            .select('id,title,video_url,description,channel_id,channels(id,name)')
+            .select('id,title,video_url,description,created_at,channel_id,channels(id,name)')
             .eq('status', 'approved')
             .order('created_at', ascending: false)
             .limit(50);
@@ -333,6 +337,7 @@ class VideoService {
             submissionId: (row['id'] ?? '').toString(),
             channelId: row['channel_id']?.toString(),
             channelName: channel?['name']?.toString(),
+            publishedAt: DateTime.tryParse((row['created_at'] ?? '').toString())?.toLocal(),
           ));
         }
       } catch (_) {
@@ -475,6 +480,7 @@ class VideoService {
     sourceUrl: video.sourcePageUrl ?? video.videoUrl,
     sourceName: video.source,
     thumbnailUrl: video.thumbnailUrl,
+    publishedAt: video.publishedAt,
     downloadable: _hasReusableDownloadLicense(video.license),
   );
 
