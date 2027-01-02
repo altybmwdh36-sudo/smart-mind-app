@@ -40,9 +40,30 @@ class _TrendingDailyScreenState extends State<TrendingDailyScreen> {
     }
   }
 
+  Future<List<SmartVideo>> _loadMore() async {
+    // Continue the same YouTube search session. VideoService filters IDs
+    // already returned by the initial page from subsequent result pages.
+    try {
+      final next = await _service.loadMore();
+      if (!mounted) return const [];
+      final known = _videos.map((video) => video.id).toSet();
+      final unique = next.where((video) => known.add(video.id)).toList();
+      if (unique.isNotEmpty) {
+        setState(() => _videos = [..._videos, ...unique]);
+      }
+      return unique;
+    } catch (_) {
+      return const [];
+    }
+  }
+
   void _openVideo(int index) {
     Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => VideoPlayerPage(videos: _videos, initialIndex: index),
+      builder: (_) => VideoPlayerPage(
+        videos: _videos,
+        initialIndex: index,
+        onLoadMore: _loadMore,
+      ),
     ));
   }
 
