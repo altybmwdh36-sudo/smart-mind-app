@@ -534,20 +534,15 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
     if (_isYoutube && _youtubeController != null) {
       return LayoutBuilder(
         builder: (context, constraints) {
-          // Fill the portrait viewport with a 16:9 YouTube player and clip its sides.
-          final videoRatio = 16 / 9;
           final viewportWidth = constraints.maxWidth;
           final viewportHeight = constraints.maxHeight;
-          // Scale the 16:9 player to cover the available portrait stage.
-          // The stage clips the sides instead of leaving dark bands above/below.
-          final playerWidth = containVideo
-              ? (viewportWidth < viewportHeight * videoRatio
-                  ? viewportWidth
-                  : viewportHeight * videoRatio)
-              : (viewportWidth / viewportHeight > videoRatio
-                  ? viewportWidth
-                  : viewportHeight * videoRatio);
-          final playerHeight = playerWidth / videoRatio;
+          // Match the embedded player frame to the available stage so portrait
+          // videos are not constrained inside a wide 16:9 frame.
+          final videoRatio = (viewportWidth / viewportHeight)
+              .clamp(9 / 16, 16 / 9)
+              .toDouble();
+          final playerWidth = viewportWidth;
+          final playerHeight = viewportHeight;
           return ClipRect(
             child: Stack(
               fit: StackFit.expand,
