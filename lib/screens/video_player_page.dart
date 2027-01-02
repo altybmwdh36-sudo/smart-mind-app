@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:video_player/video_player.dart';
 import 'package:youtube_player_iframe/youtube_player_iframe.dart';
 import '../services/video_service.dart';
+import '../widgets/video_publish_time.dart';
 import '../widgets/video_social_actions.dart';
 import 'smart_mind_features_screen.dart';
 
@@ -690,6 +691,8 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
                 Text(video.title, textAlign: TextAlign.right,
                   style: const TextStyle(color: Colors.white,
                     fontSize: 18, fontWeight: FontWeight.w900)),
+                const SizedBox(height: 6),
+                VideoPublishTime(publishedAt: video.publishedAt, color: _turquoiseGlow, fontSize: 12),
                 const SizedBox(height: 12),
                 Text(video.description.isEmpty ? 'لا يوجد وصف إضافي.' : video.description,
                   textAlign: TextAlign.right,
@@ -870,6 +873,8 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
                             const Icon(Icons.verified_rounded,
                               color: _turquoiseGlow, size: 15),
                         ]),
+                        const SizedBox(height: 5),
+                        VideoPublishTime(publishedAt: video.publishedAt, color: Colors.white70, fontSize: 10),
                         const SizedBox(height: 8),
                         InkWell(
                           onTap: () => _showReelsDetails(video),
@@ -932,6 +937,8 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
             style: TextStyle(color: Colors.white, fontSize: compact ? 9 : 10,
               fontWeight: FontWeight.w500, height: 1.3),
             textDirection: TextDirection.rtl),
+          const SizedBox(height: 4),
+          VideoPublishTime(publishedAt: video.publishedAt, color: Colors.white70, fontSize: 10),
           const SizedBox(height: 5),
           const Text('اسحب للتنقل بين الفيديوهات',
             style: TextStyle(color: Colors.white70, fontSize: 11),
