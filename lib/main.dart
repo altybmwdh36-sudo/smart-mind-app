@@ -14,6 +14,7 @@ import 'services/app_settings.dart';
 import 'services/video_service.dart';
 import 'screens/trending_daily_screen.dart';
 import 'widgets/published_video_feed.dart';
+import 'widgets/video_publish_time.dart';
 
 Future<void> main() async { WidgetsFlutterBinding.ensureInitialized(); await SmartMindBackend.initialize(); runApp(const SmartMindApp()); }
 const navy = Color(0xFF071D1B), teal = Color(0xFF075B50), gold = Color(0xFF16A68A), page = Color(0xFFF3F5F1), violet = Color(0xFFD6B66C);
@@ -658,6 +659,8 @@ class _HomePageState extends State<HomePage> {
                   Text(video.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: navy)),
                   const SizedBox(height: 5),
                   Text(video.sourceName, style: const TextStyle(fontSize: 11, color: Colors.black54)),
+                  const SizedBox(height: 4),
+                  VideoPublishTime(publishedAt: video.publishedAt),
                 ])),
                 if (video.submissionId != null)
                   IconButton(
