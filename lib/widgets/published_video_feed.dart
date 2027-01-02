@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../services/backend.dart';
 import '../services/video_service.dart';
 import '../widgets/video_social_actions.dart';
+import '../widgets/video_publish_time.dart';
 import '../screens/video_player_page.dart';
 
 const _publishedTeal = Color(0xFF8BCFC2);
@@ -93,7 +94,9 @@ class _PublishedVideoFeedState extends State<PublishedVideoFeed> {
         sourceName: youtube ? 'YouTube' : (smartMindHosted ? 'فيديو مرفوع' : 'رابط فيديو'),
         thumbnailUrl: _thumbnailFor(url, row['thumbnail_url']),
         submissionId: id, channelId: row['channel_id']?.toString(),
-        channelName: channel['name']?.toString(), downloadable: smartMindHosted,
+        channelName: channel['name']?.toString(),
+        publishedAt: DateTime.tryParse((row['created_at'] ?? '').toString())?.toLocal(),
+        downloadable: smartMindHosted,
       ));
     }
     return List.unmodifiable(videos);
@@ -231,6 +234,8 @@ class _PublishedVideoFeedState extends State<PublishedVideoFeed> {
                             Text(video.sourceName, textAlign: TextAlign.right,
                               style: const TextStyle(color: Color(0xFF438F82),
                                 fontSize: 11, fontWeight: FontWeight.w700)),
+                            const SizedBox(height: 4),
+                            VideoPublishTime(publishedAt: video.publishedAt, color: Colors.black54),
                           ]),
                         ),
                       )),
