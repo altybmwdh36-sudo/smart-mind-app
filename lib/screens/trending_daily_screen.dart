@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../services/video_service.dart';
+import '../widgets/video_publish_time.dart';
 import 'video_player_page.dart';
 
 class TrendingDailyScreen extends StatefulWidget {
@@ -97,6 +98,8 @@ class _TrendingDailyScreenState extends State<TrendingDailyScreen> {
                           style: const TextStyle(fontWeight: FontWeight.w800)),
                         const SizedBox(height: 5),
                         Text(video.sourceName, style: const TextStyle(fontSize: 11, color: Colors.black54)),
+                        const SizedBox(height: 4),
+                        VideoPublishTime(publishedAt: video.publishedAt),
                       ]),
                     ),
                   ]),
