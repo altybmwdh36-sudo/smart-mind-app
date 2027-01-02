@@ -115,6 +115,7 @@ class YouTubeDataEngine implements VideoEngine {
         videoUrl: 'https://www.youtube.com/watch?v=$id',
         sourcePageUrl: 'https://www.youtube.com/watch?v=$id',
         thumbnailUrl: high['url']?.toString(), description: description,
+        publishedAt: DateTime.tryParse((snippet['publishedAt'] ?? '').toString())?.toLocal(),
       );
     }).whereType<VideoResult>().toList(growable: false);
   }
